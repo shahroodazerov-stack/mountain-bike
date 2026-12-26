@@ -92,7 +92,7 @@ function pause() {
 
 function finish() {
   mode = 'finished';
-  const bonus = Math.max(0, Math.round((PAR - time) * 100));
+  const bonus = Math.max(0, Math.round((PAR - time) * 300));
   const score = tricks.score + bonus;
   const old = best();
   const record = !old || score > old.score;
@@ -174,6 +174,8 @@ function frame(now) {
   if (mode === 'riding') {
     for (acc += dt; acc >= STEP && mode === 'riding'; acc -= STEP) ride(c);
   }
+
+  if (mode === 'finished') engine.step(dt, {}); // roll out past the line
 
   const s = engine.state();
   audio.update(s.speed, s.airborne, mode === 'riding');
