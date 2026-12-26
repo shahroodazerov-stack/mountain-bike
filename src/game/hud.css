@@ -6,7 +6,7 @@
 #hud .trick { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 26px; color: #ffd36a; }
 #hud .toast { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 30px; }
 #hud .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 96px; font-style: italic; }
-#hud .menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 24px; overflow: auto; background: #0b120ccc; pointer-events: auto; text-align: center; }
+#hud .menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 24px; overflow: auto; background: #0b120cd9; backdrop-filter: blur(6px); pointer-events: auto; text-align: center; }
 #hud h1 { margin: 0 0 8px; font-size: clamp(40px, 9vw, 88px); font-style: italic; letter-spacing: .04em; text-transform: uppercase; color: #ffb020; }
 #hud p { margin: 0; max-width: 60ch; font-weight: 400; }
 #hud button { flex: none; min-width: 260px; padding: 10px 20px; border: 2px solid #fff6; border-radius: 6px; background: #0006; color: #fff; font: inherit; cursor: pointer; }
@@ -15,3 +15,10 @@
 #hud .split { position: absolute; left: 28px; top: 62px; font-size: 20px; }
 #hud .charge { position: absolute; left: 50%; bottom: 10%; width: 160px; margin-left: -80px; }
 #hud .trick.warn { color: #ff5a3c; font-size: 40px; font-style: italic; }
+#hud table { flex: none; border-collapse: collapse; margin: 4px 0 8px; font-weight: 400; text-align: left; }
+#hud caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#hud th { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+#hud th, #hud td { padding: 1px 14px; }
+#hud kbd { display: inline-block; min-width: 1.6em; margin-right: 4px; padding: 0 5px; border: 1px solid #fff8; border-radius: 4px; text-align: center; font: inherit; }
+#hud .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#hud .row button { min-width: 0; }

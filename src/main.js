@@ -5,19 +5,23 @@ import { createInput, rumble } from './game/input.js';
 import { GOALS, newRun } from './game/goals.js';
 import { createTricks, GRABS } from './game/tricks.js';
 import { createAudio } from './game/audio.js';
-import { createHud, fmt } from './game/hud.js';
+import { createHud, controlsTable, fmt } from './game/hud.js';
 
 const TITLE = 'Ridgefall';
 const LEVELS = ['Larch Run', 'Slate Gully', 'Ember Ridge'];
 const STEP = 1 / 120;
 const PAR = 150; // s, finishing faster earns a time bonus
-const CONTROLS = [
-  'W pedal · S brake · A/D steer · ↑/↓ lean · Space hop (hold, release)',
-  'In the air: J K L grabs, ↑/↓ to flip, A/D to spin. Let go of grabs before you land.',
-  'R respawn · Esc pause · M mute',
-  'Gamepad: RT pedal · LT brake · left stick steer/lean · A hop · X Y B grabs',
-];
-
+const CONTROLS = controlsTable([
+  ['Pedal', 'W', 'RT'],
+  ['Brake', 'S', 'LT'],
+  ['Steer, spin in the air', 'A D', 'Left stick'],
+  ['Lean, flip in the air', '↑ ↓', 'Left stick'],
+  ['Hop (hold, then release)', 'Space', 'A'],
+  ['Grab (let go before landing)', 'J K L', 'X Y B'],
+  ['Respawn', 'R', 'Back'],
+  ['Pause / mute', 'Esc M', 'Start'],
+]);
+const FEEL = ['flowing', 'tight and rocky', 'steep'];
 const level = Math.max(0, LEVELS.indexOf(new URLSearchParams(location.search).get('level')));
 const bestKey = `ridgefall.best.${level}`;
 const goalKey = `ridgefall.goals.${level}`;
@@ -53,9 +57,9 @@ function toMenu() {
   hud.clear();
   hud.showRide(false);
   const b = best();
-  hud.menu(TITLE, [b ? `Best on ${LEVELS[level]}: ${b.score} pts, ${fmt(b.time)}` : 'Gravity does the work. You add the style.', stars().join('   '), ...CONTROLS], [
+  hud.menu(TITLE, [b ? `Best on ${LEVELS[level]}: ${b.score} pts, ${fmt(b.time)}` : 'Gravity does the work. You add the style.', ...stars(), CONTROLS], [
     [`Drop in: ${LEVELS[level]}`, start],
-    ...LEVELS.map((name, i) => [name, () => { if (i !== level) location.search = `?level=${encodeURIComponent(name)}`; }, i === level]),
+    LEVELS.map((name, i) => [`${name} · ${FEEL[i]}`, () => { if (i !== level) location.search = `?level=${encodeURIComponent(name)}`; }, i === level]),
   ]);
 }
 
@@ -86,7 +90,7 @@ function pause() {
   const from = mode;
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', CONTROLS, [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
+  hud.menu('Paused', [CONTROLS], [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
   return resume;
 }
 
@@ -151,9 +155,9 @@ function ride(c, dt) {
   }
 }
 
-// will the ballistic path meet the ground within half a second?
-function landingSoon({ airborne, pos, vel }, t = 0.5) {
-  return airborne && pos[1] + vel[1] * t - 4.9 * t * t <= engine.height(pos[0] + vel[0] * t, pos[2] + vel[2] * t);
+// will the ballistic path meet the ground within half a second? (sampled, so a ditch far side counts)
+function landingSoon({ airborne, pos, vel }) {
+  return airborne && [0.15, 0.3, 0.5].some((t) => pos[1] + vel[1] * t - 4.9 * t * t <= engine.height(pos[0] + vel[0] * t, pos[2] + vel[2] * t));
 }
 
 let last = performance.now();

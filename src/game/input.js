@@ -2,7 +2,7 @@
 const ACTIONS = {
   Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute',
 };
-const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down' };
+const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'up', 15: 'down' };
 
 // Gamepad rumble where the browser supports it.
 export function rumble(strength, ms) {
@@ -21,8 +21,8 @@ export function createInput(target = window) {
     if (e.repeat) return;
     // a focused <button> already turns Enter into a click
     if (ACTIONS[e.code] && !(e.code === 'Enter' && onButton)) queued.push(ACTIONS[e.code]);
-    if (e.code === 'ArrowUp') queued.push('up');
-    if (e.code === 'ArrowDown') queued.push('down');
+    if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') queued.push('up');
+    if (e.code === 'ArrowDown' || e.code === 'ArrowRight') queued.push('down');
   });
   target.addEventListener('keyup', (e) => keys.delete(e.code));
   target.addEventListener('blur', () => keys.clear());
@@ -38,6 +38,8 @@ export function createInput(target = window) {
       if (pad) { // left stick moves menu focus like the d-pad
         b[12] ||= pad.axes[1] < -0.6 ? 1 : 0;
         b[13] ||= pad.axes[1] > 0.6 ? 1 : 0;
+        b[14] ||= pad.axes[0] < -0.6 ? 1 : 0;
+        b[15] ||= pad.axes[0] > 0.6 ? 1 : 0;
       }
       for (const [i, name] of Object.entries(PAD_ACTIONS)) if (b[i] > 0.5 && !(padWas[i] > 0.5)) queued.push(name);
       padWas = b;
