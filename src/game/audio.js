@@ -1,34 +1,47 @@
 // All sound is synthesized with WebAudio: no asset files, original music.
-export function createAudio() {
-  let ctx, master, wind, rumble, noiseBuf, nextNote = 0, note = 0, muted = false;
+// per level: [semitone shift, bpm, 8-bar bass line]
+const SONGS = [
+  [0, 140, [0, 0, 3, 5, 0, 0, 10, 7]],
+  [-2, 152, [0, 0, 8, 7, 0, 0, 3, 5]],
+  [3, 132, [0, 5, 0, 7, 0, 5, 10, 7]],
+];
 
-  const noise = (type, freq, gain) => {
+export function createAudio(level = 0) {
+  const [SHIFT, BPM, BASS] = SONGS[level];
+  let ctx, master, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0, muted = false;
+  let nextTick = 0, wasAir = false, wasGrab = false;
+
+  const noise = (type, freq, gain, at = 0) => {
     const src = new AudioBufferSourceNode(ctx, { buffer: noiseBuf, loop: true });
     const filter = new BiquadFilterNode(ctx, { type, frequency: freq });
     const amp = new GainNode(ctx, { gain });
     src.connect(filter).connect(amp).connect(master);
-    src.start();
+    src.start(at);
     return { src, filter, amp };
   };
-  const tone = (freq, at, len, gain, type = 'triangle') => {
+  const fade = (param, gain, at, len) => {
+    param.setValueAtTime(gain, at);
+    param.exponentialRampToValueAtTime(0.001, at + len);
+  };
+  // `to` bends the pitch over the length of the note
+  const tone = (freq, at, len, gain, type = 'triangle', to = freq) => {
     const osc = new OscillatorNode(ctx, { type, frequency: freq });
     const amp = new GainNode(ctx, { gain: 0 });
-    amp.gain.setValueAtTime(gain, at);
-    amp.gain.exponentialRampToValueAtTime(0.001, at + len);
+    fade(amp.gain, gain, at, len);
+    osc.frequency.setValueAtTime(freq, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + len);
     osc.connect(amp).connect(master);
     osc.start(at);
     osc.stop(at + len);
   };
-  const burst = (freq, len, gain) => {
-    const n = noise('lowpass', freq, gain);
-    n.amp.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + len);
-    n.src.stop(ctx.currentTime + len);
+  const burst = (freq, len, gain, type = 'lowpass', at = ctx.currentTime) => {
+    const n = noise(type, freq, 0, at);
+    fade(n.amp.gain, gain, at, len);
+    n.src.stop(at + len);
   };
 
-  // 8-bar riff in E minor, semitones from E2
-  const BASS = [0, 0, 3, 5, 0, 0, 10, 7];
   const ARP = [12, 19, 24, 27, 24, 19, 22, 19];
-  const hz = (semi) => 82.41 * 2 ** (semi / 12);
+  const hz = (semi) => 82.41 * 2 ** ((semi + SHIFT) / 12);
 
   return {
     // must be called from a user gesture at least once
@@ -42,6 +55,7 @@ export function createAudio() {
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         wind = noise('bandpass', 500, 0);
         rumble = noise('lowpass', 120, 0);
+        skid = noise('bandpass', 1800, 0);
       }
       ctx.resume();
     },
@@ -49,19 +63,37 @@ export function createAudio() {
       muted = !muted;
       if (master) master.gain.value = muted ? 0 : 0.5;
     },
-    update(speed, airborne, riding) {
+    update({ speed, airborne }, { throttle, brake, steer, grab }, riding) {
       if (!ctx) return;
+      const now = ctx.currentTime;
       const v = riding ? Math.min(speed / 25, 1) : 0;
-      wind.amp.gain.setTargetAtTime(v * v * 0.5, ctx.currentTime, 0.1);
-      wind.filter.frequency.setTargetAtTime(300 + 1500 * v, ctx.currentTime, 0.1);
-      rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * 0.9, ctx.currentTime, 0.04);
-      if (nextNote < ctx.currentTime) nextNote = ctx.currentTime + 0.05;
-      while (nextNote < ctx.currentTime + 0.2) {
+      wind.amp.gain.setTargetAtTime(v * v * (airborne ? 0.8 : 0.5), now, 0.1);
+      wind.filter.frequency.setTargetAtTime(300 + 1500 * v, now, 0.1);
+      rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * 0.9, now, 0.04);
+      const slide = !riding || airborne ? 0 : speed > 4 && brake > 0.1 ? brake * 0.35 : speed > 12 && Math.abs(steer) > 0.8 ? 0.12 : 0;
+      skid.amp.gain.setTargetAtTime(slide, now, 0.05);
+
+      // freewheel clicks when not pedalling
+      if (riding && !throttle && speed > 1 && now >= nextTick) {
+        tone(2400, now, 0.012, 0.05, 'square');
+        nextTick = now + Math.max(0.035, 0.5 / speed);
+      }
+      if (riding && airborne && !wasAir) burst(900, 0.18, 0.3, 'bandpass');
+      const grabbing = riding && airborne && grab >= 0;
+      if (grabbing && !wasGrab) tone(300, now, 0.18, 0.2, 'sine', 900);
+      wasAir = airborne;
+      wasGrab = grabbing;
+
+      if (nextNote < now) nextNote = now + 0.05;
+      while (nextNote < now + 0.2) {
         const bar = (note >> 3) % 8;
         if (note % 2 === 0) tone(hz(BASS[bar]), nextNote, 0.2, riding ? 0.22 : 0.12, 'sawtooth');
         tone(hz(BASS[bar] + ARP[note % 8]), nextNote, 0.12, riding ? 0.06 : 0.04, 'square');
+        if (riding && note % 4 === 0) tone(140, nextNote, 0.14, 0.6, 'sine', 40);
+        if (riding && note % 4 === 2) burst(1800, 0.09, 0.2, 'bandpass', nextNote);
+        if (riding && speed > 10) burst(7000, 0.03, note % 2 ? 0.12 : 0.06, 'highpass', nextNote);
         note++;
-        nextNote += 60 / 140 / 2;
+        nextNote += 60 / BPM / 2;
       }
     },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
