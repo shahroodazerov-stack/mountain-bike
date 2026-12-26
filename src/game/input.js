@@ -51,6 +51,7 @@ export function createInput(target = window) {
         jump: keys.has('Space') || b[0] > 0.5,
         grab: [['KeyJ', 2], ['KeyK', 3], ['KeyL', 1]].findIndex(([k, i]) => keys.has(k) || b[i] > 0.5),
         actions: queued,
+        pad: !!pad,
       };
       queued = [];
       return out;

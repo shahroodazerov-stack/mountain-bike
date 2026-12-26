@@ -6,24 +6,31 @@ import { GOALS, newRun } from './goals.js';
 const AIR = { airborne: true, spin: 0, flip: 0 };
 const GROUND = { airborne: false, spin: 0, flip: 0 };
 const jump = (t, secs, step) => { for (let i = 1; i <= secs * 120; i++) step(i / 120); };
+// one second of air holding `grab` for the first 0.6 s, then touchdown
+const land = (t, grab = 0, off) => {
+  jump(t, 1, (s) => t.update(1 / 120, AIR, s < 0.6 ? grab : -1));
+  return t.update(1 / 120, GROUND, -1, off);
+};
+const wait = (t, secs) => {
+  let banked = null;
+  jump(t, secs, () => { const e = t.update(1 / 120, GROUND, -1); if (e) banked = e; });
+  return banked;
+};
 
 test('short hop scores nothing', () => {
   const t = createTricks();
   jump(t, 0.2, () => t.update(1 / 120, AIR, 0));
   assert.equal(t.update(1 / 120, GROUND, -1), null);
-  assert.equal(t.score, 0);
+  assert.equal(t.score + t.pot, 0);
 });
 
-test('released grab lands, held grab bails', () => {
+test('released grab lands, held grab bails and loses the combo', () => {
   const t = createTricks();
-  jump(t, 1, (s) => t.update(1 / 120, AIR, s < 0.6 ? 0 : -1));
-  const e = t.update(1 / 120, GROUND, -1);
-  assert.equal(e.type, 'land');
-  assert.equal(e.label, 'Tabletop');
-  assert.ok(t.score > 300);
+  assert.equal(land(t).label, 'Tabletop');
+  assert.ok(t.pot > 300);
   jump(t, 1, () => t.update(1 / 120, AIR, 0));
   assert.equal(t.update(1 / 120, GROUND, 0).type, 'bail');
-  assert.equal(t.streak, 0);
+  assert.equal(t.pot + t.chain + t.score, 0);
 });
 
 test('engine flip and spin radians name the trick', () => {
@@ -34,16 +41,46 @@ test('engine flip and spin radians name the trick', () => {
   }
 });
 
-test('repeating the same trick pays half multiplier value', () => {
+test('chained jumps multiply, then bank when the timer runs out', () => {
   const t = createTricks();
-  const land = () => { jump(t, 1, (s) => t.update(1 / 120, AIR, s < 0.6 ? 0 : -1)); return t.update(1 / 120, GROUND, -1); };
-  const a = land(), b = land();
-  assert.equal(b.repeat, true);
-  assert.equal(b.points, Math.round((a.points * b.mult) / a.mult / 2));
+  const a = land(t, 0), b = land(t, 1);
+  assert.equal(b.mult, 2);
+  assert.equal(t.score, 0);
+  const bank = wait(t, 6.1);
+  assert.equal(bank.points, a.points + b.points);
+  assert.equal(t.score, bank.points);
+  assert.equal(t.chain, 0);
+});
+
+test('repeating the same trick halves it, clean landing adds half', () => {
+  const t = createTricks(), u = createTricks();
+  land(t);
+  const again = land(t), sloppy = land(u, 0, 0.5);
+  assert.equal(again.repeat, true);
+  assert.equal(again.points, sloppy.points); // 2x chain * half for repeating
+  assert.equal(land(createTricks(), 0, 0.1).points, Math.round(sloppy.points * 1.5));
 });
 
 test('goals read the run tally', () => {
-  const run = { ...newRun(), tricks: ['Backflip + Tabletop'], finished: true, time: 105 };
+  const run = { ...newRun(), tricks: ['Backflip + Tabletop'], finished: true, time: 95 };
   assert.deepEqual(GOALS[0].map(([, done]) => done(run)), [true, true, true]);
   assert.deepEqual(GOALS[1].map(([, done]) => done(run)), [false, true, false]);
+});
+
+test('a pump counts as a trick on the landing', () => {
+  const t = createTricks();
+  jump(t, 1, () => t.update(1 / 120, AIR, -1));
+  assert.equal(t.update(1 / 120, { ...GROUND, pumps: 1 }, -1).label, 'Pump');
+  assert.equal(t.chain, 1);
+});
+
+test('a manual holds the combo open and pays into it', () => {
+  const t = createTricks();
+  land(t);
+  const pot = t.pot;
+  jump(t, 10, (s) => t.update(1 / 120, { ...GROUND, manual: s }, -1));
+  assert.equal(t.pot, pot);
+  const e = t.update(1 / 120, GROUND, -1);
+  assert.equal(e.type, 'manual');
+  assert.equal(t.pot, pot + e.points);
 });
