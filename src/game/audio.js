@@ -161,17 +161,18 @@ export function createAudio(seed = 1, night = false) {
         nextNote += 60 / song.bpm / 2;
       }
     },
-    // crowd at the line: a swell of noise, whoops and cowbells
-    cheer() {
+    // crowd: a swell of noise, whoops and cowbells. 1 is the finish line, less for trackside fans.
+    cheer(level = 1) {
       if (!ctx) return;
       const now = ctx.currentTime;
+      const len = 1 + 2.5 * level;
       const crowd = noise('bandpass', 1100, 0);
       crowd.amp.gain.setValueAtTime(0.001, now);
-      crowd.amp.gain.exponentialRampToValueAtTime(0.7, now + 0.4);
-      crowd.amp.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
-      crowd.src.stop(now + 3.5);
-      for (let i = 0; i < 14; i++) cowbell(now + Math.random() * 2.5, 0.05);
-      for (let i = 0; i < 6; i++) tone(500 + Math.random() * 400, now + Math.random() * 2, 0.35, 0.08, 'sawtooth', 1300);
+      crowd.amp.gain.exponentialRampToValueAtTime(0.7 * level, now + 0.4);
+      crowd.amp.gain.exponentialRampToValueAtTime(0.001, now + len);
+      crowd.src.stop(now + len);
+      for (let i = 0; i < 14 * level; i++) cowbell(now + Math.random() * len * 0.7, 0.05);
+      for (let i = 0; i < 6 * level; i++) tone(500 + Math.random() * 400, now + Math.random() * len * 0.6, 0.35, 0.08 * level, 'sawtooth', 1300);
     },
     stunt() { if (ctx) tone(1200, ctx.currentTime, 0.12, 0.15, 'triangle', 1800); },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },

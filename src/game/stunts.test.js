@@ -46,3 +46,9 @@ test('shortcut pays once, only when most of it is ridden', () => {
   t.reset();
   assert.deepEqual(ride(0), []);
 });
+
+test('spectators at every third jump cheer a passing rider', () => {
+  const t = createStunts({ ...engine, obstacles: [], features: [{ type: 'table', s: 20 }, { type: 'table', s: 60 }] });
+  assert.deepEqual(t.update(0.1, rider(30)), []);
+  assert.deepEqual(t.update(0.1, rider(70, { airborne: true })), [{ type: 'crowd', loud: true }]);
+});
