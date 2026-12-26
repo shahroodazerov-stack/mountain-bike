@@ -84,8 +84,8 @@ export function createProps(engine, trail, biomeIndex) {
   place('fence', ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 9 }, (_, i) =>
     at(s - 12 + i * 2.7, side * (half + 3.2), 1.15, Math.PI / 2)))), { tint: 0x8a6440 });
 
-  group.userData.cull = (eye) => {
-    for (const m of group.children) m.visible = m.boundingSphere.center.distanceTo(eye) - m.boundingSphere.radius < m.userData.range;
+  group.userData.cull = (eye, reach = 1) => {
+    for (const m of group.children) m.visible = m.boundingSphere.center.distanceTo(eye) - m.boundingSphere.radius < m.userData.range * reach;
   };
   return group;
 }
