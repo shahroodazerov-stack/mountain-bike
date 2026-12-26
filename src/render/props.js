@@ -38,7 +38,7 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     return at(s, (rnd() < 0.5 ? -1 : 1) * (near + rnd() * spread), low + rnd() * (high - low));
   }).filter((p) => trail.distance(p.x, p.z) > near - 1);
 
-  function place(name, spots, { sink = 0.03, tint, range = 130, dress, colour, split } = {}) {
+  function place(name, spots, { sink = 0.03, tint, range = 130, dress, colour, split, shadow = true } = {}) {
     if (!spots.length) return;
     loadProp(name).then((parts) => {
       const o = new THREE.Object3D(), batches = new Map();
@@ -63,7 +63,8 @@ export function createProps(engine, trail, biomeIndex, night = false) {
             if (colour) mesh.setColorAt(i, colour());
           });
           mesh.computeBoundingSphere();
-          mesh.castShadow = mesh.receiveShadow = true;
+          mesh.castShadow = shadow;
+          mesh.receiveShadow = true;
           mesh.userData.range = range;
           group.add(mesh);
         }
@@ -110,7 +111,8 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     .forEach((f, i) => { for (let j = 0; j < 7; j++) fans.push(fan(f.s - 4 + j * 1.3, i % 2 ? 1 : -1, 2.2 + (j % 2))); });
   // nobody stands on a shortcut or on top of a wooden ramp
   const onDeck = deckTest(engine);
-  place('spectator', fans.filter((p) => trail.distance(p.x, p.z) > 5.5 && !onDeck(p.x, p.z)), { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
+  place('spectator', fans.filter((p) => trail.distance(p.x, p.z) > 5.5 && !onDeck(p.x, p.z)), { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true,
+    shadow: false }); // 1.5k triangles each: their shadows alone cost 200k a frame at the start
 
   // Life off the trail: log cabins, picnic camps and grazing deer, clear of the engine's trees and rocks.
   const clear = (p, r) => engine.obstacles.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > r);
