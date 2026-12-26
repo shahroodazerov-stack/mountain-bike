@@ -46,7 +46,7 @@ export function createHud() {
     <div class="ride" hidden>
       <div class="top"><span data-k="time"></span><span class="track"><progress max="1" value="0" aria-label="Track progress"></progress><i class="ghost" title="Your best run" hidden></i></span><span data-k="score"></span></div>
       <div data-k="split" class="split"></div>
-      <div data-k="lives" class="lives"></div>
+      <div class="side"><div data-k="lives" class="lives"></div><div data-k="sponsor" class="sponsor"></div></div>
       <div class="combo" hidden><span data-k="combo"></span><i></i></div>
       <div data-k="hint" class="hint"></div>
       <meter class="charge" min="0" max="1" value="0" aria-label="Hop charge" hidden></meter>
@@ -113,7 +113,7 @@ export function createHud() {
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     back() { menu.querySelector('[data-back]')?.click(); },
     showRide(on) { ride.hidden = !on; },
-    update(dt, { time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, ghost, hint }) {
+    update(dt, { time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, sponsor, ghost, hint }) {
       text(el.time, fmt(time));
       text(el.score, String(score));
       combo.hidden = !chain;
@@ -122,6 +122,7 @@ export function createHud() {
       text(el.hint, hint);
       text(el.speed, mph ? `${Math.round(speed * 2.237)} mph` : `${Math.round(speed * 3.6)} km/h`);
       text(el.lives, lives ? '♥'.repeat(lives) : '');
+      text(el.sponsor, sponsor);
       text(el.trick, trick);
       el.trick.classList.toggle('warn', warn);
       bar.value = progress;

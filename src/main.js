@@ -2,14 +2,15 @@
 import { createEngine } from './engine.js';
 import { createRenderer } from './render/index.js';
 import { createInput, rumble } from './game/input.js';
-import { newRun } from './game/goals.js';
+import { newRun, sponsor, BONUS_POINTS } from './game/goals.js';
+import { sample, replay } from './game/ghost.js';
 import { createTricks, GRABS } from './game/tricks.js';
 import { createCoach } from './game/coach.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt } from './game/hud.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked } from './game/career.js';
-import { settings } from './game/store.js';
+import { settings, load, save } from './game/store.js';
 
 const STEP = 1 / 120;
 
@@ -25,9 +26,14 @@ const audio = createAudio(stage.seed);
 const hud = createHud();
 const screens = createScreens({ hud, audio, stage, start });
 
-let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost;
+let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon;
 
 function checkGoals() {
+  if (!bonusWon && bonus[1](run)) {
+    bonusWon = true;
+    hud.toast(`Sponsor paid: +${BONUS_POINTS}`);
+    audio.beep(true);
+  }
   for (const label of award(stage, run)) {
     hud.toast(`★ ${label}`);
     audio.beep(true);
@@ -49,8 +55,10 @@ function start() {
   run = newRun();
   splits = [];
   split = '';
-  trace = []; // progress once a second, raced against next time
-  ghost = best(stage)?.trace;
+  trace = []; // this run, raced against next time
+  ghost = load(`ghost.${stage.key}`);
+  bonus = sponsor();
+  bonusWon = false;
   lives = stage.lives;
   time = 0; crashed = false; bail = 0; countdown = 3;
   mode = 'countdown';
@@ -100,15 +108,17 @@ function finish() {
     hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage)], buttons);
     return;
   }
-  const bonus = Math.max(0, Math.round((PAR - time) * 300));
-  const score = tricks.score + bonus;
-  const isBest = record(stage, { score, time, splits, trace });
   checkGoals();
+  const speedy = Math.max(0, Math.round((PAR - time) * 300));
+  const extra = bonusWon ? BONUS_POINTS : 0;
+  const score = tricks.score + speedy + extra;
+  const isBest = record(stage, { score, time, splits });
+  if (isBest) save(`ghost.${stage.key}`, trace);
   audio.land(score);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(1, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${bonus} = ${score}`,
+  hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''} = ${score}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage)], buttons);
 }
@@ -134,7 +144,7 @@ function ride(c, dt) {
     audio.beep(true);
     return;
   }
-  if (time >= trace.length) trace.push(Math.round(s.progress * 1000) / 1000);
+  sample(trace, time, s);
   if (s.crashed) {
     if (!crashed) fall('Wipeout!');
     crashed = true;
@@ -185,14 +195,6 @@ function misalignment({ quat: [x, y, z, w], vel }) {
   return Math.acos(Math.max(-1, Math.min(1, dot / (Math.hypot(...vel) || 1))));
 }
 
-// where the best run was at this moment, or null without one
-function ghostAt(t) {
-  if (!ghost?.length) return null;
-  const i = Math.floor(t);
-  const a = ghost[i] ?? 1;
-  return a + ((ghost[i + 1] ?? 1) - a) * (t - i);
-}
-
 let last = performance.now();
 function frame(now) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
@@ -236,15 +238,17 @@ function frame(now) {
   const s = engine.state();
   if (mode === 'riding') checkGoals();
   audio.update(s, c, mode === 'riding');
+  let rival = null;
   if (mode === 'riding' || mode === 'countdown') {
+    rival = replay(ghost, time);
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : s.manual > 0.3 ? `Manual ${s.manual.toFixed(1)} s` : '';
     const hint = mode === 'riding' && settings.hints ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
-    hud.update(dt, { time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, ghost: ghostAt(time) });
+    hud.update(dt, { time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, sponsor: bonusWon ? '' : `Sponsor: ${bonus[0]}`, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
-  renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
+  renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean, ghost: rival });
   requestAnimationFrame(frame);
 }
 

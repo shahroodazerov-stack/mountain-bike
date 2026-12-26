@@ -20,3 +20,10 @@ export const newRun = () => ({
   tricks: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false,
   combo: 0, cleans: 0, pumps: 0, manual: 0,
 });
+
+// One random sponsor challenge per run, worth extra points at the finish.
+export const BONUS_POINTS = 5000;
+export const sponsor = (random = Math.random()) => {
+  const all = [flip, combo(3), cleans(4), pumps(2), manual(3), speed(85), air(1.5)];
+  return all[Math.floor(random * all.length)];
+};

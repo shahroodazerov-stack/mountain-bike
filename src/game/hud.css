@@ -38,7 +38,9 @@
 #hud .combo i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: currentColor; transform-origin: right; }
 #hud .hint { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); max-width: 46vw; text-align: center; font-size: 18px; }
 #hud .hint:not(:empty) { padding: 6px 16px; border-radius: 6px; background: #000a; }
-#hud .lives { position: absolute; left: 28px; top: 90px; font-size: 26px; color: #ff5a3c; }
+#hud .side { position: absolute; left: 28px; top: 90px; }
+#hud .lives { font-size: 26px; color: #ff5a3c; }
+#hud .sponsor { max-width: 30ch; font-size: 14px; opacity: .85; }
 #hud ul.goals { margin: 0; padding: 0; list-style: none; }
 #hud h2 { width: 100%; margin: 4px 0 0; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
 #hud .row h2 + button, #hud .row h2 ~ button { width: 250px; }
