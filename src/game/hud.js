@@ -27,6 +27,8 @@ export function createHud() {
   const menu = root.querySelector('.menu');
   const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   let toastLeft = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const pop = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' }); };
 
   return {
     // buttons: [[label, onClick, current?]]
@@ -51,19 +53,20 @@ export function createHud() {
     },
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     showRide(on) { ride.hidden = !on; },
-    update(dt, { time, score, streak, speed, progress, trick, charge, split }) {
+    update(dt, { time, score, streak, speed, progress, trick, warn, charge, split }) {
       text(el.time, fmt(time));
       text(el.score, `${score}${streak > 1 ? `  x${streak}` : ''}`);
       text(el.speed, `${Math.round(speed * 3.6)} km/h`);
       text(el.trick, trick);
+      el.trick.classList.toggle('warn', warn);
       bar.value = progress;
       text(el.split, split);
       meter.value = charge;
       meter.hidden = !charge;
       if (toastLeft > 0 && (toastLeft -= dt) <= 0) text(el.toast, '');
     },
-    toast(msg) { text(el.toast, msg); toastLeft = 2; },
-    big(msg) { text(el.big, msg); },
+    toast(msg) { text(el.toast, msg); toastLeft = 2; pop(el.toast); },
+    big(msg) { text(el.big, msg); pop(el.big); },
     clear() { toastLeft = 0; text(el.toast, ''); text(el.big, ''); },
   };
 }
