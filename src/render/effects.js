@@ -325,3 +325,34 @@ export function createBirds() {
     },
   };
 }
+
+// Hot air balloons drifting far down the valley: a landmark that says "resort", for three draw calls.
+export function createBalloons() {
+  const profile = [[1.6, -9], [2.4, -8], [6, -3], [8, 2], [7.4, 6], [5, 9], [0, 10.5]].map(([x, y]) => new THREE.Vector2(x, y));
+  const group = new THREE.Group();
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2, 2.6).translate(0, -11.5, 0), new THREE.MeshLambertMaterial({ color: 0x6a4a2c, fog: false }));
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: 0x222a33 }); // a touch of haze
+  const balloons = [[0xd8342c, 0xf4ead8, -70, 62, -250], [0x2c6bd8, 0xf2b01e, 95, 80, -330], [0xf2b01e, 0x8a3fc0, 30, 48, -420]].map(([a, b, x, y, z]) => {
+    const geo = new THREE.LatheGeometry(profile, 24).toNonIndexed();
+    const at = geo.attributes.position, colours = [], gore = [new THREE.Color(a), new THREE.Color(b)];
+    for (let i = 0; i < at.count; i += 3) { // one colour per face, alternating gores
+      const cx = at.getX(i) + at.getX(i + 1) + at.getX(i + 2), cz = at.getZ(i) + at.getZ(i + 1) + at.getZ(i + 2);
+      const c = gore[Math.floor((Math.atan2(cx, cz) / (Math.PI * 2) + 1) * 12) % 2];
+      for (let j = 0; j < 3; j++) colours.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    const balloon = new THREE.Mesh(geo, material);
+    balloon.add(basket.clone());
+    group.add(balloon);
+    return { balloon, x, y, z };
+  });
+  let t = 0;
+  return {
+    object: group,
+    update(dt, focus) {
+      t += dt;
+      balloons.forEach(({ balloon, x, y, z }, i) =>
+        balloon.position.set(focus.x + x + Math.sin(t * 0.03 + i) * 14, focus.y + y + Math.sin(t * 0.2 + i * 2) * 2, focus.z + z));
+    },
+  };
+}
