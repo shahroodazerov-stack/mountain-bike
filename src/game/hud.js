@@ -21,7 +21,7 @@ export function createHud() {
   root.id = 'hud';
   root.innerHTML = `
     <div class="ride" hidden>
-      <div class="top"><span data-k="time"></span><progress max="1" value="0" aria-label="Track progress"></progress><span data-k="score"></span></div>
+      <div class="top"><span data-k="time"></span><span class="track"><progress max="1" value="0" aria-label="Track progress"></progress><i class="ghost" title="Your best run" hidden></i></span><span data-k="score"></span></div>
       <div data-k="split" class="split"></div>
       <meter class="charge" min="0" max="1" value="0" aria-label="Hop charge" hidden></meter>
       <div data-k="speed" class="speed"></div>
@@ -36,6 +36,7 @@ export function createHud() {
   const ride = root.querySelector('.ride');
   const bar = root.querySelector('progress');
   const meter = root.querySelector('meter');
+  const marker = root.querySelector('.ghost');
   const menu = root.querySelector('.menu');
   const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   let toastLeft = 0;
@@ -71,13 +72,15 @@ export function createHud() {
     },
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     showRide(on) { ride.hidden = !on; },
-    update(dt, { time, score, streak, speed, progress, trick, warn, charge, split }) {
+    update(dt, { time, score, streak, speed, progress, trick, warn, charge, split, ghost }) {
       text(el.time, fmt(time));
       text(el.score, `${score}${streak > 1 ? `  x${streak}` : ''}`);
       text(el.speed, `${Math.round(speed * 3.6)} km/h`);
       text(el.trick, trick);
       el.trick.classList.toggle('warn', warn);
       bar.value = progress;
+      marker.hidden = ghost === null;
+      marker.style.left = `${ghost * 100}%`;
       text(el.split, split);
       el.split.classList.toggle('ahead', split[0] === '-');
       el.split.classList.toggle('behind', split[0] === '+');
