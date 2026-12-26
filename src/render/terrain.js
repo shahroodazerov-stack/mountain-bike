@@ -75,6 +75,9 @@ function groundMaterial(anisotropy) {
         float steep = 1.0 - smoothstep(0.62, 0.8, vUp + (noise(vPos.xz / 5.0) - 0.5) * 0.25);
         vec3 col = mix(grass, rock, steep);
         col = mix(col, dirt * vec3(0.78, 0.68, 0.6), onTrail);
+        // damp patches and packed streaks running down the trail break up the dirt
+        col *= 1.0 - 0.3 * onTrail * smoothstep(0.5, 0.85, noise(vPos.xz / 3.5));
+        col *= 1.0 + 0.22 * onTrail * (noise(vec2(vPos.x * 3.0, vPos.z * 0.35)) - 0.5);
         col *= 1.0 - 0.25 * onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
         diffuseColor.rgb *= col;`);
   };
