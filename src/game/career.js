@@ -50,6 +50,15 @@ export const PAINT = {
   frame: [['Factory', null, 0], ['Black', 0x181a1c, 0], ['Orange', 0xff6a13, 3], ['Lime', 0x86d81f, 8], ['White', 0xe8e8e8, 16], ['Gold', 0xd9a520, 28]],
 };
 
+// What the stars earned between `before` and `after` opened up, for the results screen.
+export function unlocks(before, after) {
+  const crossed = (need) => before < need && need <= after;
+  return [
+    ...REGIONS.filter(([, need]) => crossed(need)).map(([name]) => `New region: ${name}`),
+    ...Object.entries(PAINT).flatMap(([part, list]) => list.filter(([, , need]) => crossed(need)).map(([name]) => `New ${part} colour: ${name}`)),
+  ];
+}
+
 // Lifetime totals and records, updated once per run that reaches an end.
 export const stats = () => ({ runs: 0, finishes: 0, crashes: 0, distance: 0, gaps: 0, tricks: 0, topSpeed: 0, longestAir: 0, combo: 0, bestJump: 0, ...load('stats') });
 export function addStats(run, distance) {
