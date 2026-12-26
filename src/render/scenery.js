@@ -49,6 +49,7 @@ function foliageGeometry(tiers, cards) {
     }
   }
   const top = new THREE.PlaneGeometry(0.7, 1.3).translate(0, 9.9, 0);
+  top.attributes.normal.array.forEach((_, i, n) => { n[i] = i % 3 === 1 ? 1 : 0; }); // lit like the crown, not edge-on
   parts.push(top, top.clone().rotateY(Math.PI / 2));
   return mergeGeometries(parts);
 }

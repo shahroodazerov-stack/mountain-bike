@@ -11,7 +11,10 @@ export function createChaseCamera(engine) {
     camera,
     update(dt, s) {
       t += dt;
-      fwd.set(0, 0, -1).applyQuaternion(q.fromArray(s.quat)).setY(0).normalize();
+      // Follow the direction of travel so flips and spins don't swing the view; heading when nearly stopped.
+      if (Math.hypot(s.vel[0], s.vel[2]) > 2) fwd.fromArray(s.vel);
+      else fwd.set(0, 0, -1).applyQuaternion(q.fromArray(s.quat));
+      fwd.setY(0).normalize();
       const snap = !started || camera.position.distanceTo(want.fromArray(s.pos)) > 25; // reset / teleport
       started = true;
       if (snap) dir.copy(fwd);
