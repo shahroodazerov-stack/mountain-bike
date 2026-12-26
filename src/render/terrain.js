@@ -18,13 +18,26 @@ export function trailIndex(engine) {
     if (!grid.has(k)) grid.set(k, []);
     grid.get(k).push([x, z]);
   }
+  // Shortcut lines are narrower than the track: their points count as that much further away.
+  const narrow = new Map();
+  let lineExtra = 0;
+  for (const l of engine.lines ?? []) {
+    lineExtra = 4.5 - l.halfWidth;
+    for (let s = l.from; s <= l.to; s += 0.5) {
+      const x = l.x(s), k = key(Math.floor(x / REACH), Math.floor(-s / REACH));
+      if (!narrow.has(k)) narrow.set(k, []);
+      narrow.get(k).push([x, -s]);
+    }
+  }
   const distance = (x, z) => {
+    let line = REACH * REACH;
     const ci = Math.floor(x / REACH), cj = Math.floor(z / REACH);
     let best = REACH * REACH;
     for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
       for (const [px, pz] of grid.get(key(i, j)) ?? []) best = Math.min(best, (x - px) ** 2 + (z - pz) ** 2);
+      for (const [px, pz] of narrow.get(key(i, j)) ?? []) line = Math.min(line, (x - px) ** 2 + (z - pz) ** 2);
     }
-    return Math.sqrt(best);
+    return Math.min(Math.sqrt(best), Math.sqrt(line) + lineExtra);
   };
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[2]);
   // x of the centre line at z (the course runs monotonically toward -Z).
