@@ -9,7 +9,7 @@ const { STAGES, REGIONS, award, record, unlocked, totalStars, reputation, dailyS
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
   assert.equal(unlocked(later), false);
-  const run = { ...newRun(), tricks: ['Backflip + Tabletop'], finished: true, time: 90, topSpeed: 25, score: 50000 };
+  const run = { ...newRun(), tricks: ['Backflip + Tabletop'], finished: true, time: 75, topSpeed: 25, score: 50000 };
   assert.equal(award(STAGES[0], run).length, 3);
   assert.equal(award(STAGES[0], run).length, 0);
   assert.equal(unlocked(later), false); // 3 of 4 stars

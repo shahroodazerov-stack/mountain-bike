@@ -94,7 +94,7 @@ export function createAudio(seed = 1) {
       wind.filter.frequency.setTargetAtTime(300 + 1500 * v, now, 0.1);
       const grass = surface === 'grass'; // duller, rougher roar off the trail
       rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * (grass ? 1.3 : 0.9), now, 0.04);
-      rumble.filter.frequency.setTargetAtTime(grass ? 320 : 120, now, 0.05);
+      rumble.filter.frequency.setTargetAtTime(surface === 'wood' ? 220 : grass ? 320 : 120, now, 0.05); // planks ring higher
       const sliding = Math.min(Math.max(Math.abs(slip) - 0.08, 0) * 2, 0.4);
       const slide = !riding || airborne ? 0 : Math.max(speed > 4 ? brake * 0.3 : 0, sliding);
       skid.amp.gain.setTargetAtTime(slide, now, 0.05);

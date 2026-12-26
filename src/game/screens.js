@@ -52,7 +52,7 @@ export function createScreens({ hud, audio, stage, start }) {
     const b = best(stage);
     const place = stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
-      `${place} · ${styleOf(stage)}`,
+      `${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km`,
       goals(stage),
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),

@@ -12,11 +12,11 @@ import { STAGES, dailyStage, done, best, award, record, unlocked } from './game/
 import { settings } from './game/store.js';
 
 const STEP = 1 / 120;
-const PAR = 140; // s, finishing faster earns a time bonus
 
 const wanted = new URLSearchParams(location.search).get('stage');
 const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
-const engine = await createEngine(stage.seed);
+const engine = await createEngine(stage.seed, { length: stage.length });
+const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const renderer = createRenderer(document.getElementById('game'), engine);
 const input = createInput();
 const tricks = createTricks();
