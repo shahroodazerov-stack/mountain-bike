@@ -107,7 +107,8 @@ export function createProps(engine, trail, biomeIndex, night = false) {
   const fans = ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 22 }, (_, i) => fan(s - 10 + (i % 11) * 2, side, i < 11 ? 4 : 5.2))));
   (engine.features ?? []).filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1)
     .forEach((f, i) => { for (let j = 0; j < 7; j++) fans.push(fan(f.s - 4 + j * 1.3, i % 2 ? 1 : -1, 2.2 + (j % 2))); });
-  place('spectator', fans, { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
+  // nobody stands on a shortcut
+  place('spectator', fans.filter((p) => trail.distance(p.x, p.z) > 5.5), { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
 
   // Life off the trail: log cabins, picnic camps and grazing deer, clear of the engine's trees and rocks.
   const clear = (p, r) => engine.obstacles.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > r);
@@ -129,7 +130,7 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     };
   };
   place('cabin', cabins, { sink: 0.06, range: 240, dress: biomeIndex === 1 ? snowy : undefined, tint: biomeIndex === 2 ? 0xffa878 : undefined });
-  const camps = every(420, 260, 11).filter((p) => clear(p, 3));
+  const camps = every(420, 260, 11).filter((p) => clear(p, 3) && trail.distance(p.x, p.z) > 8);
   place('campfire', camps.map((p) => ({ ...p, height: 0.6 })), { range: 100 });
   place('bench', camps.flatMap((p) => [-1, 1].map((d) => ({ ...p, z: p.z + d * 2.4, height: 0.9, turn: rnd() - 0.5 }))), { range: 100 });
   if (biomeIndex !== 2) {
