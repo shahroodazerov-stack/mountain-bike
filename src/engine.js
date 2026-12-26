@@ -1,44 +1,66 @@
-// Engine contract. Owner: engine thread. This JS stub gets replaced by the C++/WASM core.
+// Engine contract. Owner: engine thread. Core lives in engine/engine.cpp (C++ -> WASM).
 //
 // Units metres/seconds. Y up. Downhill toward -Z.
 // Bike local axes: forward -Z, right +X, up +Y. state().quat rotates local to world.
 // state().pos is the point between the wheels at tyre-contact level.
 // Input: steer -1..1 (+ = right), throttle 0..1 (pedal), brake 0..1,
 //        jump boolean (hold to crouch, release to hop), lean -1..1 (+ = nose down).
+//        In the air: steer spins, lean flips. Bad landings crash.
+// After a crash the bike respawns on the trail by itself after 2.5 s.
+//
+// state() extras: finished, progress (0..1), airTime (s, 0 on ground),
+//   spin and flip (radians turned during the current or last jump), charge (0..1 crouch).
+// engine extras: length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
+//   (collidable, so render exactly these), respawn().
 // trackPoint(t), t 0..1: centre line, start to finish.
+import wasmBase64 from './engine.wasm.js';
+
+const bytes = Uint8Array.from(atob(wasmBase64), (c) => c.charCodeAt(0));
 
 export async function createEngine(seed = 1) {
-  const LENGTH = 1500;
-  const centre = (z) => 18 * Math.sin((z + seed) / 90);
-  const height = (x, z) => 0.18 * z + 0.02 * (x - centre(z)) ** 2;
+  const { sin, cos, atan, atan2 } = Math;
+  // one instance per engine: the core keeps its world in globals
+  const { instance } = await WebAssembly.instantiate(bytes, { env: { sin, cos, atan, atan2 } });
+  const w = instance.exports;
+  w.init(seed >>> 0);
 
-  let p, v, yaw, air;
-  const reset = () => {
-    p = [centre(0), height(centre(0), 0), 0]; v = 0; yaw = 0; air = 0;
-  };
-  reset();
+  const length = w.length();
+  const o = new Float64Array(w.memory.buffer, w.obstacles(), w.obstacleCount() * 4);
+  const obstacles = Array.from({ length: w.obstacleCount() }, (_, i) => ({
+    x: o[i * 4], z: o[i * 4 + 1], radius: o[i * 4 + 2], type: o[i * 4 + 3] ? 'rock' : 'tree',
+  }));
 
   return {
-    step(dt, { steer = 0, throttle = 0, brake = 0 } = {}) {
-      yaw -= steer * 1.6 * dt;
-      v = Math.max(0, v + (1.8 + 6 * throttle - 12 * brake - 0.008 * v * v) * dt);
-      p[0] -= Math.sin(yaw) * v * dt;
-      p[2] -= Math.cos(yaw) * v * dt;
-      p[1] = height(p[0], p[2]);
+    length,
+    trackHalfWidth: w.halfWidth(),
+    obstacles,
+    step(dt, { steer = 0, throttle = 0, brake = 0, jump = false, lean = 0 } = {}) {
+      w.step(dt, +steer || 0, +throttle || 0, +brake || 0, jump ? 1 : 0, +lean || 0);
     },
-    state: () => ({
-      pos: [...p],
-      quat: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
-      vel: [-Math.sin(yaw) * v, 0, -Math.cos(yaw) * v],
-      speed: v,
-      airborne: air > 0,
-      crashed: false,
-    }),
-    height,
+    state() {
+      const s = new Float64Array(w.memory.buffer, w.state(), 20);
+      return {
+        pos: [s[0], s[1], s[2]],
+        quat: [s[3], s[4], s[5], s[6]],
+        vel: [s[7], s[8], s[9]],
+        speed: s[10],
+        airborne: !!s[11],
+        crashed: !!s[12],
+        finished: !!s[13],
+        progress: s[14],
+        airTime: s[15],
+        spin: s[16],
+        flip: s[17],
+        charge: s[18],
+      };
+    },
+    height: (x, z) => w.height(x, z),
     trackPoint(t) {
-      const z = -LENGTH * t;
-      return [centre(z), height(centre(z), z), z];
+      const d = Math.min(Math.max(t, 0), 1) * length;
+      const x = w.centre(d);
+      return [x, w.height(x, -d), -d];
     },
-    reset,
+    reset: () => w.reset(),
+    respawn: () => w.respawn(),
   };
 }
