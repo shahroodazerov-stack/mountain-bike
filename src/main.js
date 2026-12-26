@@ -37,17 +37,20 @@ DefaultLoadingManager.onLoad = () => hud.loading();
 const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
-let starsAtStart = 0;
+let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
 let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
 function listObjectives() {
-  const open = stage.goals.filter((_, i) => !done(stage).includes(i)).map(([label]) => `☆ ${label}`);
+  const open = stage.goals.filter((_, i) => !done(stage).includes(i))
+    .map(([label, , gone]) => `${gone?.(run, time) ? '✗' : '☆'} ${label}`);
   objectives = [...open, ...(bonusWon ? [] : [`Sponsor: ${bonus[0]}`])].join('\n');
 }
 
 function checkGoals() {
+  const gone = stage.goals.filter((g) => g[2]?.(run, time)).length;
+  if (gone !== lost) { lost = gone; listObjectives(); }
   if (!bonusWon && bonus[1](run)) {
     bonusWon = true;
     hud.toast(`Sponsor paid: +${BONUS_POINTS}`);
@@ -85,9 +88,9 @@ function start() {
   ghost = load(`ghost.${stage.key}`);
   bonus = sponsor();
   bonusWon = false;
-  listObjectives();
   lives = stage.lives;
-  time = 0; crashed = false; bail = 0; countdown = 3;
+  time = 0; lost = 0; crashed = false; bail = 0; countdown = 3;
+  listObjectives();
   mode = 'countdown';
   hud.hideMenu();
   hud.clear();
