@@ -9,7 +9,6 @@ All files are from [Poly Haven](https://polyhaven.com), licence [CC0 1.0](https:
 | textures/dirt_* | https://polyhaven.com/a/dirt_floor | 1k |
 | textures/rock_* | https://polyhaven.com/a/rock_face | 1k |
 | models/rock_moss_set_01.glb | https://polyhaven.com/a/rock_moss_set_01 | 1k, simplified with gltf-transform |
-| models/tree_stump_01.glb | https://polyhaven.com/a/tree_stump_01 | 1k, simplified |
 | models/fern_02.glb | https://polyhaven.com/a/fern_02 | 1k, simplified |
 | models/shrub_03.glb | https://polyhaven.com/a/shrub_03 | 1k, simplified |
 

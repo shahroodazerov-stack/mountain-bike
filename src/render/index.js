@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
 import { createChaseCamera } from './camera.js';
+import { createScenery } from './scenery.js';
 
 export function createRenderer(canvas, engine) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -16,6 +17,7 @@ export function createRenderer(canvas, engine) {
   const chase = createChaseCamera(engine);
   const trail = trailIndex(engine);
   scene.add(createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy()));
+  scene.add(createScenery(engine, trail));
 
   const bike = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 1.6).translate(0, 0.6, 0),
     new THREE.MeshStandardMaterial({ color: 0xdd5522 }));

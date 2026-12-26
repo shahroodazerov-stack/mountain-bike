@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const ASSETS = import.meta.env.BASE_URL + 'assets/';
-const CELL = 1.5; // metres per vertex
-const CHUNK = 64; // cells per chunk side
+const CHUNK = 32; // metres per chunk side
+const FINE = 0.75, COARSE = 3; // metres per vertex near / away from the trail (physics jump lips need FINE)
 const MARGIN = 70; // metres of hillside beyond the track
 const REACH = 12; // trail distance is measured up to this
 
@@ -26,8 +26,10 @@ export function trailIndex(engine) {
     return Math.sqrt(best);
   };
   const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[2]);
+  // x of the centre line at z (the course runs monotonically toward -Z).
+  const centre = (z) => engine.trackPoint(-z / engine.length)[0];
   return {
-    pts, distance,
+    pts, distance, centre,
     bounds: {
       x0: Math.min(...xs) - MARGIN, x1: Math.max(...xs) + MARGIN,
       z0: Math.min(...zs) - MARGIN, z1: Math.max(...zs) + MARGIN,
@@ -65,15 +67,15 @@ function groundMaterial(anisotropy) {
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
         }`)
       .replace('#include <map_fragment>', `
-        vec3 grass = texture2D(map, vPos.xz / 4.0).rgb * mix(vec3(0.65, 0.9, 0.5), vec3(1.15, 1.05, 0.8), noise(vPos.xz / 17.0));
+        vec3 grass = texture2D(map, vPos.xz / 4.0).rgb * mix(vec3(0.5, 0.78, 0.38), vec3(0.95, 0.9, 0.6), noise(vPos.xz / 17.0));
         vec3 dirt = texture2D(dirtMap, vPos.xz / 3.0).rgb;
         vec3 rock = texture2D(rockMap, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).rgb;
         float n = noise(vPos.xz * 0.9) - 0.5;
-        float onTrail = 1.0 - smoothstep(1.8, 3.2, vTrail + n * 1.4);
+        float onTrail = 1.0 - smoothstep(4.0, 5.4, vTrail + n * 1.8);
         float steep = 1.0 - smoothstep(0.62, 0.8, vUp + (noise(vPos.xz / 5.0) - 0.5) * 0.25);
         vec3 col = mix(grass, rock, steep);
-        col = mix(col, dirt * 1.1, onTrail);
-        col *= 1.0 - 0.25 * onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 0.8))); // wheel ruts
+        col = mix(col, dirt * vec3(0.78, 0.68, 0.6), onTrail);
+        col *= 1.0 - 0.25 * onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
         diffuseColor.rgb *= col;`);
   };
   return mat;
@@ -83,20 +85,30 @@ export function createTerrain(engine, trail, anisotropy) {
   const { x0, x1, z0, z1 } = trail.bounds;
   const group = new THREE.Group();
   const mat = groundMaterial(anisotropy);
-  const size = CELL * CHUNK;
-  for (let cx = x0; cx < x1; cx += size) for (let cz = z0; cz < z1; cz += size) {
-    const geo = new THREE.PlaneGeometry(size, size, CHUNK, CHUNK).rotateX(-Math.PI / 2)
-      .translate(cx + size / 2, 0, cz + size / 2);
-    const p = geo.attributes.position, uv = geo.attributes.uv;
-    const d = new Float32Array(p.count), n = geo.attributes.normal;
+  const clamp = THREE.MathUtils.clamp;
+  for (let cx = x0; cx < x1; cx += CHUNK) for (let cz = z0; cz < z1; cz += CHUNK) {
+    let near = false;
+    for (let z = cz; z <= cz + CHUNK; z += 8) {
+      near ||= Math.abs(trail.centre(z) - (cx + CHUNK / 2)) < CHUNK / 2 + 14;
+    }
+    const cell = near ? FINE : COARSE;
+    const cells = Math.ceil(CHUNK / cell);
+    // One extra ring of cells, folded down as a skirt to hide cracks between resolutions.
+    const full = CHUNK + 2 * (CHUNK / cells);
+    const geo = new THREE.PlaneGeometry(full, full, cells + 2, cells + 2).rotateX(-Math.PI / 2)
+      .translate(cx + CHUNK / 2, 0, cz + CHUNK / 2);
+    const p = geo.attributes.position, uv = geo.attributes.uv, n = geo.attributes.normal;
+    const d = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), e = CELL / 2;
-      p.setY(i, engine.height(x, z));
+      const rx = p.getX(i), rz = p.getZ(i), e = 0.4;
+      const x = clamp(rx, cx, cx + CHUNK), z = clamp(rz, cz, cz + CHUNK);
+      const skirt = Math.abs(rx - x) + Math.abs(rz - z) > 0.01;
+      p.setXYZ(i, x, engine.height(x, z) - (skirt ? 1.5 : 0), z);
       // Normals from the height function, so chunk edges have no seams.
       const nx = engine.height(x - e, z) - engine.height(x + e, z);
       const nz = engine.height(x, z - e) - engine.height(x, z + e);
-      const len = Math.hypot(nx, CELL, nz);
-      n.setXYZ(i, nx / len, CELL / len, nz / len);
+      const len = Math.hypot(nx, 2 * e, nz);
+      n.setXYZ(i, nx / len, (2 * e) / len, nz / len);
       d[i] = trail.distance(x, z);
       uv.setXY(i, x / 4, -z / 4);
     }
