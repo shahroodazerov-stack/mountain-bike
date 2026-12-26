@@ -39,7 +39,7 @@ let mode, time, countdown, crashed, bail = 0, resume, run, splits, split;
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked: run still counts */ } };
 const best = () => load(bestKey);
-const stars = () => { const done = load(goalKey) ?? []; return goals.map(([label], i) => `${done.includes(i) ? '★' : '☆'} ${label}`); };
+const stars = () => { const done = load(goalKey) ?? []; return goals.map(([label], i) => `${done.includes(i) ? '★' : '☆'} ${label}`).join('  ·  '); };
 
 function checkGoals() {
   const done = load(goalKey) ?? [];
@@ -58,7 +58,7 @@ function toMenu() {
   hud.clear();
   hud.showRide(false);
   const b = best();
-  hud.menu(TITLE, [b ? `Best on ${LEVELS[level]}: ${b.score} pts, ${fmt(b.time)}` : 'Gravity does the work. You add the style.', ...stars(), CONTROLS], [
+  hud.menu(TITLE, [b ? `Best on ${LEVELS[level]}: ${b.score} pts, ${fmt(b.time)}` : 'Gravity does the work. You add the style.', stars(), CONTROLS], [
     [`Drop in: ${LEVELS[level]}`, start],
     LEVELS.map((name, i) => [`${name} · ${FEEL[i]}`, () => { if (i !== level) location.search = `?level=${encodeURIComponent(name)}`; }, i === level]),
   ]);
@@ -95,7 +95,7 @@ function pause() {
   const from = mode;
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [...stars(), CONTROLS], [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
+  hud.menu('Paused', [stars(), CONTROLS], [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
   return resume;
 }
 
@@ -113,7 +113,7 @@ function finish() {
   hud.showRide(false);
   hud.menu(record ? 'New best!' : 'Finished', [`${LEVELS[level]} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${bonus} = ${score}`,
     `Top speed ${Math.round(run.topSpeed * 3.6)} km/h · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
-    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), ...stars()],
+    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), stars()],
     [['Ride again', start], ['Main menu', toMenu]]);
 }
 
