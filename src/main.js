@@ -20,7 +20,7 @@ const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wa
 const engine = await createEngine(stage.seed, { length: stage.length });
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality });
+const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
 const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
 // replay angles, cut every 4 s; null is the chase camera
 const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch: 0.55, dist: 8 }, { yaw: 2.7, pitch: 0.1, dist: 3.5 }];
