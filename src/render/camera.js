@@ -21,7 +21,7 @@ export function createChaseCamera(engine) {
       else dir.lerp(fwd, 1 - Math.exp(-4 * dt)).normalize();
       // Speed feel: the faster you go, the closer and lower the camera and the wider the lens.
       const rush = Math.min(s.speed / 16, 1);
-      want.fromArray(s.pos).addScaledVector(dir, -4.6 + rush * 0.9).addScaledVector(UP, 2.1 - rush * 0.45);
+      want.fromArray(s.pos).addScaledVector(dir, -3.7 + rush * 0.6).addScaledVector(UP, 1.95 - rush * 0.3);
       want.y = Math.max(want.y, engine.height(want.x, want.z) + 1.2);
       if (snap) camera.position.copy(want);
       else camera.position.lerp(want, 1 - Math.exp(-9 * dt));
@@ -48,7 +48,7 @@ export function createChaseCamera(engine) {
       const bank = s.airborne || s.crashed ? 0 : THREE.MathUtils.clamp(right.y, -0.7, 0.7) * 0.22;
       roll += (bank - roll) * (1 - Math.exp(-4 * dt));
       camera.rotateZ(roll);
-      const fov = 60 + rush * 24;
+      const fov = 56 + rush * 22;
       camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt));
       camera.updateProjectionMatrix();
     },
