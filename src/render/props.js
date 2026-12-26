@@ -26,7 +26,7 @@ async function loadProp(name) {
 }
 
 // Returns a group that fills itself as the models arrive; `userData.cull(eye)` hides far batches.
-export function createProps(engine, trail, biomeIndex) {
+export function createProps(engine, trail, biomeIndex, night = false) {
   const group = new THREE.Group();
   let seed = 91;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -129,9 +129,51 @@ export function createProps(engine, trail, biomeIndex) {
     place('deer', herd.filter((p) => clear(p, 1.5) && trail.distance(p.x, p.z) > 9), { sink: 0, tint: 0x8a5a34, range: 150 });
   }
 
+  // Flickering camp fires; after dark they and the cabin doorways spill warm light on the ground.
+  const flame = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.8, 7, 4, true).translate(0, 0.4, 0),
+    new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), camps.length * 3);
+  flame.material.onBeforeCompile = (s) => {
+    s.uniforms.uTime = time;
+    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float beat = instanceMatrix[3].x * 5.0 + instanceMatrix[3].z * 3.0;
+      transformed.y *= 1.0 + 0.3 * sin(uTime * 11.0 + beat) + 0.15 * sin(uTime * 23.0 + beat * 2.0);
+      transformed.x += sin(uTime * 9.0 + beat + position.y * 8.0) * 0.08 * position.y;`);
+  };
+  const tongue = new THREE.Object3D();
+  camps.forEach((p, i) => [[0, 0, 1], [0.15, 0.1, 0.65], [-0.14, -0.06, 0.55]].forEach(([x, z, size], j) => {
+    tongue.position.set(p.x + x, engine.height(p.x, p.z) + 0.12, p.z + z);
+    tongue.scale.setScalar(size);
+    tongue.updateMatrix();
+    flame.setMatrixAt(i * 3 + j, tongue.matrix);
+  }));
+  flame.computeBoundingSphere();
+  flame.userData.range = 150;
+  if (camps.length) group.add(flame);
+  const spill = (x, z, radius) => {
+    const geo = new THREE.PlaneGeometry(radius * 2, radius * 2, 12, 12).rotateX(-Math.PI / 2);
+    const at3 = geo.attributes.position, warm = new THREE.Color(0xff8a30), colours = [];
+    for (let i = 0; i < at3.count; i++) {
+      const px = at3.getX(i), pz = at3.getZ(i), glow = Math.max(0, 1 - Math.hypot(px, pz) / radius) ** 2;
+      at3.setXYZ(i, x + px, engine.height(x + px, z + pz) + 0.08, z + pz);
+      colours.push(warm.r * glow, warm.g * glow, warm.b * glow);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    mesh.userData.range = 200;
+    group.add(mesh);
+  };
+  if (night) {
+    camps.forEach((p) => spill(p.x, p.z, 6));
+    cabins.forEach((p) => spill(p.x + Math.sin(p.turn) * 3, p.z, 5));
+  }
+
   group.userData.time = time;
   group.userData.cull = (eye, reach = 1) => {
-    for (const m of group.children) m.visible = m.boundingSphere.center.distanceTo(eye) - m.boundingSphere.radius < m.userData.range * reach;
+    for (const m of group.children) {
+      const ball = m.boundingSphere ?? m.geometry.boundingSphere; // the glow patches are plain meshes
+      m.visible = ball.center.distanceTo(eye) - ball.radius < m.userData.range * reach;
+    }
   };
   return group;
 }
