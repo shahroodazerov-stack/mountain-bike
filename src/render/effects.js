@@ -123,19 +123,25 @@ export function createStreaks() {
   };
 }
 
-// Frame-rate guard: drop render resolution when frames run long, so slow GPUs stay smooth.
+// Frame-rate guard: drop render resolution when frames keep running long, so slow GPUs stay smooth.
 export function createResolutionGuard(gl) {
-  let ceiling = Math.min(devicePixelRatio, 1.5), ratio = ceiling, time = 0, frames = 0;
+  const top = Math.min(devicePixelRatio, 1.5);
+  let ratio = top, time = 0, frames = 0, warmup = 2, slow = 0, fast = 0;
   gl.setPixelRatio(ratio);
   return (dt) => {
+    if (dt >= 0.09) return false; // one-off stall (tab switch, shader compile), not a slow GPU
     time += dt;
     if (++frames < 60) return false;
     const avg = time / frames;
     time = frames = 0;
+    if (warmup > 0) { warmup--; return false; } // still loading
+    slow = avg > 0.021 ? slow + 1 : 0;
+    fast = avg < 0.0175 ? fast + 1 : 0;
     let next = ratio;
-    if (avg > 0.021) ceiling = next = Math.max(0.6, ratio - 0.15);
-    else if (avg < 0.0175) next = Math.min(ceiling, ratio + 0.1);
+    if (slow >= 2) next = Math.max(0.7, ratio - 0.15);
+    else if (fast >= 5) next = Math.min(top, ratio + 0.1); // slow to climb, so it doesn't see-saw
     if (next === ratio) return false;
+    slow = fast = 0;
     gl.setPixelRatio(ratio = next);
     return true; // caller resizes the drawing buffer
   };
