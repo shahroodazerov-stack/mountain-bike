@@ -5,7 +5,7 @@ import { createEnvironment } from './environment.js';
 import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
 import { createBike } from './bike.js';
-import { createDust, createGates, createStreaks, createResolutionGuard } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers } from './effects.js';
 
 export function createRenderer(canvas, engine) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -24,7 +24,7 @@ export function createRenderer(canvas, engine) {
   scene.add(scenery);
 
   const bike = createBike(), dust = createDust(), streaks = createStreaks();
-  scene.add(bike.object, dust.object, streaks.object, createGates(engine));
+  scene.add(bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine));
   gl.toneMappingExposure = 0.95;
 
   let width = 0, height = 0;
