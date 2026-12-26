@@ -50,6 +50,7 @@ function checkGoals() {
 
 function toMenu() {
   mode = 'menu';
+  bail = 0;
   engine.reset();
   hud.clear();
   hud.showRide(false);
