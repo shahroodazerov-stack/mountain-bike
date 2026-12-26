@@ -11,18 +11,19 @@ const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 function needleTexture() {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
+  g.scale(2, 2); // drawn in 256 units, rendered at 512
   g.lineCap = 'round';
   const needle = (x, y, dx, dy, colour, w) => {
     g.strokeStyle = colour; g.lineWidth = w;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke();
   };
   needle(128, 0, 0, 240, '#4a3524', 7);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1700; i++) {
     const t = rnd(), y = t * 240, spread = 14 + 100 * Math.sin(Math.PI * Math.min(t * 0.85 + 0.12, 1));
     const side = rnd() < 0.5 ? -1 : 1, x = 128 + side * rnd() * spread * 0.75;
-    needle(x, y, side * (8 + rnd() * 18), 10 + rnd() * 16, `hsl(${100 + rnd() * 35} 30% ${11 + rnd() * 18}%)`, 3.5);
+    needle(x, y, side * (5 + rnd() * 12), 7 + rnd() * 11, `hsl(${100 + rnd() * 35} 30% ${11 + rnd() * 18}%)`, 2.2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -34,11 +35,20 @@ function grassTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 128;
   const g = c.getContext('2d');
-  for (let i = 0; i < 150; i++) {
-    const x = 20 + rnd() * 216, h = 40 + rnd() * 80;
-    g.strokeStyle = `hsl(${58 + rnd() * 32} 36% ${18 + rnd() * 22}%)`;
-    g.lineWidth = 2.5;
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x, 128 - h * 0.7, x + (rnd() - 0.5) * 50, 128 - h); g.stroke();
+  for (let i = 0; i < 120; i++) {
+    const spread = rnd() + rnd() - 1; // clumped toward the middle
+    const x = 128 + spread * 90, h = (30 + rnd() * 95) * (1 - 0.6 * Math.abs(spread));
+    const tip = x + spread * 34 + (rnd() - 0.5) * 30, w = 2 + rnd() * 2;
+    const fill = g.createLinearGradient(0, 128, 0, 128 - h);
+    const hue = 62 + rnd() * 30;
+    fill.addColorStop(0, `hsl(${hue} 34% 14%)`);
+    fill.addColorStop(1, `hsl(${hue} 40% ${30 + rnd() * 20}%)`);
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(x - w, 128);
+    g.quadraticCurveTo(x - w * 0.5, 128 - h * 0.7, tip, 128 - h);
+    g.quadraticCurveTo(x + w, 128 - h * 0.6, x + w, 128);
+    g.fill();
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -171,7 +181,7 @@ export function createScenery(engine, trail) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal *= faceDirection;');
   };
-  batches(group, plants(14000, 5.6, 22), tuft, grass, (o, it) => {
+  batches(group, plants(20000, 5.6, 22), tuft, grass, (o, it) => {
     o.position.set(it.x, ground(it.x, it.z) - 0.04, it.z);
     o.rotation.y = it.s * 40;
     o.scale.setScalar(0.5 + it.s * 0.7);
