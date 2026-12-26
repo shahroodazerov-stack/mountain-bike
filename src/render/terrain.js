@@ -88,18 +88,43 @@ function groundMaterial(anisotropy) {
   return mat;
 }
 
+// Index over the same vertices that keeps every fourth interior row and column (plus the skirt ring).
+function everyFourth(segments) {
+  const lines = [0];
+  for (let i = 1; i < segments - 1; i += 4) lines.push(i);
+  lines.push(segments - 1, segments);
+  const index = [], row = segments + 1;
+  for (let j = 0; j < lines.length - 1; j++) for (let i = 0; i < lines.length - 1; i++) {
+    const a = lines[j] * row + lines[i], b = lines[j + 1] * row + lines[i];
+    const c = lines[j + 1] * row + lines[i + 1], d = lines[j] * row + lines[i + 1];
+    index.push(a, b, d, b, c, d); // same winding as PlaneGeometry
+  }
+  return new THREE.Uint16BufferAttribute(index, 1);
+}
+
+// Hide what the fog covers; swap distant trail chunks to the coarse index (physics only matters up close).
+export function cullTerrain(terrain, eye) {
+  for (const m of terrain.children) {
+    const { center, radius } = m.geometry.boundingSphere;
+    const d = center.distanceTo(eye) - radius;
+    m.visible = d < 440;
+    if (m.visible && m.userData.far) m.geometry.setIndex(d > 90 ? m.userData.far : m.userData.full);
+  }
+}
+
 export function createTerrain(engine, trail, anisotropy) {
   const { x0, x1, z0, z1 } = trail.bounds;
   const group = new THREE.Group();
   const mat = groundMaterial(anisotropy);
   const clamp = THREE.MathUtils.clamp;
+  let farIndex;
   for (let cx = x0; cx < x1; cx += CHUNK) for (let cz = z0; cz < z1; cz += CHUNK) {
     let near = false;
     for (let z = cz; z <= cz + CHUNK; z += 8) {
       near ||= Math.abs(trail.centre(z) - (cx + CHUNK / 2)) < CHUNK / 2 + 14;
     }
     const cell = near ? FINE : COARSE;
-    const cells = Math.ceil(CHUNK / cell);
+    const cells = 4 * Math.ceil(CHUNK / cell / 4); // multiple of 4, for the distant index below
     // One extra ring of cells, folded down as a skirt to hide cracks between resolutions.
     const full = CHUNK + 2 * (CHUNK / cells);
     const geo = new THREE.PlaneGeometry(full, full, cells + 2, cells + 2).rotateX(-Math.PI / 2)
@@ -128,6 +153,8 @@ export function createTerrain(engine, trail, anisotropy) {
     geo.setAttribute('aCrest', new THREE.BufferAttribute(crest, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.userData.full = geo.index;
+    mesh.userData.far = near ? (farIndex ||= everyFourth(cells + 2)) : null;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
