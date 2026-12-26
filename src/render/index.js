@@ -1,8 +1,9 @@
 // Renderer. Owner: graphics thread.
 // Contract: createRenderer(canvas, engine, {jersey, frame, quality}?) -> { draw(dt, state), setLook({jersey, frame}),
 // setQuality('high' | 'low') }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
-// Optional state: ghost {pos, quat} | null; photo {yaw, pitch, dist} | null (freezes the scene, orbits the rider); view {yaw, pitch, dist} (replay camera: same
-// framing as photo, but everything keeps moving).
+// Optional state: ghost {pos, quat} | null
+//   photo {yaw, pitch, dist} | null: freezes the scene and orbits the rider
+//   view {yaw, pitch, dist} | null: replay camera, framed like photo but everything keeps moving
 import * as THREE from 'three';
 import { createTerrain, cullTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
