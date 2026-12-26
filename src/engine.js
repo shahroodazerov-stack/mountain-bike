@@ -11,7 +11,11 @@
 // After a crash the bike respawns on the trail by itself after 2.5 s, already rolling.
 //
 // state() extras: finished, progress (0..1), airTime (s, 0 on ground),
-//   spin and flip (radians turned during the current or last jump), charge (0..1 crouch).
+//   spin and flip (radians turned during the current or last jump), charge (0..1 crouch),
+//   surface ('dirt' | 'grass', under or below the bike), slip (rad between heading and travel),
+//   pumps (count since reset; tap jump just before landing for +2 m/s),
+//   manual (s the front wheel has been up: lean -1 while rolling),
+//   crashVel [x,y,z] (velocity at the last crash, for a ragdoll).
 // engine extras: seed (1 flowing, 2 tight and rocky, 3 steep), length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
 //   (collidable, so render exactly these), respawn().
 // trackPoint(t), t 0..1: centre line, start to finish.
@@ -41,7 +45,7 @@ export async function createEngine(seed = 1) {
       w.step(dt, +steer || 0, +throttle || 0, +brake || 0, jump ? 1 : 0, +lean || 0);
     },
     state() {
-      const s = new Float64Array(w.memory.buffer, w.state(), 20);
+      const s = new Float64Array(w.memory.buffer, w.state(), 28);
       return {
         pos: [s[0], s[1], s[2]],
         quat: [s[3], s[4], s[5], s[6]],
@@ -55,6 +59,11 @@ export async function createEngine(seed = 1) {
         spin: s[16],
         flip: s[17],
         charge: s[18],
+        surface: s[19] ? 'grass' : 'dirt',
+        slip: s[20],
+        pumps: s[21],
+        manual: s[22],
+        crashVel: [s[23], s[24], s[25]],
       };
     },
     height: (x, z) => w.height(x, z),

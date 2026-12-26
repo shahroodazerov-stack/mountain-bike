@@ -87,10 +87,11 @@ double heightAt(double x, double z) {
 // ---- bike ----
 struct Bike {
   double x, y, z, vx, vy, vz, yaw, pitch, roll, charge, airTime, airYaw, airPitch, crashTime;
-  int air, crashed, finished, jumpHeld, steerHeld, leanHeld;
+  double slip, manual, tapAge, cvx, cvy, cvz;  // tapAge: s since jump was pressed mid-air
+  int air, crashed, finished, pumps, jumpHeld, steerHeld, leanHeld;
   double steer;  // eased stick position used on the ground
 } b;
-double out[20];
+double out[28];
 
 double slopePitch(double x, double z, double yaw) {
   double fx = -sin(yaw) * AXLE, fz = -cos(yaw) * AXLE;
@@ -111,7 +112,9 @@ void recover() {
   double s = clamp(-b.z, 0, LENGTH - 5);
   for (const Jump& j : jumps)
     if (j.type == GAP && s > j.s - 2 && s < j.s + 13) s = j.s + 13;
+  int pumps = b.pumps;
   place(s);
+  b.pumps = pumps;
   b.vx = -sin(b.yaw) * 5;
   b.vz = -cos(b.yaw) * 5;
   b.vy = (heightAt(b.x + b.vx * 0.01, b.z + b.vz * 0.01) - b.y) / 0.01;
@@ -119,6 +122,10 @@ void recover() {
 
 void crash() {
   if (b.crashed) return;
+  b.cvx = b.vx;  // how hard we went down, for the ragdoll
+  b.cvy = b.vy;
+  b.cvz = b.vz;
+  b.manual = 0;
   b.crashed = 1;
   b.crashTime = 0;
 }
@@ -196,6 +203,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     if (!b.crashed && (hop > 0 || ballistic > ground + 0.004)) {
       b.air = 1;
       b.airTime = b.airYaw = b.airPitch = 0;
+      b.tapAge = 9;
       b.vy += hop - G * dt;
       b.y = ballistic;
       b.steerHeld = steer != 0;
@@ -203,13 +211,19 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     } else {
       b.vy = (ground - b.y) / dt;
       b.y = ground;
-      double target = slopePitch(nx, nz, b.yaw) - lean * 0.12;
+      // weight right back while rolling lifts the front wheel
+      int wheelie = lean < -0.7 && v > 3 && !b.crashed;
+      b.manual = wheelie ? b.manual + dt : 0;
+      double target = slopePitch(nx, nz, b.yaw) - lean * 0.12 + (wheelie ? 0.42 : 0);
       b.pitch += wrap(target - b.pitch) * clamp(14 * dt, 0, 1);
     }
     b.x = nx;
     b.z = nz;
   } else {
     b.airTime += dt;
+    b.manual = 0;
+    b.tapAge += dt;
+    if (jump && !b.jumpHeld && b.airTime > 0.3) b.tapAge = 0;
     // released a moment after the lip: still counts as a hop
     if (!jump && b.jumpHeld && b.airTime < 0.15 && !b.crashed) {
       b.vy += 2 + 2 * b.charge;
@@ -255,12 +269,20 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       if (b.airTime > 0.2 && (impact > 12 || pitchErr > 0.75 || yawErr > 0.9)) crash();
       else {
         double keep = 1 - 0.15 * clamp(pitchErr + yawErr, 0, 1);
+        // tap jump just before a tidy touchdown to pump out of it
+        if (b.tapAge < 0.25 && pitchErr < 0.3 && yawErr < 0.35 && !b.crashed) {
+          double v = sqrt_(b.vx * b.vx + b.vz * b.vz) + 1e-9;
+          keep *= 1 + 2.0 / v;
+          b.pumps++;
+        }
         b.vx *= keep;
         b.vz *= keep;
       }
     }
   }
   b.jumpHeld = jump;
+  double v2 = b.vx * b.vx + b.vz * b.vz;
+  b.slip = !b.air && v2 > 4 ? wrap(b.yaw - atan2(-b.vx, -b.vz)) : 0;
 
   for (int i = 0; i < nobs; i++) {
     const double* o = &obs[i * 4];
@@ -335,14 +357,16 @@ void step(double dt, double steer, double throttle, double brake, int jump, doub
 EXPORT("state") double* state() {
   double cy = cos(b.yaw / 2), sy = sin(b.yaw / 2), cp = cos(b.pitch / 2), sp = sin(b.pitch / 2),
          cr = cos(b.roll / 2), sr = sin(b.roll / 2);
-  double v[20] = {b.x, b.y, b.z,
+  double off = fabs_(b.x - centre(-b.z)) - HALF_W;
+  double v[28] = {b.x, b.y, b.z,
                   // yaw (Y) * pitch (X) * roll (Z)
                   cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr,
                   cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr,
                   b.vx, b.vy, b.vz, sqrt_(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz),
                   (double)b.air, (double)b.crashed, (double)b.finished,
                   clamp(-b.z / LENGTH, 0, 1), b.air ? b.airTime : 0, b.airYaw, b.airPitch,
-                  b.charge, 0};
-  for (int i = 0; i < 20; i++) out[i] = v[i];
+                  b.charge, (double)(off > 0), b.slip, (double)b.pumps, b.manual,
+                  b.cvx, b.cvy, b.cvz, 0, 0};
+  for (int i = 0; i < 28; i++) out[i] = v[i];
   return out;
 }
