@@ -1,6 +1,6 @@
 // Renderer. Owner: graphics thread.
 // Contract: createRenderer(canvas, engine, {jersey, frame, quality, night}?) -> { draw(dt, state), setLook({jersey, frame}),
-// setQuality('high' | 'low') }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
+// setQuality('high' | 'low'), setCamera('chase' | 'helmet') }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
 // Optional state: ghost {pos, quat} | null
 //   photo {yaw, pitch, dist} | null: freezes the scene and orbits the rider
 //   view {yaw, pitch, dist} | null: replay camera, framed like photo but everything keeps moving
@@ -69,7 +69,7 @@ export function createRenderer(canvas, engine, colours) {
   if (lift) scene.add(lift.object);
   const balloons = createBalloons();
   if (!colours?.night && !engine.wet && engine.style !== 1) scene.add(balloons.object); // grounded in bad weather
-  let width = 0, height = 0, reach = 1;
+  let width = 0, height = 0, reach = 1, helmetCam = false;
   function setQuality(quality) {
     const low = quality === 'low';
     env.sun.castShadow = !low;
@@ -81,6 +81,7 @@ export function createRenderer(canvas, engine, colours) {
   return {
     setLook: bike.setLook,
     setQuality,
+    setCamera(mode) { helmetCam = mode === 'helmet'; },
     draw(dt, s) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (guard(dt) || w !== width || h !== height) {
@@ -88,8 +89,14 @@ export function createRenderer(canvas, engine, colours) {
         chase.camera.aspect = w / h;
         chase.camera.updateProjectionMatrix();
       }
-      if (s.photo) chase.orbit(bike.focus, s.quat, s.photo); // nothing else moves
+      if (s.photo) {
+        bike.setHelmetCam(false);
+        if (helmetCam) bike.update(0, s); // give the rider a head back for the picture
+        chase.orbit(bike.focus, s.quat, s.photo); // nothing else moves
+      }
       else {
+        const first = helmetCam && !s.view && !s.crashed; // a crash is watched from outside
+        bike.setHelmetCam(first);
         bike.update(dt, s);
         if (bike.hit.speed) {
           dust.burst(bike.hit.at, Math.min(90, bike.hit.speed * 14));
@@ -101,7 +108,7 @@ export function createRenderer(canvas, engine, colours) {
         skids.update(s);
         dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
         if (s.view) chase.orbit(bike.focus, s.quat, s.view);
-        else chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
+        else chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s, first); // follow the thrown rider
         streaks.update(dt, s.speed, chase.camera);
       }
       streaks.object.visible = !s.photo && !s.view;
