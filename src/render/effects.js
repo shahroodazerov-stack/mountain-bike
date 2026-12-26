@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MAX = 700;
 
@@ -168,7 +169,7 @@ export function createLipMarkers(engine) {
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   const material = new THREE.MeshLambertMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-  const group = new THREE.Group();
+  const chevrons = [];
   const at = (s) => engine.trackPoint(s / engine.length);
   for (let s = 40; s < engine.length - 5; s += 0.5) {
     if (at(s + 1.2)[1] - at(s)[1] > -0.85) continue;
@@ -178,11 +179,12 @@ export function createLipMarkers(engine) {
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) p.setY(i, engine.height(p.getX(i), p.getZ(i)) + 0.04);
       geo.computeVertexNormals();
-      group.add(new THREE.Mesh(geo, material));
+      chevrons.push(geo);
     }
     s += 20;
   }
-  return group;
+  // one mesh for them all: one draw call
+  return chevrons.length ? new THREE.Mesh(mergeGeometries(chevrons), material) : new THREE.Group();
 }
 
 // Soft spot straight under an airborne bike, so height and landing point can be judged.
