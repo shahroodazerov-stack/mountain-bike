@@ -33,7 +33,7 @@ const tricks = createTricks();
 const audio = createAudio(level);
 const hud = createHud();
 
-let mode, time, countdown, crashed, resume, run, splits, split;
+let mode, time, countdown, crashed, bail = 0, resume, run, splits, split;
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked: run still counts */ } };
@@ -70,7 +70,7 @@ function start() {
   run = newRun();
   splits = [];
   split = '';
-  time = 0; crashed = false; countdown = 3;
+  time = 0; crashed = false; bail = 0; countdown = 3;
   mode = 'countdown';
   hud.hideMenu();
   hud.clear();
@@ -84,6 +84,7 @@ function respawn() {
   engine.respawn();
   tricks.bail();
   crashed = false;
+  bail = 0;
 }
 
 function pause() {
@@ -114,6 +115,12 @@ function finish() {
 
 // the engine respawns the bike by itself a few seconds after a crash
 function ride(c, dt) {
+  if (bail > 0) { // thrown off by a held grab: the physics did not crash, so we respawn
+    engine.step(dt, { brake: 1 });
+    time += dt;
+    if ((bail -= dt) <= 0) respawn();
+    return;
+  }
   engine.step(dt, c);
   time += dt;
   const s = engine.state();
@@ -133,8 +140,9 @@ function ride(c, dt) {
   const e = tricks.update(dt, s, c.grab);
   if (e?.type === 'bail') {
     audio.crash();
+    rumble(1, 500);
     hud.toast('Bailed! Let go sooner');
-    respawn();
+    bail = 1.5;
   } else if (e?.type === 'land') {
     audio.land(e.points);
     rumble(0.4, 120);
@@ -170,7 +178,7 @@ function frame(now) {
     if (a === 'mute') audio.toggleMute();
     else if (mode === 'riding' || mode === 'countdown') {
       if (a === 'pause') resume = pause();
-      else if (a === 'respawn' && mode === 'riding' && !crashed) respawn();
+      else if (a === 'respawn' && mode === 'riding' && !crashed && !bail) respawn();
     } else if (a === 'pause' && mode === 'paused') resume();
     else if (a === 'up') hud.move(-1);
     else if (a === 'down') hud.move(1);
@@ -201,7 +209,7 @@ function frame(now) {
     hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split });
   }
   // extra fields let the renderer pose the rider
-  renderer.draw(dt, { ...s, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
+  renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
   requestAnimationFrame(frame);
 }
 
