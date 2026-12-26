@@ -50,3 +50,14 @@ const c = await createEngine(1);
 for (let i = 0; i < 60; i++) c.step(1 / 60, { brake: 1, steer: 1 });
 assert.ok(c.state().speed < 1 && Math.abs(c.state().quat[1]) > 0.2, 'a stopped bike can still pivot');
 console.log('pivot ok');
+
+// air spin is fast enough for a 360, and a turn held over the lip does not spin
+for (const [holdFromStart, spins] of [[false, true], [true, false]]) {
+  const e = await createEngine(1);
+  let s = e.state();
+  while (!s.airborne) { e.step(1 / 120, { throttle: 1, jump: s.progress * e.length < 30, steer: holdFromStart && s.progress * e.length >= 30 ? 0.05 : 0 }); s = e.state(); }
+  let t = 0;
+  while (s.airborne && t < 0.5) { e.step(1 / 120, { steer: holdFromStart ? 0.05 : 1 }); s = e.state(); t += 1 / 120; }
+  assert.equal(Math.abs(s.spin) / t > 5, spins, `spin ${s.spin.toFixed(2)} after ${t.toFixed(2)} s`);
+}
+console.log('spin ok');
