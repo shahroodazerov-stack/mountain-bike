@@ -102,3 +102,19 @@ const tucked = await createEngine(1);
 const t = drive(tucked, 240, 40, 1);
 assert.ok(t.finishedAt && t.crashes <= 4, `tucked run ${JSON.stringify(t)}`);
 console.log('tuck ok', t);
+
+// pump: a jump tapped just before touchdown adds speed
+const pumpRun = async (tapAt) => {
+  const e = await createEngine(1);
+  let s = e.state();
+  while (!(s.airborne && s.progress * e.length > 60)) { e.step(1 / 120, { throttle: 1 }); s = e.state(); }
+  let air = 0;
+  while (s.airborne) { const prev = s.airTime; e.step(1 / 120, { jump: tapAt !== null && prev > tapAt }); s = e.state(); if (s.airborne) air = s.airTime; }
+  return { air, pumps: s.pumps, speed: s.speed };
+};
+const plain = await pumpRun(null), pumped = await pumpRun(plain.air - 0.1);
+assert.ok(pumped.pumps === 1 && plain.pumps === 0 && pumped.speed > plain.speed + 1.5, JSON.stringify({ plain, pumped }));
+console.log('pump ok');
+const wheelie = await ride(() => ({ throttle: 1, lean: -1 }), 2);
+assert.ok(wheelie.manual > 0.3 && wheelie.surface === 'dirt', 'manual lifts');
+console.log('manual ok');
