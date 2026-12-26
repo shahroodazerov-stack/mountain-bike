@@ -26,7 +26,7 @@ const engine = await createEngine(level + 1);
 const renderer = createRenderer(document.getElementById('game'), engine);
 const input = createInput();
 const tricks = createTricks();
-const audio = createAudio();
+const audio = createAudio(level);
 const hud = createHud();
 
 let mode, time, countdown, crashed, resume, run, splits, split;
@@ -189,7 +189,7 @@ function frame(now) {
   if (mode === 'finished') engine.step(dt, {}); // roll out past the line
 
   const s = engine.state();
-  audio.update(s.speed, s.airborne, mode === 'riding');
+  audio.update(s, c, mode === 'riding');
   if (mode === 'riding' || mode === 'countdown') {
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
