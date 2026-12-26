@@ -73,3 +73,7 @@ const lipRise = async (release) => {
 };
 assert.ok((await lipRise(true)) - (await lipRise(false)) > 1.5, 'late hop counts');
 console.log('late hop ok');
+
+// crawling riders can always climb out of the ditches
+for (const seed of [1, 2, 3]) assert.ok(drive(await createEngine(seed), 900, 3).finishedAt, 'no traps');
+console.log('no traps ok');

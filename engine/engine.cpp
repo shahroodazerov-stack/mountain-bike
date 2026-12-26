@@ -39,7 +39,9 @@ constexpr Style STYLES[3] = {{0.19, 0.85, 0.8, 0.7, 0.12, 2.5},
                              {0.21, 1.25, 0.7, 0.6, 0.45, 1.8},
                              {0.24, 1.0, 1.1, 0.9, 0.2, 2.2}};
 Style st = STYLES[0];
-struct Jump { double s, h; int table; } jumps[JUMPS];
+enum { KICKER, TABLE, GAP };
+struct Jump { double s, h; int type; } jumps[JUMPS];
+struct Drop { double s, h; } drops[4];
 double obs[MAX_OBS * 4];  // x, z, radius, type (0 tree, 1 rock)
 int nobs;
 
@@ -56,8 +58,12 @@ double features(double s) {  // jumps and rollers on the trail
     double u = s - j.s;
     if (u < -8 || u > 14) continue;
     if (u < 0) h += j.h * (u + 8) * (u + 8) / 64;
-    else if (!j.table) h += u < 1.5 ? j.h * (1 - u / 1.5) : 0;
-    else h += j.h * (1 - smooth(5, 13, u));
+    else if (j.type == TABLE) h += j.h * (1 - smooth(5, 13, u));
+    else {
+      if (u < 1.5) h += j.h * (1 - u / 1.5);
+      // a ditch to clear; the far side is shallow enough to pedal out of
+      if (j.type == GAP) h -= 1.4 * smooth(1.5, 2.8, u) * (1 - smooth(6, 12, u));
+    }
   }
   // two roller sections
   double r = smooth(330, 345, s) * (1 - smooth(385, 400, s)) +
@@ -67,6 +73,7 @@ double features(double s) {  // jumps and rollers on the trail
 double heightAt(double x, double z) {
   double s = -z, d = x - centre(s);
   double h = -st.slope * s - 4 * sin(s / 60 + ph3) + 4 * sin(ph3);
+  for (const Drop& k : drops) h -= k.h * smooth(k.s, k.s + 1.2, s);  // rock ledges
   h -= clamp(centreCurve(s) * 16, -0.28, 0.28) * clamp(d, -7, 7);  // berms
   double e = fabs_(d) - HALF_W;
   h += features(s) * (1 - smooth(-1, 1, e));
@@ -275,7 +282,12 @@ EXPORT("init") void init(unsigned seed) {
   ph2 = rnd() * 2 * PI;
   ph3 = rnd() * 2 * PI;
   for (int i = 0; i < JUMPS; i++)
-    jumps[i] = {90 + i * 70 + rnd() * 25, st.jumpMin + rnd() * st.jumpVar, rnd() < 0.5};
+    jumps[i] = {90 + i * 70 + rnd() * 25, st.jumpMin + rnd() * st.jumpVar, (int)(rnd() * 3)};
+  jumps[0].type = TABLE;  // a friendly first one
+  for (int i = 0; i < 4; i++) {  // ledges halfway between two jumps
+    int j = 2 + i * 5;
+    drops[i] = {(jumps[j].s + jumps[j + 1].s) / 2, 0.9 + rnd() * 0.7};
+  }
   nobs = 0;
   for (double s = -20; s < LENGTH + 80; s += st.treeStep) {
     double side = rnd() < 0.5 ? -1 : 1;
