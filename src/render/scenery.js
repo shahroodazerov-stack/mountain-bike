@@ -214,11 +214,11 @@ export function createScenery(engine, trail) {
     o.position.set(it.x, ground(it.x, it.z) - 0.2, it.z);
     o.rotation.y = it.x * 13.7;
   };
-  const size = (it) => 0.8 + ((Math.abs(it.x * 7.3 + it.z * 3.1) % 1)) * 0.55;
+  const size = (it) => (0.8 + ((Math.abs(it.x * 7.3 + it.z * 3.1) % 1)) * 0.55) * biome.treeTall;
   // some slim, some broad
   const crown = (o, it) => {
     tree(o, it);
-    const w = size(it) * (0.78 + (Math.abs(it.x * 3.7 - it.z * 5.3) % 1) * 0.45);
+    const w = size(it) / Math.sqrt(biome.treeTall) * (0.78 + (Math.abs(it.x * 3.7 - it.z * 5.3) % 1) * 0.45);
     o.scale.set(w, size(it), w);
   };
   const stem = (o, it) => { tree(o, it); o.scale.set(it.radius * 0.8, size(it), it.radius * 0.8); };
