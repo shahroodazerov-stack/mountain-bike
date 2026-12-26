@@ -29,7 +29,7 @@ function drive(e, seconds, speedCap = 16) {
   return r;
 }
 
-for (const seed of [1, 2, 3, 42, 1000]) {
+for (const seed of [1, 2, 3, 4, 5, 6, 42, 1000]) {
   const e = await createEngine(seed);
   const r = drive(e, 240);
   console.log(seed, r);
@@ -61,3 +61,15 @@ for (const [holdFromStart, spins] of [[false, true], [true, false]]) {
   assert.equal(Math.abs(s.spin) / t > 5, spins, `spin ${s.spin.toFixed(2)} after ${t.toFixed(2)} s`);
 }
 console.log('spin ok');
+
+// releasing hop just after leaving a lip still adds the hop
+const lipRise = async (release) => {
+  const e = await createEngine(1);
+  let s = e.state();
+  while (s.progress * e.length < 60 || !s.airborne) { e.step(1 / 120, { throttle: 1, jump: s.progress * e.length >= 60 }); s = e.state(); }
+  for (let i = 0; i < 4; i++) e.step(1 / 120, { jump: true });
+  e.step(1 / 120, { jump: !release });
+  return e.state().vel[1];
+};
+assert.ok((await lipRise(true)) - (await lipRise(false)) > 1.5, 'late hop counts');
+console.log('late hop ok');
