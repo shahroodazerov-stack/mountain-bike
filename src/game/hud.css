@@ -65,3 +65,4 @@
 #hud .menu.peek h1 { font-size: min(5vw, 56px); }
 #hud .menu.peek .row { justify-content: flex-start; max-width: 36vw; }
 #hud .menu.peek .row h2 ~ button { width: auto; }
+#hud .loading { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 14px; }

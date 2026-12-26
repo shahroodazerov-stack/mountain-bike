@@ -1,4 +1,5 @@
 // Game loop and state machine. Owner: gameplay thread.
+import { DefaultLoadingManager } from 'three';
 import { createEngine } from './engine.js';
 import { createRenderer } from './render/index.js';
 import { createInput, rumble } from './game/input.js';
@@ -30,6 +31,9 @@ const coach = createCoach();
 const stunts = createStunts(engine);
 const audio = createAudio(stage.seed, stage.night);
 const hud = createHud();
+// the renderer's models and sky arrive after the first frame
+DefaultLoadingManager.onProgress = (url, loaded, total) => hud.loading(loaded, total);
+DefaultLoadingManager.onLoad = () => hud.loading();
 const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame

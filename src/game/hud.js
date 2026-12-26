@@ -78,7 +78,8 @@ export function createHud() {
     </div>
     <div data-k="toast" class="toast" role="status"></div>
     <div data-k="big" class="big" role="status"></div>
-    <div class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden></div>`;
+    <div class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden></div>
+    <div class="loading" role="status"></div>`;
   document.body.append(root);
 
   const el = Object.fromEntries([...root.querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
@@ -90,6 +91,7 @@ export function createHud() {
   const combo = root.querySelector('.combo');
   const comboBar = combo.querySelector('i');
   const menu = root.querySelector('.menu');
+  const wait = root.querySelector('.loading');
   const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const pop = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' }); };
@@ -172,6 +174,8 @@ export function createHud() {
     },
     // past the line: stop the clock and drop the riding prompts
     quiet(time) { text(el.time, fmt(time)); text(el.hint, ''); text(el.trick, ''); meter.hidden = true; },
+    // art still downloading; '' once it is all in
+    loading(done, total) { text(wait, total ? `Loading art ${done} of ${total}` : ''); },
     big(msg) { text(el.big, msg); pop(el.big); },
     clear() { el.toast.replaceChildren(); text(el.big, ''); },
   };
