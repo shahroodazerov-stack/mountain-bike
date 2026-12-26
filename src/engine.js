@@ -17,8 +17,11 @@
 //   manual (s the front wheel has been up: lean -1 while rolling),
 //   sketchy (count since reset; landings saved crooked, short of a crash),
 //   crashVel [x,y,z] (velocity at the last crash, for a ragdoll).
-// createEngine(seed, {style, length}): any seed is a new course. style 0 flowing, 1 tight and rocky,
+// createEngine(seed, {style, length, boss, wet}): any seed is a new course. style 0 flowing, 1 tight and rocky,
 //   2 steep with big air (default (seed-1)%3, so seeds 1..3 are one of each). length 600..3000 m.
+//   boss: the last jump, 90 m from the finish, is a huge gap on a straightened stretch; its feature
+//   is type 'gap' with boss true (ditch s+1.5..s+20, others end at s+12). wet: less grip and braking.
+//   setPerk(null|'tyres'|'armour'|'air'): more grip, harder to crash, faster air rotation. Set per run.
 // engine extras: seed, style, length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
 //   (collidable, so render exactly these), respawn().
 // engine.features, for dressing the trail: [{type:'kicker'|'table'|'gap'|'ledge'|'wall', s, height, wood, side}]
@@ -32,13 +35,13 @@ import wasmBase64 from './engine.wasm.js';
 
 const bytes = Uint8Array.from(atob(wasmBase64), (c) => c.charCodeAt(0));
 
-export async function createEngine(seed = 1, { style, length: stageLength = 1500 } = {}) {
+export async function createEngine(seed = 1, { style, length: stageLength = 1500, boss = false, wet = false } = {}) {
   const { sin, cos, atan, atan2 } = Math;
   // one instance per engine: the core keeps its world in globals
   const { instance } = await WebAssembly.instantiate(bytes, { env: { sin, cos, atan, atan2 } });
   const w = instance.exports;
   const styleIndex = style ?? ((seed >>> 0) - 1) % 3;
-  w.init(seed >>> 0, styleIndex, stageLength);
+  w.init(seed >>> 0, styleIndex, stageLength, boss ? 1 : 0, wet ? 1 : 0);
 
   const length = w.length();
   const o = new Float64Array(w.memory.buffer, w.obstacles(), w.obstacleCount() * 4);
@@ -55,6 +58,9 @@ export async function createEngine(seed = 1, { style, length: stageLength = 1500
     return { type: names[type], s: d, height, wood: wall || (type < 3 && !!side), side: wall ? side : 0 };
   });
 
+  // the boss is the last jump in the list
+  if (boss) features.filter((f) => ['kicker', 'table', 'gap'].includes(f.type)).at(-1).boss = true;
+
   const lines = features.filter((f) => f.type === 'line').map(({ s: from, length: span }, i) => (
     { from, to: from + span, halfWidth: 2.2, x: (d) => w.lineX(i, d) }
   ));
@@ -64,6 +70,9 @@ export async function createEngine(seed = 1, { style, length: stageLength = 1500
     features,
     lines,
     seed,
+    boss: !!boss,
+    wet: !!wet,
+    setPerk: (perk) => w.setPerk(['tyres', 'armour', 'air'].indexOf(perk) + 1),
     style: styleIndex, // 0 flowing, 1 tight and rocky, 2 steep
     trackHalfWidth: w.halfWidth(),
     obstacles,

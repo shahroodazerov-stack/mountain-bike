@@ -21,3 +21,17 @@ AAA art and animation are out of reach for this team; aim for a polished indie g
 | 2 Visuals | 03:00 | wooden features (ramps, bridges, wall rides) as data | real rider and bike GLB, post-processing, denser forest, terrain blending, water, cliffs | menus and HUD redesign, photo moments, replay camera |
 | 3 Content | 06:00 | more biomes and track styles, branching lines, track seeds for a career | biome art: alpine, canyon, night forest | career map, session goals, unlocks, bike and rider cosmetics, ghost rider |
 | 4 Ship | 09:39 | performance, determinism, bug fixing | quality presets, load time | settings and key rebinding, audio polish, bug fixing |
+
+## Round 2 (from 23:45 UTC)
+
+The four milestones are in. Next, the things Descenders has that we do not:
+
+| Feature | Engine | Graphics | Gameplay |
+|---|---|---|---|
+| Boss jump ending each region | `boss: true` (done) | gate, banners, crowd and landing dressing at the feature with `boss` | stages 3, 6, 9, 12 use it; briefing and result call it out |
+| Rain | `wet: true` (done): less grip and braking | rain, wet look, dim sky | some stages and some daily tracks are wet; rain sound |
+| Perks | `setPerk('tyres'\|'armour'\|'air')` (done) | none | pick one per run at the briefing, unlocked by stars |
+| Helmet camera | none | `renderer.setCamera('chase'\|'helmet')` | key and pad button to toggle, saved in settings |
+| Whip | none | bike kicked sideways and back | fourth grab-style trick |
+
+After these: bug hunting and balance. Same rules and budget.
