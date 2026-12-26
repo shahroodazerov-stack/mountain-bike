@@ -1,13 +1,14 @@
-// Goal builders: [label, test(run)]. `run` is the live tally of the current run.
+// Goal builders: [label, test(run), lost?(run, time)]. `run` is the live tally of the current run;
+// lost says the goal can no longer be met this run.
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const has = (r, word) => r.tricks.some((l) => l.includes(word));
 
 export const flip = ['Land a flip', (r) => has(r, 'flip')];
 export const spin = ['Land a 360 spin', (r) => has(r, '360')];
 export const grabFlip = ['Land a grab and a flip in one jump', (r) => r.tricks.some((l) => l.includes('flip') && l.includes('+'))];
-export const clean = ['Finish without crashing', (r) => r.finished && !r.crashes];
+export const clean = ['Finish without crashing', (r) => r.finished && !r.crashes, (r) => r.crashes > 0];
 export const finish = ['Reach the bottom', (r) => r.finished];
-export const under = (s) => [`Finish under ${clock(s)}`, (r) => r.finished && r.time < s];
+export const under = (s) => [`Finish under ${clock(s)}`, (r) => r.finished && r.time < s, (r, time) => time >= s];
 export const speed = (kmh) => [`Hit ${kmh} km/h`, (r) => r.topSpeed * 3.6 >= kmh];
 export const points = (n) => [`Score ${n} trick points`, (r) => r.score >= n];
 export const combo = (n) => [`Chain a x${n} combo`, (r) => r.combo >= n];

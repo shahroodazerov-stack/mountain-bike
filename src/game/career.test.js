@@ -50,3 +50,10 @@ test('the trick book counts each trick in a combined jump', () => {
   addStats({ ...newRun(), tricks: ['2x Backflip + Tabletop', 'Backflip', 'Air'] }, 0);
   assert.deepEqual([count('Backflip'), count('Tabletop')], [before[0] + 3, before[1] + 1]);
 });
+
+test('a crash or the clock puts a goal out of reach', () => {
+  const [flip, clean, under] = STAGES[0].goals;
+  assert.equal(flip[2], undefined);
+  assert.deepEqual([clean[2](newRun(), 0), clean[2]({ ...newRun(), crashes: 1 }, 0)], [false, true]);
+  assert.deepEqual([under[2](newRun(), 81), under[2](newRun(), 82)], [false, true]);
+});
