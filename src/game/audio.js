@@ -1,20 +1,22 @@
 // All sound is synthesized with WebAudio: no asset files, original music.
-// per level: [semitone shift, bpm, 8-bar bass line]
+import { settings } from './store.js';
+
+// per track style: [semitone shift, bpm, 8-bar bass line]
 const SONGS = [
   [0, 140, [0, 0, 3, 5, 0, 0, 10, 7]],
   [-2, 152, [0, 0, 8, 7, 0, 0, 3, 5]],
   [3, 132, [0, 5, 0, 7, 0, 5, 10, 7]],
 ];
 
-export function createAudio(level = 0) {
-  const [SHIFT, BPM, BASS] = SONGS[level];
+export function createAudio(seed = 1) {
+  const [SHIFT, BPM, BASS] = SONGS[(seed - 1) % SONGS.length];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
   const keep = (k, v) => { try { localStorage.setItem(`ridgefall.${k}`, v ? '1' : '0'); } catch { /* storage blocked: setting lasts this visit */ } };
-  let ctx, master, music, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0;
+  let ctx, master, music, sfx, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0;
   let muted = saved('muted'), musicOff = saved('musicOff');
   let nextTick = 0, wasAir = false, wasGrab = false;
 
-  const noise = (type, freq, gain, at = 0, out = master) => {
+  const noise = (type, freq, gain, at = 0, out = sfx) => {
     const src = new AudioBufferSourceNode(ctx, { buffer: noiseBuf, loop: true });
     const filter = new BiquadFilterNode(ctx, { type, frequency: freq });
     const amp = new GainNode(ctx, { gain });
@@ -27,7 +29,7 @@ export function createAudio(level = 0) {
     param.exponentialRampToValueAtTime(0.001, at + len);
   };
   // `to` bends the pitch over the length of the note
-  const tone = (freq, at, len, gain, type = 'triangle', to = freq, out = master) => {
+  const tone = (freq, at, len, gain, type = 'triangle', to = freq, out = sfx) => {
     const osc = new OscillatorNode(ctx, { type, frequency: freq });
     const amp = new GainNode(ctx, { gain: 0 });
     fade(amp.gain, gain, at, len);
@@ -37,7 +39,7 @@ export function createAudio(level = 0) {
     osc.start(at);
     osc.stop(at + len);
   };
-  const burst = (freq, len, gain, type = 'lowpass', at = ctx.currentTime, out = master) => {
+  const burst = (freq, len, gain, type = 'lowpass', at = ctx.currentTime, out = sfx) => {
     const n = noise(type, freq, 0, at, out);
     fade(n.amp.gain, gain, at, len);
     n.src.stop(at + len);
@@ -46,15 +48,25 @@ export function createAudio(level = 0) {
   const ARP = [12, 19, 24, 27, 24, 19, 22, 19];
   const hz = (semi) => 82.41 * 2 ** ((semi + SHIFT) / 12);
 
+  const volume = () => {
+    if (!ctx) return;
+    sfx.gain.value = settings.sfx;
+    music.gain.value = musicOff ? 0 : settings.music;
+  };
+
   return {
+    volume,
     // must be called from a user gesture at least once
     unlock() {
       if (!ctx) {
         ctx = new AudioContext();
         master = new GainNode(ctx, { gain: muted ? 0 : 0.5 });
         master.connect(ctx.destination);
-        music = new GainNode(ctx, { gain: musicOff ? 0 : 1 });
+        sfx = new GainNode(ctx);
+        music = new GainNode(ctx);
+        sfx.connect(master);
         music.connect(master);
+        volume();
         noiseBuf = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -72,7 +84,7 @@ export function createAudio(level = 0) {
     toggleMusic() {
       musicOff = !musicOff;
       keep('musicOff', musicOff);
-      if (music) music.gain.value = musicOff ? 0 : 1;
+      volume();
     },
     update({ speed, airborne, surface, slip = 0 }, { throttle, brake, grab }, riding) {
       if (!ctx) return;
@@ -82,7 +94,7 @@ export function createAudio(level = 0) {
       wind.filter.frequency.setTargetAtTime(300 + 1500 * v, now, 0.1);
       const grass = surface === 'grass'; // duller, rougher roar off the trail
       rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * (grass ? 1.3 : 0.9), now, 0.04);
-      rumble.filter.frequency.setTargetAtTime(grass ? 320 : 120, now, 0.05);
+      rumble.filter.frequency.setTargetAtTime(surface === 'wood' ? 220 : grass ? 320 : 120, now, 0.05); // planks ring higher
       const sliding = Math.min(Math.max(Math.abs(slip) - 0.08, 0) * 2, 0.4);
       const slide = !riding || airborne ? 0 : Math.max(speed > 4 ? brake * 0.3 : 0, sliding);
       skid.amp.gain.setTargetAtTime(slide, now, 0.05);

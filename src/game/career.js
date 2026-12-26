@@ -1,0 +1,61 @@
+// Stages, unlocks, stars and reputation. Every engine seed is its own track;
+// seeds cycle through flowing, tight and steep.
+import * as g from './goals.js';
+import { load, save } from './store.js';
+
+export const STYLES = ['Flowing', 'Tight and rocky', 'Steep'];
+export const REGIONS = [['Larch Valley', 0], ['Stonecut Hills', 4], ['High Timber', 10], ['The Crown', 17]]; // [name, stars to unlock]
+
+// longer courses higher up; time goals are set for each length
+const LENGTHS = [1200, 1600, 2000, 2600];
+export const STAGES = [
+  ['Larch Run', [g.flip, g.clean, g.under(82)]],
+  ['Slate Gully', [g.speed(80), g.grabFlip, g.points(20000)]],
+  ['Ember Ridge', [g.spin, g.under(84), g.points(30000)]],
+  ['Fox Hollow', [g.combo(3), g.under(105), g.cleans(8)]],
+  ['Granite Steps', [g.pumps(3), g.clean, g.points(40000)]],
+  ['Cinder Drop', [g.finish, g.air(1.6), g.speed(90)], 3],
+  ['Birch Switchbacks', [g.manual(3), g.combo(4), g.under(130)]],
+  ['Raven Teeth', [g.cleans(12), g.clean, g.points(60000)]],
+  ['Furnace Line', [g.flip, g.spin, g.under(134)], 3],
+  ['Long Meadow', [g.combo(6), g.under(162), g.points(90000)]],
+  ['Shale Maze', [g.pumps(6), g.manual(5), g.clean]],
+  ['The Ridgefall', [g.finish, g.combo(4), g.points(60000)], 1],
+].map(([name, goals, lives = 0], i) => {
+  const region = Math.floor(i / 3);
+  return { id: String(i + 1), key: String(i), seed: i + 1, length: i === 11 ? 3000 : LENGTHS[region], name, goals, lives, region };
+});
+
+// A new track every UTC day.
+export function dailyStage(day = Math.floor(Date.now() / 864e5)) {
+  return { id: 'daily', key: `day${day}`, seed: day, length: 1800, name: 'Daily track', goals: [g.points(15000), g.clean, g.combo(3)], lives: 0, region: -1 };
+}
+
+export const styleOf = (stage) => STYLES[(stage.seed - 1) % 3];
+export const done = (stage) => load(`goals.${stage.key}`, []);
+export const best = (stage) => load(`best.${stage.key}`);
+export const starLine = (stage) => stage.goals.map((_, i) => (done(stage).includes(i) ? '★' : '☆')).join('');
+export const totalStars = () => STAGES.reduce((n, s) => n + done(s).length, 0);
+export const unlocked = (stage) => stage.region < 0 || totalStars() >= REGIONS[stage.region][1];
+
+const RANKS = [[0, 'Rookie'], [40000, 'Trail regular'], [150000, 'Local hero'], [400000, 'Pro'], [900000, 'Legend']];
+export function reputation() {
+  const points = STAGES.reduce((n, s) => n + (best(s)?.score ?? 0), 0);
+  return { points, rank: RANKS.findLast(([min]) => points >= min)[1] };
+}
+
+// Marks newly met goals and returns their labels.
+export function award(stage, run) {
+  const list = done(stage);
+  const won = stage.goals.filter(([, test], i) => !list.includes(i) && test(run) && list.push(i)).map(([label]) => label);
+  if (won.length) save(`goals.${stage.key}`, list);
+  return won;
+}
+
+// Keeps the higher score. Returns true for a new best.
+export function record(stage, result) {
+  const old = best(stage);
+  if (old && old.score >= result.score) return false;
+  save(`best.${stage.key}`, result);
+  return true;
+}

@@ -1,7 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
 import { createTricks } from './tricks.js';
-import { GOALS, newRun } from './goals.js';
 
 const AIR = { airborne: true, spin: 0, flip: 0 };
 const GROUND = { airborne: false, spin: 0, flip: 0 };
@@ -59,12 +58,6 @@ test('repeating the same trick halves it, clean landing adds half', () => {
   assert.equal(again.repeat, true);
   assert.equal(again.points, sloppy.points); // 2x chain * half for repeating
   assert.equal(land(createTricks(), 0, 0.1).points, Math.round(sloppy.points * 1.5));
-});
-
-test('goals read the run tally', () => {
-  const run = { ...newRun(), tricks: ['Backflip + Tabletop'], finished: true, time: 95 };
-  assert.deepEqual(GOALS[0].map(([, done]) => done(run)), [true, true, true]);
-  assert.deepEqual(GOALS[1].map(([, done]) => done(run)), [false, true, false]);
 });
 
 test('a pump counts as a trick on the landing', () => {

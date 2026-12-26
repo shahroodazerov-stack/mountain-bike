@@ -1,14 +1,29 @@
-// Three goals per level. `run` is the live tally of the current run.
-const flip = ['Land a flip', (r) => r.tricks.some((l) => l.includes('flip'))];
-const clean = ['Finish without crashing', (r) => r.finished && !r.crashes];
-const under = (s, label) => [`Finish under ${label}`, (r) => r.finished && r.time < s];
-const speed = (kmh) => [`Hit ${kmh} km/h`, (r) => r.topSpeed * 3.6 >= kmh];
-const points = (n) => [`Score ${n} trick points`, (r) => r.score >= n];
+// Goal builders: [label, test(run)]. `run` is the live tally of the current run.
+export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const has = (r, word) => r.tricks.some((l) => l.includes(word));
 
-export const GOALS = [
-  [flip, clean, under(100, '1:40')],
-  [speed(80), ['Land a grab and a flip in one jump', (r) => r.tricks.some((l) => l.includes('flip') && l.includes('+'))], points(20000)],
-  [['Land a 360 spin', (r) => r.tricks.some((l) => l.includes('360'))], under(100, '1:40'), points(40000)],
-];
+export const flip = ['Land a flip', (r) => has(r, 'flip')];
+export const spin = ['Land a 360 spin', (r) => has(r, '360')];
+export const grabFlip = ['Land a grab and a flip in one jump', (r) => r.tricks.some((l) => l.includes('flip') && l.includes('+'))];
+export const clean = ['Finish without crashing', (r) => r.finished && !r.crashes];
+export const finish = ['Reach the bottom', (r) => r.finished];
+export const under = (s) => [`Finish under ${clock(s)}`, (r) => r.finished && r.time < s];
+export const speed = (kmh) => [`Hit ${kmh} km/h`, (r) => r.topSpeed * 3.6 >= kmh];
+export const points = (n) => [`Score ${n} trick points`, (r) => r.score >= n];
+export const combo = (n) => [`Chain a x${n} combo`, (r) => r.combo >= n];
+export const cleans = (n) => [`Land ${n} clean jumps`, (r) => r.cleans >= n];
+export const pumps = (n) => [`Pump ${n} landings`, (r) => r.pumps >= n];
+export const manual = (s) => [`Hold a manual for ${s} seconds`, (r) => r.manual >= s];
+export const air = (s) => [`Stay airborne ${s} seconds`, (r) => r.longestAir >= s];
 
-export const newRun = () => ({ tricks: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false });
+export const newRun = () => ({
+  tricks: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false,
+  combo: 0, cleans: 0, pumps: 0, manual: 0,
+});
+
+// One random sponsor challenge per run, worth extra points at the finish.
+export const BONUS_POINTS = 5000;
+export const sponsor = (random = Math.random()) => {
+  const all = [flip, combo(3), cleans(4), pumps(2), manual(3), speed(85), air(1.5)];
+  return all[Math.floor(random * all.length)];
+};
