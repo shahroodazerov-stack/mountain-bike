@@ -83,6 +83,8 @@ export function createScreens({ hud, audio, input, stage, start }) {
       model('Mountainbike', 'lessers91', '90ed20a578854f30940265b23a5bdee1', 'split into moving parts, textures baked to vertex colours, simplified, cables and spokes removed'),
       model('[Sarah] Female Character', 'Voogiefab', '6c71840197aa4c418126c40d87e2e622', 'textures resized, posed in code'),
       model('Full Face MTB Helmet', 'chett33', '2b0bb690bbca4453b6d385e4ee0f3294', 'simplified, textures resized'),
+      model('Granite Cliff', 'nathanmlange', 'c6283febc8a845eeb9c0ef439fd03729', 'simplified, textures resized'),
+      model('Pine Tree', 'onkelg', '85770f3c938b400090b4eee95f592279', 'branches rendered to a flat texture'),
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
     ], [back('Back', main)]);
   }
