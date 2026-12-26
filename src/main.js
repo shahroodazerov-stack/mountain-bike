@@ -178,12 +178,12 @@ function playback(dt) {
 
 function finish() {
   mode = 'finished';
-  hud.clear();
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
-  const opened = unlocks(starsAtStart, totalStars());
+  hud.clear(); // the results list the new stars, so their toasts would only cover it
+  const opened = [unlocks(starsAtStart, totalStars()).join(' · ')].filter(Boolean); // one line, to fit
   if (!run.finished) {
     const reached = `You made it ${Math.round(engine.state().progress * 100)}% of the way down`;
     showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...opened], buttons);
