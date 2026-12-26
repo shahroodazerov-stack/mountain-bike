@@ -15,7 +15,7 @@ export function createRenderer(canvas, engine) {
   gl.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const env = createEnvironment(scene, engine.seed);
+  const env = createEnvironment(scene, engine.style);
   const chase = createChaseCamera(engine);
   const trail = trailIndex(engine);
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
@@ -23,7 +23,7 @@ export function createRenderer(canvas, engine) {
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
 
-  const bike = createBike(), dust = createDust(), streaks = createStreaks(), landing = createLandingShadow(engine);
+  const bike = createBike(engine), dust = createDust(), streaks = createStreaks(), landing = createLandingShadow(engine);
   scene.add(bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
   gl.toneMappingExposure = 0.95;
 
@@ -39,9 +39,9 @@ export function createRenderer(canvas, engine) {
       bike.update(dt, s);
       landing.update(s);
       dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
-      chase.update(dt, s);
+      chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
       streaks.update(dt, s.speed, chase.camera);
-      env.update(bike.object.position, chase.camera);
+      env.update(bike.focus, chase.camera);
       scenery.userData.cull(chase.camera.position);
       cullTerrain(terrain, chase.camera.position);
       gl.render(scene, chase.camera);
