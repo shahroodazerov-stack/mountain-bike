@@ -134,7 +134,7 @@ double heightAt(double x, double z) {
 struct Bike {
   double x, y, z, vx, vy, vz, yaw, pitch, roll, charge, airTime, airYaw, airPitch, crashTime;
   double slip, manual, tapAge, cvx, cvy, cvz;  // tapAge: s since jump was pressed mid-air
-  int air, crashed, finished, pumps, jumpHeld, steerHeld, leanHeld;
+  int air, crashed, finished, pumps, sketchies, jumpHeld, steerHeld, leanHeld;
   double steer;  // eased stick position used on the ground
 } b;
 double out[28];
@@ -175,9 +175,10 @@ void recover() {
   double s = clamp(-b.z, 0, courseLength - 5);
   for (const Jump& j : jumps)  // unused slots are far behind the start
     if (j.type == GAP && s > j.s - 2 && s < j.s + 13) s = j.s + 13;
-  int pumps = b.pumps;
+  int pumps = b.pumps, sketchies = b.sketchies;
   place(s);
   b.pumps = pumps;
+  b.sketchies = sketchies;
   b.vx = -sin(b.yaw) * 5;
   b.vz = -cos(b.yaw) * 5;
   b.vy = (heightAt(b.x + b.vx * 0.01, b.z + b.vz * 0.01) - b.y) / 0.01;
@@ -340,6 +341,11 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
           keep *= 1 + 2.0 / v;
           b.pumps++;
         }
+        // ridden out, but only just: costs more speed
+        if (b.airTime > 0.2 && (pitchErr > 0.45 || yawErr > 0.55)) {
+          keep *= 0.85;
+          b.sketchies++;
+        }
         b.vx *= keep;
         b.vz *= keep;
       }
@@ -476,7 +482,7 @@ EXPORT("state") double* state() {
                   (double)b.air, (double)b.crashed, (double)b.finished,
                   clamp(-b.z / courseLength, 0, 1), b.air ? b.airTime : 0, b.airYaw, b.airPitch,
                   b.charge, (double)surfaceAt(-b.z, b.x - centre(-b.z)), b.slip, (double)b.pumps, b.manual,
-                  b.cvx, b.cvy, b.cvz, 0, 0};
+                  b.cvx, b.cvy, b.cvz, (double)b.sketchies, 0};
   for (int i = 0; i < 28; i++) out[i] = v[i];
   return out;
 }

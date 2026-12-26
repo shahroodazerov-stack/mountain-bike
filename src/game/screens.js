@@ -167,7 +167,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     }]);
     const pairs = [];
     for (let i = 0; i < rows.length; i += 2) pairs.push(rows.slice(i, i + 2));
-    hud.menu('Keys', [message], [...pairs, ['Restore defaults', () => { resetBinds(); keys(leave, 'Defaults restored.'); }], back('Back', () => options(leave))]);
+    hud.menu('Keys', [message], [...pairs, ['Restore defaults', () => { input.capture(null); resetBinds(); keys(leave, 'Defaults restored.'); }],
+      back('Back', () => { input.capture(null); options(leave); })]); // or the next key press would still be taken
     document.querySelectorAll('#hud .row button')[focus]?.focus();
   }
 

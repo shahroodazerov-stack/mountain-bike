@@ -115,6 +115,19 @@ const pumpRun = async (tapAt) => {
 const plain = await pumpRun(null), pumped = await pumpRun(plain.air - 0.1);
 assert.ok(pumped.pumps === 1 && plain.pumps === 0 && pumped.speed > plain.speed + 1.5, JSON.stringify({ plain, pumped }));
 console.log('pump ok');
+// sketchy: tipped well off the slope at touchdown, but not far enough to fall
+const tipped = async (hold) => {
+  const e = await createEngine(1);
+  let s = e.state();
+  while (!(s.airborne && s.progress * e.length > 60)) { e.step(1 / 120, { throttle: 1 }); s = e.state(); }
+  for (let t = 0; e.state().airborne; t += 1 / 120) e.step(1 / 120, { throttle: 1, lean: t < hold ? 1 : 0 });
+  return e.state();
+};
+const tips = [];
+for (let hold = 0; hold < 0.6; hold += 0.02) tips.push(await tipped(hold));
+assert.ok(tips[0].sketchy === 0 && !tips[0].crashed, 'straight landing is clean');
+assert.ok(tips.some((s) => s.sketchy === 1 && !s.crashed), 'some tilt is saved sketchy');
+console.log('sketchy ok');
 const wheelie = await ride(() => ({ throttle: 1, lean: -1 }), 2);
 assert.ok(wheelie.manual > 0.3 && wheelie.surface === 'dirt', 'manual lifts');
 console.log('manual ok');

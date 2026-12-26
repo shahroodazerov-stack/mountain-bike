@@ -174,6 +174,8 @@ export function createAudio(seed = 1, night = false) {
       for (let i = 0; i < 14 * level; i++) cowbell(now + Math.random() * len * 0.7, 0.05);
       for (let i = 0; i < 6 * level; i++) tone(500 + Math.random() * 400, now + Math.random() * len * 0.6, 0.35, 0.08 * level, 'sawtooth', 1300);
     },
+    // a landing only just saved
+    wobble() { if (ctx) for (let i = 0; i < 4; i++) tone(i % 2 ? 190 : 140, ctx.currentTime + i * 0.07, 0.08, 0.3); },
     stunt() { if (ctx) tone(1200, ctx.currentTime, 0.12, 0.15, 'triangle', 1800); },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
