@@ -101,6 +101,12 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       model('Full Face MTB Helmet', 'chett33', '2b0bb690bbca4453b6d385e4ee0f3294', 'simplified, textures resized'),
       model('Granite Cliff', 'nathanmlange', 'c6283febc8a845eeb9c0ef439fd03729', 'simplified, textures resized'),
       model('Pine Tree', 'onkelg', '85770f3c938b400090b4eee95f592279', 'branches rendered to a flat texture'),
+      model('Cactus 2 (saguaro)', 'evolveduk', 'e7ba6d448e2c44ce89c716fa71cbb716', 'simplified, textures resized'),
+      model('Old Dead Tree', 'Harry_L', '8c680561463a4e909fd24b4cc8bc7e48', 'simplified, textures resized'),
+      model('Boubín Stump', '3dhdscan', 'b968b5dc462148989cb87b072885da85', 'simplified, textures resized'),
+      model('Tent', 'Tactical_Beard', '9006af5d7af4491dbb573fdddaf8b30b', 'simplified, textures resized'),
+      model('Hay Bale', 'ThomasWhalley', '16f3d0337ad54e92b186d8a6e8494699', 'simplified, textures resized'),
+      model('Wood fence', 'mutanretox', 'f647738f3a474a67b23f5534ea9f2092', 'simplified, textures resized'),
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
     ], [back('Back', main)]);
   }
