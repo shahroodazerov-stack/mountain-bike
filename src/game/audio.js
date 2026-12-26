@@ -120,6 +120,8 @@ export function createAudio(seed = 1, night = false, wet = false) {
           noise('highpass', 3500, 0.1);
           noise('bandpass', 900, 0.12);
         }
+        // no frames run in a hidden tab, so the last wind and tyre roar would drone on
+        document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
       }
       ctx.resume();
     },
