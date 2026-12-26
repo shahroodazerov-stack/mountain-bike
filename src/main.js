@@ -201,7 +201,7 @@ function ride(c, dt) {
   if (splits.length < 3 && s.progress >= (splits.length + 1) / 4) {
     const old = best(stage)?.splits?.[splits.length];
     splits.push(time);
-    split = old ? `${time < old ? '-' : '+'}${Math.abs(time - old).toFixed(2)}` : fmt(time);
+    split = old ? `${time < old ? '-' : '+'}${Math.abs(time - old).toFixed(2)}` : ''; // no best yet: nothing to compare
   }
 }
 
@@ -253,6 +253,7 @@ function frame(now) {
     for (let i = 0; i < n && mode === 'riding'; i++) ride(c, dt / n);
   }
 
+  if (mode === 'finishing') hud.quiet(time);
   if (mode === 'finishing' && (finishing -= dt) <= 0) finish();
   if (mode === 'finishing' || mode === 'finished') engine.step(dt, {}); // roll out past the line
 
