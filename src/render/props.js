@@ -1,6 +1,7 @@
 // Off-trail set dressing from licensed models (see CREDITS.md). Decoration only: the engine does
 // not collide with these, so they keep clear of the racing line.
 import * as THREE from 'three';
+import { deckTest } from './features.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
@@ -107,8 +108,9 @@ export function createProps(engine, trail, biomeIndex, night = false) {
   const fans = ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 22 }, (_, i) => fan(s - 10 + (i % 11) * 2, side, i < 11 ? 4 : 5.2))));
   (engine.features ?? []).filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1)
     .forEach((f, i) => { for (let j = 0; j < 7; j++) fans.push(fan(f.s - 4 + j * 1.3, i % 2 ? 1 : -1, 2.2 + (j % 2))); });
-  // nobody stands on a shortcut
-  place('spectator', fans.filter((p) => trail.distance(p.x, p.z) > 5.5), { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
+  // nobody stands on a shortcut or on top of a wooden ramp
+  const onDeck = deckTest(engine);
+  place('spectator', fans.filter((p) => trail.distance(p.x, p.z) > 5.5 && !onDeck(p.x, p.z)), { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
 
   // Life off the trail: log cabins, picnic camps and grazing deer, clear of the engine's trees and rocks.
   const clear = (p, r) => engine.obstacles.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > r);
