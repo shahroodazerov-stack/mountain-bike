@@ -14,14 +14,20 @@ const { chromium } = require('playwright');
     body = body.replace(/return \{(\s*)length,/, 'return window.__engine = {$1length,');
     await r.fulfill({ response: res, body });
   });
+  // open every stage, so any ?stage=N URL can be ridden
+  await p.route(/\/src\/game\/career\.js(\?.*)?$/, async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/const unlocked = [^;]+;/, 'const unlocked = () => true;') });
+  });
   await p.addInitScript(() => {
     let cbs = [], t = performance.now();
     window.requestAnimationFrame = (f) => cbs.push(f);
-    window.__draw = false; window.__gl = { calls: 0, tris: 0 };
+    window.__draw = false; window.__gl = { calls: 0, tris: 0 }; window.__peak = { calls: 0, tris: 0 };
     const P = WebGL2RenderingContext.prototype;
     for (const [n, ci, ii] of [['drawArrays', 2], ['drawElements', 1], ['drawArraysInstanced', 2, 3], ['drawElementsInstanced', 1, 4]]) {
       const f = P[n];
-      P[n] = function (...a) { if (!window.__draw) return; __gl.calls++; __gl.tris += a[ci] / 3 * (ii ? a[ii] : 1); return f.apply(this, a); };
+      // counted even when not drawn, so every ridden frame is checked against the budget
+      P[n] = function (...a) { __gl.calls++; __gl.tris += a[ci] / 3 * (ii ? a[ii] : 1); if (window.__draw) return f.apply(this, a); };
     }
     window.__tick = (n) => { for (let i = 0; i < n; i++) { t += 1000 / 30; const q = cbs; cbs = []; q.forEach((f) => f(t)); } };
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -35,7 +41,9 @@ const { chromium } = require('playwright');
         err = Math.atan2(Math.sin(err), Math.cos(err));
         set('KeyD', !s.airborne && err < -0.08); set('KeyA', !s.airborne && err > 0.08);
         set('KeyW', s.speed < 15); set('KeyS', s.speed > 17);
+        __gl.calls = 0; __gl.tris = 0;
         __tick(1);
+        __peak.calls = Math.max(__peak.calls, __gl.calls); __peak.tris = Math.max(__peak.tris, Math.round(__gl.tris));
         if (e.state().finished) break;
       }
       const s = window.__engine.state();
@@ -61,6 +69,9 @@ const { chromium } = require('playwright');
     if (r.finished) break;
   }
   await snap('end');
+  const peak = await p.evaluate(() => __peak);
+  console.log('peak gl', peak);
+  if (peak.calls > 400 || peak.tris > 1e6) errs.push('over frame budget (400 draws, 1M triangles)');
   console.log('errors:', errs.slice(0, 8));
   await b.close();
 })();
