@@ -4,7 +4,7 @@ import { createEngine } from '../src/engine.js';
 
 // autopilot: chase a point ahead on the trail
 function drive(e, seconds, speedCap = 16, tuck = 0) {
-  const r = { crashes: 0, jumps: 0, maxSpeed: 0, finishedAt: null };
+  const r = { crashes: 0, crashAt: [], jumps: 0, maxSpeed: 0, air: [], finishedAt: null };
   let was = e.state();
   for (let i = 0; i < seconds * 60; i++) {
     const s = e.state();
@@ -21,7 +21,8 @@ function drive(e, seconds, speedCap = 16, tuck = 0) {
     });
     const n = e.state();
     assert.ok(n.pos.every(Number.isFinite) && n.quat.every(Number.isFinite), 'finite state');
-    if (n.crashed && !was.crashed) r.crashes++;
+    if (n.crashed && !was.crashed) { r.crashes++; r.crashAt.push(Math.round(n.progress * e.length)); }
+    if (was.airborne && !n.airborne) r.air.push([Math.round(n.progress * e.length), +was.airTime.toFixed(2)]);
     if (n.airTime > 0.3 && was.airTime <= 0.3) r.jumps++;
     r.maxSpeed = Math.max(r.maxSpeed, n.speed);
     if (n.finished) { r.finishedAt = i / 60; break; }
@@ -181,3 +182,19 @@ for (const seed of [1, 2, 3, 5]) {
 }
 assert.ok(shortcuts >= 4, `found ${shortcuts} shortcuts`);
 console.log('shortcuts ok', shortcuts);
+
+// boss: every style, shortest and longest course, is cleared cleanly by a rider at trail speed
+for (const [seed, length] of [[1, 1200], [2, 1600], [3, 2000], [12, 3000], [5, 1200], [9, 2600]]) {
+  const e = await createEngine(seed, { length, boss: true });
+  const boss = e.features.find((f) => f.boss);
+  assert.ok(boss.type === 'gap' && boss.s === length - 90, 'boss sits near the finish');
+  const r = drive(e, length / 6, 16);
+  assert.ok(r.finishedAt, `boss course finishes, seed ${seed}`);
+  assert.ok(!r.crashAt.some((s) => s > boss.s - 10 && s < boss.s + 60), `boss landed, seed ${seed}: ${r.crashAt}`);
+  const flight = r.air.find(([s]) => s > boss.s);
+  console.log('boss', seed, length, flight, r.crashAt);
+  assert.ok(flight && flight[1] > 1.3, `boss gives big air, seed ${seed}: ${flight}`);
+}
+console.log('boss ok');
+for (const seed of [1, 2, 3]) assert.ok(drive(await createEngine(seed, { wet: true }), 250, 14).finishedAt, `wet seed ${seed}`);
+console.log('wet ok');
