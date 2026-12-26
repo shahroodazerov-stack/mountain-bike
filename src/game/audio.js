@@ -1,20 +1,26 @@
 // All sound is synthesized with WebAudio: no asset files, original music.
 import { settings } from './store.js';
 
-// per track style: [semitone shift, bpm, 8-bar bass line]
+// per track style. Bass: one root per bar (semitones from E2), with the chord's
+// third (3 minor, 4 major). Lead: eight eighth notes, null rests.
 const SONGS = [
-  [0, 140, [0, 0, 3, 5, 0, 0, 10, 7]],
-  [-2, 152, [0, 0, 8, 7, 0, 0, 3, 5]],
-  [3, 132, [0, 5, 0, 7, 0, 5, 10, 7]],
+  { shift: 0, bpm: 140, bass: [0, 0, 3, 5, 0, 0, 10, 7], third: [3, 3, 4, 3, 3, 3, 4, 3],
+    lead: [[31, null, 27, 24, null, 26, 27, null], [29, null, 26, null, 22, 24, null, null]] },
+  { shift: -2, bpm: 152, bass: [0, 0, 8, 7, 0, 0, 3, 5], third: [3, 3, 4, 3, 3, 3, 4, 3],
+    lead: [[24, 24, null, 27, null, 31, 30, null], [29, null, 27, 24, null, 22, 24, null]] },
+  { shift: 3, bpm: 132, bass: [0, 5, 0, 7, 0, 5, 10, 7], third: [3, 3, 3, 4, 3, 3, 4, 4],
+    lead: [[36, null, null, 34, 31, null, 27, null], [29, 31, null, 26, null, null, 24, null]] },
 ];
+const ARP = [0, 7, 12, 't', 12, 7, 't', 7]; // 't' is the chord's third, an octave up
 
 export function createAudio(seed = 1) {
-  const [SHIFT, BPM, BASS] = SONGS[(seed - 1) % SONGS.length];
+  const style = (seed - 1) % SONGS.length;
+  const song = SONGS[style];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
   const keep = (k, v) => { try { localStorage.setItem(`ridgefall.${k}`, v ? '1' : '0'); } catch { /* storage blocked: setting lasts this visit */ } };
   let ctx, master, music, sfx, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0;
   let muted = saved('muted'), musicOff = saved('musicOff');
-  let nextTick = 0, wasAir = false, wasGrab = false;
+  let nextTick = 0, nextCall = 0, wasAir = false, wasGrab = false;
 
   const noise = (type, freq, gain, at = 0, out = sfx) => {
     const src = new AudioBufferSourceNode(ctx, { buffer: noiseBuf, loop: true });
@@ -45,8 +51,43 @@ export function createAudio(seed = 1) {
     n.src.stop(at + len);
   };
 
-  const ARP = [12, 19, 24, 27, 24, 19, 22, 19];
-  const hz = (semi) => 82.41 * 2 ** ((semi + SHIFT) / 12);
+  const hz = (semi) => 82.41 * 2 ** ((semi + song.shift) / 12);
+
+  // one eighth note of the song. Sections of 8 bars alternate between arpeggio and lead.
+  function play(at, riding, speed, chain) {
+    const bar = (note >> 3) % 8;
+    const step = note % 8;
+    const chorus = (note >> 6) % 2 === 1;
+    const root = song.bass[bar];
+    const n = (freq, len, gain, type, to) => tone(freq, at, len, gain, type, to, music);
+    const hit = (freq, len, gain, type) => burst(freq, len, gain, type, at, music);
+
+    if (step % 2 === 0) n(hz(root), 0.2, riding ? 0.22 : 0.1, 'sawtooth');
+    const arp = ARP[step] === 't' ? 12 + song.third[bar] : ARP[step];
+    n(hz(root + 12 + arp), 0.12, riding && !chorus ? 0.06 : 0.035, 'square');
+    const lead = song.lead[bar % 2][step];
+    if (riding && chorus && lead !== null) n(hz(lead), 0.3, 0.12, 'triangle');
+    if (!riding) return;
+    if (step % 4 === 0) n(140, 0.14, 0.6, 'sine', 40); // kick
+    if (step % 4 === 2) hit(1800, 0.09, 0.22, 'bandpass'); // snare
+    if (speed > 10) hit(7000, 0.03, step % 2 ? 0.12 : 0.06, 'highpass'); // hats pick up with speed
+    if (chain >= 2) burst(9000, 0.02, 0.08, 'highpass', at + 30 / song.bpm / 2, music); // and double in a combo
+    if (chain >= 4 && step % 2 === 1) n(hz(root + 36), 0.06, 0.05, 'square');
+  }
+
+  // birds by day, crickets on the sunset tracks
+  function wildlife(now) {
+    if (now < nextCall) return;
+    nextCall = now + 1.5 + Math.random() * 4;
+    if (style === 2) {
+      for (let i = 0; i < 6; i++) tone(4200, now + i * 0.06, 0.03, 0.03, 'sine');
+      return;
+    }
+    const base = 2200 + Math.random() * 1800;
+    for (let i = 0; i < 2 + Math.random() * 3; i++) tone(base, now + i * 0.13, 0.09, 0.05, 'sine', base * (Math.random() < 0.5 ? 1.4 : 0.75));
+  }
+
+  const cowbell = (at, gain) => { for (const f of [562, 845]) tone(f, at, 0.18, gain, 'square'); };
 
   const volume = () => {
     if (!ctx) return;
@@ -86,7 +127,7 @@ export function createAudio(seed = 1) {
       keep('musicOff', musicOff);
       volume();
     },
-    update({ speed, airborne, surface, slip = 0 }, { throttle, brake, grab }, riding) {
+    update({ speed, airborne, surface, slip = 0 }, { throttle, brake, grab }, riding, chain = 0) {
       if (!ctx) return;
       const now = ctx.currentTime;
       const v = riding ? Math.min(speed / 25, 1) : 0;
@@ -110,17 +151,25 @@ export function createAudio(seed = 1) {
       wasAir = airborne;
       wasGrab = grabbing;
 
+      wildlife(now);
       if (nextNote < now) nextNote = now + 0.05;
       while (nextNote < now + 0.2) {
-        const bar = (note >> 3) % 8;
-        if (note % 2 === 0) tone(hz(BASS[bar]), nextNote, 0.2, riding ? 0.22 : 0.12, 'sawtooth', undefined, music);
-        tone(hz(BASS[bar] + ARP[note % 8]), nextNote, 0.12, riding ? 0.06 : 0.04, 'square', undefined, music);
-        if (riding && note % 4 === 0) tone(140, nextNote, 0.14, 0.6, 'sine', 40, music);
-        if (riding && note % 4 === 2) burst(1800, 0.09, 0.2, 'bandpass', nextNote, music);
-        if (riding && speed > 10) burst(7000, 0.03, note % 2 ? 0.12 : 0.06, 'highpass', nextNote, music);
+        play(nextNote, riding, speed, chain);
         note++;
-        nextNote += 60 / BPM / 2;
+        nextNote += 60 / song.bpm / 2;
       }
+    },
+    // crowd at the line: a swell of noise, whoops and cowbells
+    cheer() {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const crowd = noise('bandpass', 1100, 0);
+      crowd.amp.gain.setValueAtTime(0.001, now);
+      crowd.amp.gain.exponentialRampToValueAtTime(0.7, now + 0.4);
+      crowd.amp.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+      crowd.src.stop(now + 3.5);
+      for (let i = 0; i < 14; i++) cowbell(now + Math.random() * 2.5, 0.05);
+      for (let i = 0; i < 6; i++) tone(500 + Math.random() * 400, now + Math.random() * 2, 0.35, 0.08, 'sawtooth', 1300);
     },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
@@ -129,6 +178,11 @@ export function createAudio(seed = 1) {
       burst(300, 0.25, 0.8);
       if (points > 100) [0, 4, 7, 12].forEach((s, i) => tone(hz(36 + s), ctx.currentTime + i * 0.06, 0.2, 0.2));
     },
-    crash() { if (ctx) burst(900, 0.8, 1.2); },
+    crash() {
+      if (!ctx) return;
+      burst(900, 0.8, 1.2);
+      tone(90, ctx.currentTime, 0.4, 0.7, 'sine', 35); // body thud
+      burst(3000, 0.3, 0.25, 'bandpass', ctx.currentTime + 0.12); // gravel skitter
+    },
   };
 }

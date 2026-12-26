@@ -141,7 +141,7 @@ function ride(c, dt) {
     finishing = 1.8;
     hud.big('FINISH');
     hud.toast(fmt(time));
-    audio.beep(true);
+    audio.cheer();
     return;
   }
   sample(trace, time, s);
@@ -237,7 +237,7 @@ function frame(now) {
 
   const s = engine.state();
   if (mode === 'riding') checkGoals();
-  audio.update(s, c, mode === 'riding');
+  audio.update(s, c, mode === 'riding', tricks.chain);
   let rival = null;
   if (mode === 'riding' || mode === 'countdown') {
     rival = replay(ghost, time);
