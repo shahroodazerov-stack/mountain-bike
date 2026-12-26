@@ -12,6 +12,7 @@ import { createScenery } from './scenery.js';
 import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
 import { biomeOf } from './biome.js';
+import { createLift } from './lift.js';
 import { createProps } from './props.js';
 import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons } from './effects.js';
 
@@ -63,6 +64,8 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(air.object);
   const birds = createBirds();
   if (!colours?.night) scene.add(birds.object);
+  const lift = engine.style === 2 ? null : createLift(engine, trail); // no resort out in the canyon
+  if (lift) scene.add(lift.object);
   const balloons = createBalloons();
   if (!colours?.night && engine.style !== 1) scene.add(balloons.object); // grounded in the snowstorm
   let width = 0, height = 0, reach = 1;
@@ -106,6 +109,7 @@ export function createRenderer(canvas, engine, colours) {
         air.update(dt, chase.camera, height * gl.getPixelRatio() * 0.8);
         birds.update(dt, bike.focus);
       balloons.update(dt, bike.focus);
+      lift?.update(dt);
         scenery.userData.wind.value += dt;
         props.userData.time.value += dt;
       }
