@@ -35,7 +35,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       [`Daily track ${starLine(daily)}`, () => go('daily')],
       ['How to ride', howTo],
       [['Rider style', () => style()], ['Rider record', record]],
-      [['Settings', options], ['Credits', credits]],
+      [['Settings', () => options()], ['Credits', credits]],
     ]);
   }
 
@@ -137,7 +137,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     ], [back('Back', howTo)]);
   }
 
-  function options() {
+  // leave: where Back goes (the main menu, or the pause menu mid-run)
+  function options(leave = main) {
     const change = (key) => (value) => { settings[key] = value; saveSettings(); audio.volume(); };
     hud.menu('Settings', [
       slider('Music volume', settings.music, change('music')),
@@ -149,22 +150,22 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
         saveSettings();
         renderer.setQuality(settings.quality);
       }),
-    ], [['Keyboard controls', () => keys()], back('Back', main)]);
+    ], [['Keyboard controls', () => keys(leave)], back('Back', leave)]);
   }
 
-  function keys(message = 'Pick an action, then press its new key. Esc cancels.', focus = 0) {
+  function keys(leave, message = 'Pick an action, then press its new key. Esc cancels.', focus = 0) {
     const rows = ACTIONS.map(([id, label], i) => [`${label}: ${keyName(bound(id))}`, () => {
       document.activeElement.textContent = `${label}: press a key…`;
       input.capture((code) => {
-        if (code === 'Escape') keys(undefined, i);
-        else keys(bind(id, code) ? `${label} is now ${keyName(code)}.` : `${keyName(code)} is reserved.`, i);
+        if (code === 'Escape') keys(leave, undefined, i);
+        else keys(leave, bind(id, code) ? `${label} is now ${keyName(code)}.` : `${keyName(code)} is reserved.`, i);
       });
     }]);
     const pairs = [];
     for (let i = 0; i < rows.length; i += 2) pairs.push(rows.slice(i, i + 2));
-    hud.menu('Keys', [message], [...pairs, ['Restore defaults', () => { resetBinds(); keys('Defaults restored.'); }], back('Back', options)]);
+    hud.menu('Keys', [message], [...pairs, ['Restore defaults', () => { resetBinds(); keys(leave, 'Defaults restored.'); }], back('Back', () => options(leave))]);
     document.querySelectorAll('#hud .row button')[focus]?.focus();
   }
 
-  return { main, career, briefing, goals, controls, go };
+  return { main, career, briefing, options, goals, controls, go };
 }
