@@ -13,7 +13,27 @@ const STEER_AXIS = V(0, 0.946, 0.325);
 const BB = V(0, 0.2886, 0.1053);
 const CRANK_LEVEL = -0.442; // the model's cranks are tilted by this much
 
-const shadows = (o) => o.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+// Career colours, patched into the models' shaders so they can change live. w = 0 keeps the authored look.
+// Jersey: the pale cloth in the shirt and sleeve areas of the rider's texture.
+function paintJersey(material, colour) {
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uTint = colour;
+    s.fragmentShader = 'uniform vec4 uTint;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float hi = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), lo = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+      if (vMapUv.y < 0.5 && vMapUv.y > (vMapUv.x < 0.52 ? 0.362 : 0.325) && lo > 0.1 && hi - lo < 0.3 * hi)
+        diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);`);
+  };
+  material.customProgramCacheKey = () => 'jersey';
+}
+// Frame: the blue paint in the bike's vertex colours.
+function paintFrame(material, colour) {
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uTint = colour;
+    s.fragmentShader = 'uniform vec4 uTint;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      if (vColor.r < 0.15 && vColor.b > 0.1) diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * min(vColor.b * 3.0, 1.2), uTint.a);`);
+  };
+  material.customProgramCacheKey = () => 'frame';
+}
 
 function spokes() {
   const parts = [];
@@ -28,7 +48,7 @@ function spokes() {
   return m;
 }
 
-function buildBike() {
+function buildBike(dress, look) {
   const bike = new THREE.Group(), body = new THREE.Group(), steer = new THREE.Group(), cranks = new THREE.Group();
   const wheelF = new THREE.Group(), wheelR = new THREE.Group();
   steer.position.copy(HEAD);
@@ -40,12 +60,13 @@ function buildBike() {
   steer.add(wheelF);
   body.add(steer, cranks);
   bike.add(body, wheelR);
-  shadows(bike);
+  dress(bike);
   new GLTFLoader().load(`${MODELS}bike.glb`, (gltf) => {
     const into = (name, parent, pivot) => {
       const node = gltf.scene.getObjectByName(name);
       node.position.sub(pivot);
-      shadows(node);
+      if (!name.startsWith('wheel')) node.traverse((m) => { if (m.isMesh) paintFrame(m.material, look.frame); });
+      dress(node);
       parent.add(node);
     };
     into('frame', body, V(0, 0, 0));
@@ -80,7 +101,7 @@ function aim(bone, child, target) {
   bone.updateMatrixWorld(true);
 }
 
-function buildRider() {
+function buildRider(dress, look) {
   const rider = new THREE.Group(); // same space as the bike
   let rig = null;
   const loader = new GLTFLoader();
@@ -89,7 +110,7 @@ function buildRider() {
     const bones = [];
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
-      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) { o.frustumCulled = false; paintJersey(o.material, look.jersey); }
     });
     const bone = (re) => bones.find((b) => re.test(b.name));
     const side = (s) => ({
@@ -107,6 +128,7 @@ function buildRider() {
     const s = r.sides[0];
     Object.assign(r, { upperArm: len(s.arm, s.fore), foreArm: len(s.fore, s.hand), thigh: len(s.up, s.leg), shin: len(s.leg, s.foot) });
     r.rest = bones.map((b) => [b, b.quaternion.clone(), b.position.clone()]);
+    dress(model);
     rider.add(model);
 
     loader.load(`${MODELS}helmet.glb`, (h) => {
@@ -116,7 +138,7 @@ function buildRider() {
       helmet.add(inner);
       helmet.scale.setScalar(0.36 / size.z);
       helmet.rotation.y = Math.PI;
-      shadows(helmet);
+      dress(helmet);
       for (const [b, q, p] of r.rest) { b.quaternion.copy(q); b.position.copy(p); }
       r.head.scale.setScalar(0.82); // tuck the hair inside the shell
       rider.updateWorldMatrix(true, true);
@@ -160,10 +182,17 @@ function buildRider() {
   return { rider, pose };
 }
 
-export function createBike(engine) {
+// `ghost`: a material that replaces every surface, for the translucent best-run rider.
+export function createBike(engine, ghost) {
+  const look = { jersey: { value: new THREE.Vector4() }, frame: { value: new THREE.Vector4() } };
+  const dress = (o) => o.traverse((m) => {
+    if (!m.isMesh) return;
+    if (ghost) m.material = ghost;
+    else m.castShadow = true;
+  });
   const object = new THREE.Group(); // world space
   const root = new THREE.Group(); // the bike: follows the engine's pos + quat
-  const b = buildBike(), r = buildRider();
+  const b = buildBike(dress, look), r = buildRider(dress, look);
   const lean = new THREE.Group(); // tabletops and crashes
   lean.add(b.bike);
   root.add(lean);
@@ -223,6 +252,12 @@ export function createBike(engine) {
   return {
     object,
     focus, // what the camera should watch: the bike, or the rider mid-crash
+    setLook(colours) { // {jersey, frame} as hex; leave one out for the authored colour
+      for (const key of ['jersey', 'frame']) {
+        const c = colours?.[key] == null ? null : new THREE.Color(colours[key]);
+        look[key].value.set(c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, c ? 1 : 0);
+      }
+    },
     update(dt, s) {
       t += dt;
       root.position.fromArray(s.pos);

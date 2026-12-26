@@ -9,6 +9,16 @@ export function createChaseCamera(engine) {
   let t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
   return {
     camera,
+    // Photo mode: look at `target` from yaw (around the rider, 0 = behind), pitch (up) and dist.
+    orbit(target, quat, { yaw = 0, pitch = 0.2, dist = 4 }) {
+      fwd.set(0, 0, -1).applyQuaternion(q.fromArray(quat)).setY(0).normalize().applyAxisAngle(UP, yaw);
+      look.copy(target).addScaledVector(UP, 0.8);
+      camera.position.copy(look).addScaledVector(fwd, -Math.cos(pitch) * dist).addScaledVector(UP, Math.sin(pitch) * dist);
+      camera.position.y = Math.max(camera.position.y, engine.height(camera.position.x, camera.position.z) + 0.3);
+      camera.lookAt(look);
+      camera.fov = 45;
+      camera.updateProjectionMatrix();
+    },
     update(dt, s) {
       t += dt;
       // Follow the direction of travel so flips and spins don't swing the view; heading when nearly stopped.
