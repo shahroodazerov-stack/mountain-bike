@@ -112,6 +112,7 @@ export function createEnvironment(scene, style = 0) {
   scene.add(ridges);
 
   return {
+    sun,
     update(focus, camera) {
       sun.target.position.copy(focus);
       sun.position.copy(focus).addScaledVector(sunDir, 120);

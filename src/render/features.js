@@ -29,7 +29,7 @@ export function deckTest(engine) {
 export function createFeatures(engine, anisotropy) {
   const loader = new THREE.TextureLoader();
   const tex = (name, colour) => {
-    const t = loader.load(`${TEX}${name}.jpg`);
+    const t = loader.load(`${TEX}${name}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
