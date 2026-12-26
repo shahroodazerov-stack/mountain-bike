@@ -13,7 +13,7 @@ const controls = () => controlsTable([
   ['Steer, spin in the air', key('left', 'right'), 'Left stick'],
   ['Tuck, manual, flip', key('tuck', 'manual'), 'Left stick'],
   ['Hop; tap at touchdown to pump', key('hop'), 'A'],
-  ['Grab (let go before landing)', key('grab1', 'grab2', 'grab3'), 'X Y B'],
+  ['Grab or whip (let go before landing)', key('grab1', 'grab2', 'grab3', 'grab4'), 'X Y B RB'],
   ['Helmet camera on and off', key('camera'), 'LB'],
   ['Respawn', 'R', 'Back'],
   ['Restart run', 'Backspace', '—'],
