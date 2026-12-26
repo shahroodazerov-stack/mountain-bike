@@ -4,7 +4,7 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks } = await import('./career.js');
 
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
@@ -37,4 +37,9 @@ test('stats add up and keep records', () => {
   addStats(run, 1200);
   addStats({ ...run, finished: false, topSpeed: 10 }, 300);
   assert.deepEqual([stats().runs, stats().finishes, stats().distance, stats().tricks, stats().topSpeed], [2, 1, 1500, 2, 20]);
+});
+
+test('unlocks lists what a star total newly opens', () => {
+  assert.deepEqual(unlocks(2, 4), ['New region: Stonecut Hills', 'New jersey colour: Forest', 'New frame colour: Orange']);
+  assert.deepEqual(unlocks(4, 4), []);
 });
