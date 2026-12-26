@@ -104,6 +104,7 @@ export function createRenderer(canvas, engine, colours) {
         air.update(dt, chase.camera, height * gl.getPixelRatio() * 0.8);
         birds.update(dt, bike.focus);
         scenery.userData.wind.value += dt;
+        props.userData.time.value += dt;
       }
       if (lamp) {
         ahead.set(0, 0, -1).applyQuaternion(heading.fromArray(s.quat)).setY(0).normalize();

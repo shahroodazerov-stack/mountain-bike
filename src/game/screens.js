@@ -108,6 +108,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       model('Tent', 'Tactical_Beard', '9006af5d7af4491dbb573fdddaf8b30b', 'simplified, textures resized'),
       model('Hay Bale', 'ThomasWhalley', '16f3d0337ad54e92b186d8a6e8494699', 'simplified, textures resized'),
       model('Wood fence', 'mutanretox', 'f647738f3a474a67b23f5534ea9f2092', 'simplified, textures resized'),
+      model('Casual LowPoly Male Rig T-pose', 'denysalmaral', '2f69be91f3044fe68881e354b220fc60', 'posed into two static cheers, textures resized'),
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
     ], [back('Back', main)]);
   }

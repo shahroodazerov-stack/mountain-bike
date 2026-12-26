@@ -32,6 +32,7 @@ Licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded th
 | models/tent.glb | ["Tent" by Tactical_Beard](https://sketchfab.com/3d-models/9006af5d7af4491dbb573fdddaf8b30b) | simplified, textures resized |
 | models/hay.glb | ["Hay Bale" by ThomasWhalley](https://sketchfab.com/3d-models/16f3d0337ad54e92b186d8a6e8494699) | simplified, textures resized |
 | models/fence.glb | ["Wood fence" by mutanretox](https://sketchfab.com/3d-models/f647738f3a474a67b23f5534ea9f2092) | simplified, textures resized |
+| models/spectator.glb | ["Casual LowPoly Male Rig T-pose" by denysalmaral](https://sketchfab.com/3d-models/2f69be91f3044fe68881e354b220fc60) | posed into two static cheers, texture resized |
 | textures/pine_branch.png | ["Pine Tree" by onkelg](https://sketchfab.com/3d-models/85770f3c938b400090b4eee95f592279) | branches rendered to a flat texture |
 
 Terrain, tree shapes and effects are generated in code (src/render/).
