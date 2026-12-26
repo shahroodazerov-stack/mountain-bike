@@ -5,15 +5,16 @@ const RECOVER = 0.2; // s a grab must be released before touchdown
 const CHAIN_TIME = 6; // s on the ground to start the next trick before the combo banks
 const MAX_CHAIN = 8;
 const CLEAN = 0.2; // rad between bike and travel direction at touchdown
+const MANUAL = 0.5; // s, shortest manual that scores
 const TAU = Math.PI * 2;
 
 // Landed tricks go into a pot that multiplies with each chained jump. It banks
 // when the chain timer runs out and is lost on a crash.
 export function createTricks() {
-  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked;
+  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked, pumps, wheelie;
   const clearJump = () => { air = 0; grabTime = [0, 0, 0]; pitch = 0; yaw = 0; sinceGrab = 1; };
   const clearCombo = () => { chain = 0; pot = 0; left = 0; };
-  const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; };
+  const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; pumps = 0; wheelie = 0; };
   reset();
 
   function parts() {
@@ -41,10 +42,12 @@ export function createTricks() {
     get label() { return parts().map((p) => p[0]).join(' + '); },
     reset,
     bank,
-    bail() { clearJump(); clearCombo(); },
+    bail() { clearJump(); clearCombo(); wheelie = 0; },
     // grab: index into GRABS, or -1. off: landing misalignment in radians.
-    // Returns null, {type:'bail'}, {type:'land',...} or {type:'bank',points}.
-    update(dt, { airborne, spin, flip }, grab, off = Infinity) {
+    // Returns null, {type:'bail'}, {type:'land',...}, {type:'manual',...} or {type:'bank',points}.
+    update(dt, { airborne, spin, flip, manual = 0, pumps: count = 0 }, grab, off = Infinity) {
+      const pumped = count > pumps;
+      pumps = count;
       if (airborne) {
         air += dt;
         sinceGrab += dt;
@@ -56,6 +59,7 @@ export function createTricks() {
       if (air >= MIN_AIR) {
         if (sinceGrab < RECOVER) { this.bail(); return { type: 'bail' }; }
         const list = parts();
+        if (pumped) list.push(['Pump', 150]);
         const label = list.map((p) => p[0]).join(' + ') || 'Air';
         const repeat = list.length > 0 && label === lastLabel; // variety pays
         const clean = air >= 0.6 && off < CLEAN;
@@ -68,6 +72,16 @@ export function createTricks() {
         return { type: 'land', label, points, mult, repeat, clean };
       }
       clearJump();
+      if (manual > 0) { wheelie = manual; return null; } // a manual holds the combo open
+      if (wheelie) {
+        const held = wheelie;
+        wheelie = 0;
+        if (held >= MANUAL) {
+          const points = Math.round(held * 200) * Math.max(1, chain);
+          if (chain) pot += points; else banked += points;
+          return { type: 'manual', seconds: held, points };
+        }
+      }
       if (chain && (left -= dt) <= 0) return { type: 'bank', points: bank() };
       return null;
     },

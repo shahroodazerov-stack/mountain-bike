@@ -74,14 +74,17 @@ export function createAudio(level = 0) {
       keep('musicOff', musicOff);
       if (music) music.gain.value = musicOff ? 0 : 1;
     },
-    update({ speed, airborne }, { throttle, brake, steer, grab }, riding) {
+    update({ speed, airborne, surface, slip = 0 }, { throttle, brake, grab }, riding) {
       if (!ctx) return;
       const now = ctx.currentTime;
       const v = riding ? Math.min(speed / 25, 1) : 0;
       wind.amp.gain.setTargetAtTime(v * v * (airborne ? 0.8 : 0.5), now, 0.1);
       wind.filter.frequency.setTargetAtTime(300 + 1500 * v, now, 0.1);
-      rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * 0.9, now, 0.04);
-      const slide = !riding || airborne ? 0 : speed > 4 && brake > 0.1 ? brake * 0.35 : speed > 12 && Math.abs(steer) > 0.8 ? 0.12 : 0;
+      const grass = surface === 'grass'; // duller, rougher roar off the trail
+      rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * (grass ? 1.3 : 0.9), now, 0.04);
+      rumble.filter.frequency.setTargetAtTime(grass ? 320 : 120, now, 0.05);
+      const sliding = Math.min(Math.max(Math.abs(slip) - 0.08, 0) * 2, 0.4);
+      const slide = !riding || airborne ? 0 : Math.max(speed > 4 ? brake * 0.3 : 0, sliding);
       skid.amp.gain.setTargetAtTime(slide, now, 0.05);
 
       // freewheel clicks when not pedalling
@@ -107,6 +110,7 @@ export function createAudio(level = 0) {
         nextNote += 60 / BPM / 2;
       }
     },
+    pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
     land(points) {
       if (!ctx) return;

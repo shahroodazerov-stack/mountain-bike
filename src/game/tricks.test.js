@@ -66,3 +66,21 @@ test('goals read the run tally', () => {
   assert.deepEqual(GOALS[0].map(([, done]) => done(run)), [true, true, true]);
   assert.deepEqual(GOALS[1].map(([, done]) => done(run)), [false, true, false]);
 });
+
+test('a pump counts as a trick on the landing', () => {
+  const t = createTricks();
+  jump(t, 1, () => t.update(1 / 120, AIR, -1));
+  assert.equal(t.update(1 / 120, { ...GROUND, pumps: 1 }, -1).label, 'Pump');
+  assert.equal(t.chain, 1);
+});
+
+test('a manual holds the combo open and pays into it', () => {
+  const t = createTricks();
+  land(t);
+  const pot = t.pot;
+  jump(t, 10, (s) => t.update(1 / 120, { ...GROUND, manual: s }, -1));
+  assert.equal(t.pot, pot);
+  const e = t.update(1 / 120, GROUND, -1);
+  assert.equal(e.type, 'manual');
+  assert.equal(t.pot, pot + e.points);
+});

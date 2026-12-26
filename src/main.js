@@ -16,8 +16,8 @@ const CONTROLS = controlsTable([
   ['Pedal', 'W', 'RT'],
   ['Brake, turn tighter', 'S', 'LT'],
   ['Steer, spin in the air', 'A D', 'Left stick'],
-  ['Tuck to go faster, flip in the air', '↑ ↓', 'Left stick'],
-  ['Hop (hold, then release)', 'Space', 'A'],
+  ['Tuck (↑), manual (↓), flip', '↑ ↓', 'Left stick'],
+  ['Hop; tap at touchdown to pump', 'Space', 'A'],
   ['Grab (let go before landing)', 'J K L', 'X Y B'],
   ['Respawn', 'R', 'Back'],
   ['Restart run', 'Backspace', '—'],
@@ -167,6 +167,9 @@ function ride(c, dt) {
     if (e.points > 100) hud.toast(`${e.clean ? 'Clean! ' : ''}${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
     run.tricks.push(e.label);
     if (e.points > (run.biggest?.points ?? 0)) run.biggest = e;
+    if (e.label.includes('Pump')) audio.pump();
+  } else if (e?.type === 'manual') {
+    hud.toast(`Manual ${e.seconds.toFixed(1)} s  +${e.points}`);
   } else if (e?.type === 'bank') {
     audio.beep(true);
     hud.toast(`Combo banked  +${e.points}`);
@@ -243,8 +246,8 @@ function frame(now) {
   if (mode === 'riding' || mode === 'countdown') {
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
-    const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : '';
-    const hint = mode === 'riding' ? coach.update(dt, { c, speed: s.speed, airborne: s.airborne, airTime: s.airTime, chain: tricks.chain }, c.pad) : '';
+    const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : s.manual > 0.3 ? `Manual ${s.manual.toFixed(1)} s` : '';
+    const hint = mode === 'riding' ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
     hud.update(dt, { time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, ghost: ghostAt(time) });
   }
   // extra fields let the renderer pose the rider
