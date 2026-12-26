@@ -43,3 +43,10 @@ test('unlocks lists what a star total newly opens', () => {
   assert.deepEqual(unlocks(2, 4), ['New region: Stonecut Hills', 'New jersey colour: Forest', 'New frame colour: Orange']);
   assert.deepEqual(unlocks(4, 4), []);
 });
+
+test('the trick book counts each trick in a combined jump', () => {
+  const count = (name) => stats().book[name] ?? 0;
+  const before = [count('Backflip'), count('Tabletop')];
+  addStats({ ...newRun(), tricks: ['2x Backflip + Tabletop', 'Backflip', 'Air'] }, 0);
+  assert.deepEqual([count('Backflip'), count('Tabletop')], [before[0] + 3, before[1] + 1]);
+});
