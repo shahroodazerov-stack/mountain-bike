@@ -4,6 +4,18 @@ import './hud.css';
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 export { fmt };
 
+export function controlsTable(rows) {
+  const table = document.createElement('table');
+  table.innerHTML = '<caption>Controls</caption><tr><th scope="col">Action</th><th scope="col">Keys</th><th scope="col">Gamepad</th></tr>';
+  for (const [action, keys, pad] of rows) {
+    const tr = table.insertRow();
+    tr.insertCell().textContent = action;
+    tr.insertCell().append(...keys.split(' ').map((k) => Object.assign(document.createElement('kbd'), { textContent: k })));
+    tr.insertCell().textContent = pad;
+  }
+  return table;
+}
+
 export function createHud() {
   const root = document.createElement('div');
   root.id = 'hud';
@@ -31,20 +43,26 @@ export function createHud() {
   const pop = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' }); };
 
   return {
-    // buttons: [[label, onClick, current?]]
+    // lines: strings or elements. buttons: [label, onClick, current?], or an array of them for one row.
     menu(title, lines, buttons) {
       const h = document.createElement('h1');
       h.id = 'menu-title';
       h.textContent = title;
-      const ps = lines.map((l) => Object.assign(document.createElement('p'), { textContent: l }));
-      const bs = buttons.map(([label, onClick, current]) => {
+      const ps = lines.map((l) => (l instanceof Node ? l : Object.assign(document.createElement('p'), { textContent: l })));
+      const button = ([label, onClick, current]) => {
         const b = Object.assign(document.createElement('button'), { textContent: label, onclick: onClick });
         if (current) b.setAttribute('aria-current', 'true');
         return b;
+      };
+      const bs = buttons.map((spec) => {
+        if (!Array.isArray(spec[0])) return button(spec);
+        const row = Object.assign(document.createElement('div'), { className: 'row' });
+        row.append(...spec.map(button));
+        return row;
       });
       menu.replaceChildren(h, ...ps, ...bs);
       menu.hidden = false;
-      bs[0]?.focus();
+      menu.querySelector('button')?.focus();
     },
     hideMenu() { menu.replaceChildren(); menu.hidden = true; },
     move(dir) {
