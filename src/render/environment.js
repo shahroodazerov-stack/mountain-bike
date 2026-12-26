@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
-// One look per level (engine seed 1..3): Larch Run by day, Slate Gully in mist, Ember Ridge at sunset.
+// One look per track style (engine.style 0..2): Larch Run by day, Slate Gully in mist, Ember Ridge at sunset.
 const LOOKS = [
   { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5 },
   { sky: 'mist', haze: 0xb4bcc0, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4 },
@@ -69,8 +69,8 @@ function mountains(look) {
 }
 
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
-export function createEnvironment(scene, level = 1) {
-  const look = LOOKS[(level - 1) % LOOKS.length] ?? LOOKS[0];
+export function createEnvironment(scene, style = 0) {
+  const look = LOOKS[style] ?? LOOKS[0];
   scene.background = new THREE.Color(look.haze);
   scene.fog = new THREE.Fog(look.haze, look.near, look.far);
   const sun = new THREE.DirectionalLight(look.sun, look.power);
