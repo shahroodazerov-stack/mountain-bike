@@ -13,6 +13,7 @@ import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
 import { biomeOf } from './biome.js';
 import { createLift } from './lift.js';
+import { createBoss } from './boss.js';
 import { createProps } from './props.js';
 import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons } from './effects.js';
 
@@ -40,7 +41,7 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(props);
 
   const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
-  scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
+  scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object, createBoss(engine));
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
 
