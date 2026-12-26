@@ -45,7 +45,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ...REGIONS.map(([name, need], r) => [
         stars >= need ? name : `${name} · needs ★${need}`,
         ...STAGES.filter((s) => s.region === r).map((s) => [
-          `${s.name} ${starLine(s)}${s.lives ? ' ♥' : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) },
+          `${s.name} ${starLine(s)}${s.lives ? ' ♥' : ''}${s.night ? ' ☾' : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) },
         ]),
       ]),
       back('Back', main),
@@ -56,7 +56,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     const b = best(stage);
     const place = stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
-      `${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km`,
+      `${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}`,
       goals(stage),
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
@@ -143,6 +143,11 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       slider('Effects volume', settings.sfx, change('sfx')),
       toggle('Show speed in mph', settings.mph, change('mph')),
       toggle('Show riding hints', settings.hints, change('hints')),
+      toggle('Low graphics, for slow computers', settings.quality === 'low', (low) => {
+        settings.quality = low ? 'low' : 'high';
+        saveSettings();
+        renderer.setQuality(settings.quality);
+      }),
     ], [['Keyboard controls', () => keys()], back('Back', main)]);
   }
 

@@ -20,8 +20,10 @@ const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wa
 const engine = await createEngine(stage.seed, { length: stage.length });
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame });
+const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
 const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
+// replay angles, cut every 4 s; null is the chase camera
+const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch: 0.55, dist: 8 }, { yaw: 2.7, pitch: 0.1, dist: 3.5 }];
 const input = createInput();
 const tricks = createTricks();
 const coach = createCoach();
@@ -32,6 +34,7 @@ const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0;
+let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
 let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
@@ -71,6 +74,7 @@ function start() {
   stunts.reset();
   run = newRun();
   starsAtStart = totalStars();
+  tape = [];
   splits = [];
   split = '';
   trace = []; // this run, raced against next time
@@ -135,16 +139,45 @@ function savePhoto() {
   });
 }
 
+function watch() {
+  mode = 'replay';
+  reel = { time: 0, i: 0, skip: 0 };
+  hud.hideMenu();
+  hud.clear();
+  hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : 'Replay. Enter changes camera, Esc leaves');
+}
+
+function endReplay() {
+  mode = 'finished';
+  hud.clear();
+  showResults();
+}
+
+// the recorded frame for this moment and the camera to film it with
+function playback(dt) {
+  reel.time += dt;
+  while (reel.i + 1 < tape.length && tape[reel.i + 1][0] <= reel.time) reel.i++;
+  if (reel.time > tape.at(-1)[0] + 1) return endReplay(); // endReplay returns nothing
+  const [, frame, controls] = tape[reel.i];
+  const camera = CAMERAS[(Math.floor(reel.time / 4) + reel.skip) % CAMERAS.length];
+  // the orbit is measured from where the bike points; measure from where it travels so flips don't swing it
+  const { quat: [x, y, z, w], vel } = frame;
+  const view = camera && { ...camera, yaw: camera.yaw + Math.atan2(-vel[0], -vel[2]) - Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y)) };
+  return { frame, controls, view };
+}
+
 function finish() {
   mode = 'finished';
   hud.clear();
   hud.showRide(false);
-  const buttons = [['Ride again', start], ['Career', screens.career], ['Main menu', toMenu]];
+  const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
   const opened = unlocks(starsAtStart, totalStars());
   if (!run.finished) {
-    hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage, run.won), ...opened], buttons);
+    const reached = `You made it ${Math.round(engine.state().progress * 100)}% of the way down`;
+    showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...opened], buttons);
+    showResults();
     return;
   }
   const speedy = Math.max(0, Math.round((PAR - time) * 300));
@@ -154,11 +187,12 @@ function finish() {
   if (isBest) save(`ghost.${stage.key}`, trace);
   audio.land(score);
   const next = STAGES[Number(stage.key) + 1];
-  if (next && unlocked(next)) buttons.splice(1, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
+  if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
+  showResults();
 }
 
 // the engine respawns the bike by itself a few seconds after a crash
@@ -251,7 +285,10 @@ function frame(now) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
     else if (a === 'restart' && mode !== 'menu') start();
-    else if (mode === 'photo') {
+    else if (mode === 'replay') {
+      if (a === 'pause' || a === 'back') endReplay();
+      else if (a === 'confirm') reel.skip++;
+    } else if (mode === 'photo') {
       if (a === 'pause' || a === 'back') leavePhoto();
       else if (a === 'confirm') snap = true;
     }
@@ -294,7 +331,6 @@ function frame(now) {
 
   const s = engine.state();
   if (mode === 'riding') checkGoals();
-  audio.update(s, c, mode === 'riding', tricks.chain);
   let rival = null;
   if (mode === 'riding' || mode === 'countdown') {
     rival = replay(ghost, time);
@@ -305,7 +341,16 @@ function frame(now) {
     hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
-  renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean, ghost: rival, photo: mode === 'photo' ? shot : hud.peeking() ? PREVIEW : null });
+  const drawn = { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean };
+  if (mode === 'riding') tape.push([time, drawn, c]);
+  const film = mode === 'replay' ? playback(dt) : null; // null again once the tape has run out
+  if (film) {
+    audio.update(film.frame, film.controls, true, 0);
+    renderer.draw(dt, { ...film.frame, view: film.view });
+  } else {
+    audio.update(s, c, mode === 'riding', tricks.chain);
+    renderer.draw(dt, { ...drawn, ghost: rival, photo: mode === 'photo' ? shot : hud.peeking() ? PREVIEW : null });
+  }
   if (snap) { snap = false; savePhoto(); } // same task as the render, so the buffer is still there
   requestAnimationFrame(frame);
 }
