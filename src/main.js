@@ -19,7 +19,7 @@ const STEP = 1 / 120;
 
 const wanted = new URLSearchParams(location.search).get('stage');
 const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
-const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss });
+const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss, wet: stage.wet });
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
@@ -30,7 +30,7 @@ const input = createInput();
 const tricks = createTricks();
 const coach = createCoach();
 const stunts = createStunts(engine);
-const audio = createAudio(stage.seed, stage.night);
+const audio = createAudio(stage.seed, stage.night, stage.wet);
 const hud = createHud();
 // the renderer's models and sky arrive after the first frame
 DefaultLoadingManager.onProgress = (url, loaded, total) => hud.loading(loaded, total);
