@@ -1,0 +1,63 @@
+// DOM overlay: in-ride readouts and menus.
+import './hud.css';
+
+const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+export { fmt };
+
+export function createHud() {
+  const root = document.createElement('div');
+  root.id = 'hud';
+  root.innerHTML = `
+    <div class="ride" hidden>
+      <div class="top"><span data-k="time"></span><progress max="1" value="0" aria-label="Track progress"></progress><span data-k="score"></span></div>
+      <div data-k="speed" class="speed"></div>
+      <div data-k="trick" class="trick"></div>
+    </div>
+    <div data-k="toast" class="toast" role="status"></div>
+    <div data-k="big" class="big" role="status"></div>
+    <div class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden></div>`;
+  document.body.append(root);
+
+  const el = Object.fromEntries([...root.querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
+  const ride = root.querySelector('.ride');
+  const bar = root.querySelector('progress');
+  const menu = root.querySelector('.menu');
+  const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
+  let toastLeft = 0;
+
+  return {
+    // buttons: [[label, onClick, current?]]
+    menu(title, lines, buttons) {
+      const h = document.createElement('h1');
+      h.id = 'menu-title';
+      h.textContent = title;
+      const ps = lines.map((l) => Object.assign(document.createElement('p'), { textContent: l }));
+      const bs = buttons.map(([label, onClick, current]) => {
+        const b = Object.assign(document.createElement('button'), { textContent: label, onclick: onClick });
+        if (current) b.setAttribute('aria-current', 'true');
+        return b;
+      });
+      menu.replaceChildren(h, ...ps, ...bs);
+      menu.hidden = false;
+      bs[0]?.focus();
+    },
+    hideMenu() { menu.replaceChildren(); menu.hidden = true; },
+    move(dir) {
+      const bs = [...menu.querySelectorAll('button')];
+      bs[(bs.indexOf(document.activeElement) + dir + bs.length) % bs.length]?.focus();
+    },
+    confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
+    showRide(on) { ride.hidden = !on; },
+    update(dt, { time, score, streak, speed, progress, trick }) {
+      text(el.time, fmt(time));
+      text(el.score, `${score}${streak > 1 ? `  x${streak}` : ''}`);
+      text(el.speed, `${Math.round(speed * 3.6)} km/h`);
+      text(el.trick, trick);
+      bar.value = progress;
+      if (toastLeft > 0 && (toastLeft -= dt) <= 0) text(el.toast, '');
+    },
+    toast(msg) { text(el.toast, msg); toastLeft = 2; },
+    big(msg) { text(el.big, msg); },
+    clear() { toastLeft = 0; text(el.toast, ''); text(el.big, ''); },
+  };
+}

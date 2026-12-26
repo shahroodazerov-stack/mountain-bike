@@ -1,0 +1,47 @@
+// Keyboard + standard-mapping gamepad. poll() returns held axes and newly pressed actions.
+const ACTIONS = {
+  Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute',
+};
+const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down' };
+
+export function createInput(target = window) {
+  const keys = new Set();
+  let queued = [];
+  let padWas = [];
+  target.addEventListener('keydown', (e) => {
+    const onButton = e.target.tagName === 'BUTTON';
+    if ((e.code === 'Space' && !onButton) || e.code.startsWith('Arrow')) e.preventDefault();
+    keys.add(e.code);
+    if (e.repeat) return;
+    // a focused <button> already turns Enter into a click
+    if (ACTIONS[e.code] && !(e.code === 'Enter' && onButton)) queued.push(ACTIONS[e.code]);
+    if (e.code === 'ArrowUp') queued.push('up');
+    if (e.code === 'ArrowDown') queued.push('down');
+  });
+  target.addEventListener('keyup', (e) => keys.delete(e.code));
+  target.addEventListener('blur', () => keys.clear());
+
+  const axis = (neg, pos) => (pos.some((k) => keys.has(k)) ? 1 : 0) - (neg.some((k) => keys.has(k)) ? 1 : 0);
+  const dead = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+
+  return {
+    poll() {
+      const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.mapping === 'standard');
+      const b = pad ? pad.buttons.map((x) => x.value) : [];
+      for (const [i, name] of Object.entries(PAD_ACTIONS)) if (b[i] > 0.5 && !(padWas[i] > 0.5)) queued.push(name);
+      padWas = b;
+      const out = {
+        steer: clamp(axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + dead(pad?.axes[0] ?? 0)),
+        lean: clamp(axis(['ArrowDown'], ['ArrowUp']) - dead(pad?.axes[1] ?? 0)), // +1 = weight forward
+        throttle: clamp((keys.has('KeyW') ? 1 : 0) + (b[7] ?? 0)),
+        brake: clamp((keys.has('KeyS') ? 1 : 0) + (b[6] ?? 0)),
+        jump: keys.has('Space') || b[0] > 0.5,
+        grab: [['KeyJ', 2], ['KeyK', 3], ['KeyL', 1]].findIndex(([k, i]) => keys.has(k) || b[i] > 0.5),
+        actions: queued,
+      };
+      queued = [];
+      return out;
+    },
+  };
+}
