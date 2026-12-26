@@ -12,3 +12,5 @@
 #hud button { flex: none; min-width: 260px; padding: 10px 20px; border: 2px solid #fff6; border-radius: 6px; background: #0006; color: #fff; font: inherit; cursor: pointer; }
 #hud button[aria-current] { border-color: #ffb020; }
 #hud button:hover, #hud button:focus-visible { background: #ffb020; color: #111; text-shadow: none; outline: 3px solid #fff; }
+#hud .split { position: absolute; left: 28px; top: 62px; font-size: 20px; }
+#hud .charge { position: absolute; left: 50%; bottom: 10%; width: 160px; margin-left: -80px; }

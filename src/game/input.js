@@ -4,6 +4,12 @@ const ACTIONS = {
 };
 const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down' };
 
+// Gamepad rumble where the browser supports it.
+export function rumble(strength, ms) {
+  const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.vibrationActuator);
+  pad?.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength })?.catch(() => {});
+}
+
 export function createInput(target = window) {
   const keys = new Set();
   let queued = [];

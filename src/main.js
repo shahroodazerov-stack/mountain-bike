@@ -1,7 +1,8 @@
 // Game loop and state machine. Owner: gameplay thread.
 import { createEngine } from './engine.js';
 import { createRenderer } from './render/index.js';
-import { createInput } from './game/input.js';
+import { createInput, rumble } from './game/input.js';
+import { GOALS, newRun } from './game/goals.js';
 import { createTricks, GRABS } from './game/tricks.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt } from './game/hud.js';
@@ -19,6 +20,8 @@ const CONTROLS = [
 
 const level = Math.max(0, LEVELS.indexOf(new URLSearchParams(location.search).get('level')));
 const bestKey = `ridgefall.best.${level}`;
+const goalKey = `ridgefall.goals.${level}`;
+const goals = GOALS[level];
 const engine = await createEngine(level + 1);
 const renderer = createRenderer(document.getElementById('game'), engine);
 const input = createInput();
@@ -26,9 +29,23 @@ const tricks = createTricks();
 const audio = createAudio();
 const hud = createHud();
 
-let mode, time, countdown, crashed, resume, acc = 0;
+let mode, time, countdown, crashed, resume, run, splits, split, acc = 0;
 
-const best = () => { try { return JSON.parse(localStorage.getItem(bestKey)); } catch { return null; } };
+const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked: run still counts */ } };
+const best = () => load(bestKey);
+const stars = () => { const done = load(goalKey) ?? []; return goals.map(([label], i) => `${done.includes(i) ? '★' : '☆'} ${label}`); };
+
+function checkGoals() {
+  const done = load(goalKey) ?? [];
+  goals.forEach(([label, test], i) => {
+    if (done.includes(i) || !test(run)) return;
+    done.push(i);
+    save(goalKey, done);
+    hud.toast(`★ ${label}`);
+    audio.beep(true);
+  });
+}
 
 function toMenu() {
   mode = 'menu';
@@ -36,7 +53,7 @@ function toMenu() {
   hud.clear();
   hud.showRide(false);
   const b = best();
-  hud.menu(TITLE, [b ? `Best on ${LEVELS[level]}: ${b.score} pts, ${fmt(b.time)}` : 'Gravity does the work. You add the style.', ...CONTROLS], [
+  hud.menu(TITLE, [b ? `Best on ${LEVELS[level]}: ${b.score} pts, ${fmt(b.time)}` : 'Gravity does the work. You add the style.', stars().join('   '), ...CONTROLS], [
     [`Drop in: ${LEVELS[level]}`, start],
     ...LEVELS.map((name, i) => [name, () => { if (i !== level) location.search = `?level=${encodeURIComponent(name)}`; }, i === level]),
   ]);
@@ -46,6 +63,9 @@ function start() {
   audio.unlock();
   engine.reset();
   tricks.reset();
+  run = newRun();
+  splits = [];
+  split = '';
   time = 0; crashed = false; countdown = 3; acc = 0;
   mode = 'countdown';
   hud.hideMenu();
@@ -56,6 +76,7 @@ function start() {
 }
 
 function respawn() {
+  run.crashes++;
   engine.respawn();
   tricks.bail();
   crashed = false;
@@ -75,11 +96,13 @@ function finish() {
   const score = tricks.score + bonus;
   const old = best();
   const record = !old || score > old.score;
-  if (record) try { localStorage.setItem(bestKey, JSON.stringify({ score, time })); } catch { /* storage blocked: run still counts */ }
+  if (record) save(bestKey, { score, time, splits });
+  Object.assign(run, { finished: true, time, score: tricks.score });
+  checkGoals();
   audio.land(score);
   hud.clear();
   hud.showRide(false);
-  hud.menu(record ? 'New best!' : 'Finished', [`${LEVELS[level]} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${bonus} = ${score}`],
+  hud.menu(record ? 'New best!' : 'Finished', [`${LEVELS[level]} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${bonus} = ${score}`, ...stars()],
     [['Ride again', start], ['Main menu', toMenu]]);
 }
 
@@ -92,7 +115,9 @@ function ride(c) {
   if (s.crashed) {
     if (!crashed) {
       tricks.bail();
+      run.crashes++;
       audio.crash();
+      rumble(1, 500);
       hud.toast('Wipeout!');
     }
     crashed = true;
@@ -106,7 +131,19 @@ function ride(c) {
     respawn();
   } else if (e?.type === 'land') {
     audio.land(e.points);
-    if (e.points > 100) hud.toast(`${e.label}  +${e.points}`);
+    rumble(0.4, 120);
+    if (e.points > 100) hud.toast(`${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
+    run.tricks.push(e.label);
+  }
+  run.topSpeed = Math.max(run.topSpeed, s.speed);
+  run.score = tricks.score;
+  checkGoals();
+
+  // splits at each quarter, compared with the best run
+  if (splits.length < 3 && s.progress >= (splits.length + 1) / 4) {
+    const old = best()?.splits?.[splits.length];
+    splits.push(time);
+    split = old ? `${time < old ? '-' : '+'}${Math.abs(time - old).toFixed(2)}` : fmt(time);
   }
 }
 
@@ -120,7 +157,7 @@ function frame(now) {
     if (a === 'mute') audio.toggleMute();
     else if (mode === 'riding' || mode === 'countdown') {
       if (a === 'pause') resume = pause();
-      else if (a === 'respawn' && mode === 'riding') respawn();
+      else if (a === 'respawn' && mode === 'riding' && !crashed) respawn();
     } else if (a === 'pause' && mode === 'paused') resume();
     else if (a === 'up') hud.move(-1);
     else if (a === 'down') hud.move(1);
@@ -141,7 +178,7 @@ function frame(now) {
   const s = engine.state();
   audio.update(s.speed, s.airborne, mode === 'riding');
   if (mode === 'riding' || mode === 'countdown') {
-    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick: s.airborne ? tricks.label : '' });
+    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick: s.airborne ? tricks.label : '', charge: s.charge, split });
   }
   // extra fields let the renderer pose the rider
   renderer.draw(dt, { ...s, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
