@@ -166,6 +166,8 @@ export function createHud() {
       line.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none', offset: 0.08 },
         { opacity: 1, offset: 0.85 }, { opacity: 0 }], 2600).onfinish = () => line.remove();
     },
+    // past the line: stop the clock and drop the riding prompts
+    quiet(time) { text(el.time, fmt(time)); text(el.hint, ''); text(el.trick, ''); meter.hidden = true; },
     big(msg) { text(el.big, msg); pop(el.big); },
     clear() { el.toast.replaceChildren(); text(el.big, ''); },
   };
