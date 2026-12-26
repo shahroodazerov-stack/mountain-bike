@@ -1,6 +1,7 @@
-// Rewards for using the trail: clearing gaps, riding the wooden walls, brushing past trees and rocks.
+// Rewards for using the trail: clearing gaps, riding the wooden walls, taking shortcut lines, brushing past trees and rocks.
 const CLOSE = 0.7; // m between rider and obstacle
 const FAST = 12; // m/s, slower passes do not count
+const KEPT = 0.75; // of a shortcut; the main trail itself overlaps about 0.45 of one
 
 export function createStunts(engine) {
   // everything crossed once on the way down, in course order
@@ -9,13 +10,14 @@ export function createStunts(engine) {
     ...engine.features.filter((f) => f.type === 'gap').map((f) => ({ s: f.s + 6 })), // middle of the ditch
   ].sort((a, b) => a.s - b.s);
   const walls = engine.features.filter((f) => f.type === 'wall');
-  let next, wall;
-  const reset = () => { next = 0; wall = 0; };
+  const lines = engine.lines ?? [];
+  let next, wall, last, kept; // kept: metres ridden on each shortcut, null once paid or missed
+  const reset = () => { next = 0; wall = 0; last = 0; kept = lines.map(() => 0); };
   reset();
 
   return {
     reset,
-    // Returns [{type: 'gap'|'close'|'wall', label, points, seconds?}]
+    // Returns [{type: 'gap'|'close'|'wall'|'line', label, points, seconds?}]
     update(dt, { pos, airborne, speed, surface, crashed }) {
       const s = -pos[2];
       const out = [];
@@ -35,6 +37,14 @@ export function createStunts(engine) {
         if (wall > 0.4) out.push({ type: 'wall', label: `Wall ride ${wall.toFixed(1)} s`, points: Math.round(wall * 500), seconds: wall });
         wall = 0;
       }
+      lines.forEach((l, i) => {
+        if (kept[i] === null || s <= l.from) return;
+        if (!crashed && Math.abs(pos[0] - l.x(s)) < l.halfWidth) kept[i] += Math.max(0, Math.min(s, l.to) - Math.max(last, l.from));
+        if (s < l.to) return;
+        if (kept[i] >= KEPT * (l.to - l.from)) out.push({ type: 'line', label: 'Shortcut', points: 500 });
+        kept[i] = null;
+      });
+      last = s;
       return out;
     },
   };
