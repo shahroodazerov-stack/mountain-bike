@@ -10,23 +10,9 @@ const SEGMENT = 80; // metres of course per instanced batch, so off-screen scene
 let seed = 7;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
+// Baked from a CC BY pine model (see CREDITS.md): trunk end at the top of the image, tip at the bottom.
 function needleTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const g = c.getContext('2d');
-  g.scale(2, 2); // drawn in 256 units, rendered at 512
-  g.lineCap = 'round';
-  const needle = (x, y, dx, dy, colour, w) => {
-    g.strokeStyle = colour; g.lineWidth = w;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke();
-  };
-  needle(128, 0, 0, 240, '#4a3524', 7);
-  for (let i = 0; i < 1700; i++) {
-    const t = rnd(), y = t * 240, spread = 14 + 100 * Math.sin(Math.PI * Math.min(t * 0.85 + 0.12, 1));
-    const side = rnd() < 0.5 ? -1 : 1, x = 128 + side * rnd() * spread * 0.75;
-    needle(x, y, side * (5 + rnd() * 12), 7 + rnd() * 11, `hsl(${100 + rnd() * 35} 30% ${11 + rnd() * 18}%)`, 2.2);
-  }
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/pine_branch.png');
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
@@ -170,6 +156,22 @@ export function createScenery(engine, trail) {
   };
   batches(group, trees, foliageGeometry(9, 6), needles, crown, true, 430, green);
   batches(group, decor, foliageGeometry(5, 5), needles, crown, false, 430, green);
+
+  // Crags among the far forest, beyond the crash limit, sunk into the slope.
+  const crags = [];
+  for (let z = -20; z > -engine.length - 90; z -= 36) {
+    const side = rnd() < 0.5 ? -1 : 1, cz = z - rnd() * 30;
+    crags.push({ x: trail.centre(cz) + side * (52 + rnd() * 10), z: cz, s: rnd() });
+  }
+  loadVariants('cliff').then(([{ geo, mat }]) => {
+    batches(group, crags, geo, mat, (o, it) => {
+      const r = 7 + it.s * 7;
+      o.position.set(it.x, ground(it.x, it.z) - r * 0.25, it.z);
+      o.rotation.y = it.s * 40;
+      o.rotation.z = (it.s - 0.5) * 0.35;
+      o.scale.set(r, r * (0.6 + it.s * 0.6), r);
+    }, false);
+  });
 
   // Undergrowth: grass tufts and soft plants off the trail.
   const plants = (count, minOff, spread) => Array.from({ length: count }, () => {
