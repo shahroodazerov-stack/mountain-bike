@@ -3,9 +3,9 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 // One look per track style (engine.style 0..2): Larch Run by day, Slate Gully in mist, Ember Ridge at sunset.
 const LOOKS = [
-  { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5 },
-  { sky: 'mist', haze: 0xb4bcc0, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4 },
-  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70 },
+  { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5, woods: 0x17301c },
+  { sky: 'mist', haze: 0xb4bcc0, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4, woods: 0x1c2b28 },
+  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326 },
 ];
 
 // Direction of the brightest texel of an equirectangular HDR, so shadows agree with the sky.
@@ -31,37 +31,54 @@ function noise(x, y) {
     THREE.MathUtils.lerp(hash(i, j), hash(i + 1, j), u), THREE.MathUtils.lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v);
 }
 
-// Two faceted mountain rings that travel with the camera. Far one is hazier.
+// Two mountain rings that travel with the camera, the far one hazier. Smooth-shaded, with rock
+// streaks, snow on the gentler high ground and forest on the lower slopes painted per pixel.
 function mountains(look) {
   const group = new THREE.Group();
-  const haze = new THREE.Color(look.haze), snow = new THREE.Color(look.snow), c = new THREE.Color();
+  const haze = new THREE.Color(look.haze);
   [[520, 260, 125, 0.35], [820, 330, 230, 0.62]].forEach(([inner, depth, tall, fade], k) => {
-    const geo = new THREE.RingGeometry(inner, inner + depth, 220, 14).rotateX(-Math.PI / 2);
-    const p = geo.attributes.position, heights = new Float32Array(p.count);
+    const geo = new THREE.RingGeometry(inner, inner + depth, 360, 40).rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
       const t = (Math.hypot(x, z) - inner) / depth; // 0 near edge, 1 far edge
       // ridged noise: sharp crests
       let h = 0, amp = 0.55, f = 1 / 250;
-      for (let o = 0; o < 4; o++, amp *= 0.45, f *= 2.1) h += amp * (1 - Math.abs(2 * noise(x * f + k * 17, z * f) - 1));
-      h = Math.pow(h, 1.8) * Math.sin(Math.PI * Math.min(t * 0.85 + 0.05, 1));
-      heights[i] = h;
-      p.setY(i, h * tall * 1.5 - 90);
+      for (let o = 0; o < 6; o++, amp *= 0.47, f *= 2.1) h += amp * (1 - Math.abs(2 * noise(x * f + k * 17, z * f) - 1));
+      p.setY(i, Math.pow(h, 1.8) * Math.sin(Math.PI * Math.min(t * 0.85 + 0.05, 1)) * tall * 1.5 - 90);
     }
-    const flat = geo.toNonIndexed(), q = flat.attributes.position;
-    const colours = new Float32Array(q.count * 3);
-    for (let i = 0; i < q.count; i += 3) { // one colour per facet
-      const h = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2) + 270) / (4.5 * tall);
-      c.set(look.ridges[k]).multiplyScalar(0.5);
-      if (h + (hash(q.getX(i), q.getZ(i)) - 0.5) * 0.12 > 0.66) c.copy(snow).multiplyScalar(0.6);
-      c.lerp(haze, fade * 0.6);
-      for (let j = 0; j < 3; j++) c.toArray(colours, (i + j) * 3);
-    }
-    flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    flat.computeVertexNormals();
-    const mesh = new THREE.Mesh(flat, new THREE.MeshLambertMaterial({
-      vertexColors: true, fog: false, emissive: haze, emissiveIntensity: fade * 0.12,
-    }));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(look.ridges[k]).multiplyScalar(0.5), fog: false,
+      emissive: haze, emissiveIntensity: fade * 0.12,
+    });
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, {
+        uSnow: { value: new THREE.Color(look.snow).multiplyScalar(0.75) }, uHaze: { value: haze },
+        uWoods: { value: new THREE.Color(look.woods) }, uTall: { value: tall }, uFade: { value: fade },
+      });
+      s.vertexShader = 'varying vec3 vAt; varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vAt = position; vUp = normal.y;');
+      s.fragmentShader = `varying vec3 vAt; varying float vUp;
+        uniform vec3 uSnow, uHaze, uWoods; uniform float uTall, uFade;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+        }
+      ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float high = (vAt.y + 90.0) / (uTall * 1.5);
+        float grain = noise(vAt.xz / 9.0) * 0.6 + noise(vAt.xz / 2.5) * 0.4;
+        float band = noise(vec2(vAt.y / 6.0, (vAt.x + vAt.z) / 90.0)); // strata
+        diffuseColor.rgb *= 0.65 + 0.45 * grain + 0.3 * band;
+        float wooded = 1.0 - smoothstep(0.16, 0.3, high + (noise(vAt.xz / 30.0) - 0.5) * 0.2);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uWoods * (0.5 + grain), wooded);
+        float snow = smoothstep(0.42, 0.5, high + (noise(vAt.xz / 22.0) - 0.5) * 0.3 + (grain - 0.5) * 0.15)
+          * smoothstep(0.42, 0.66, vUp + (grain - 0.5) * 0.3);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uSnow, snow);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uHaze, uFade * 0.6);`);
+    };
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     group.add(mesh);
   });
