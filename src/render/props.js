@@ -37,7 +37,7 @@ export function createProps(engine, trail, biomeIndex) {
     return at(s, (rnd() < 0.5 ? -1 : 1) * (near + rnd() * spread), low + rnd() * (high - low));
   }).filter((p) => trail.distance(p.x, p.z) > near - 1);
 
-  function place(name, spots, { sink = 0.03, tint, range = 130 } = {}) {
+  function place(name, spots, { sink = 0.03, tint, range = 130, dress, colour, split } = {}) {
     if (!spots.length) return;
     loadProp(name).then((parts) => {
       const o = new THREE.Object3D(), batches = new Map();
@@ -46,9 +46,12 @@ export function createProps(engine, trail, biomeIndex) {
         if (!batches.has(k)) batches.set(k, []);
         batches.get(k).push(p);
       }
-      for (const { geo, mat } of parts) {
+      for (const [part, { geo, mat }] of parts.entries()) {
         if (tint) mat.color.set(tint);
-        for (const list of batches.values()) {
+        dress?.(mat);
+        for (let list of batches.values()) {
+          if (split) list = list.filter((_, i) => i % parts.length === part); // parts are alternative poses
+          if (!list.length) continue;
           const mesh = new THREE.InstancedMesh(geo, mat, list.length);
           list.forEach((p, i) => {
             o.position.set(p.x, engine.height(p.x, p.z) - sink * p.height, p.z);
@@ -56,6 +59,7 @@ export function createProps(engine, trail, biomeIndex) {
             o.scale.setScalar(p.height);
             o.updateMatrix();
             mesh.setMatrixAt(i, o.matrix);
+            if (colour) mesh.setColorAt(i, colour());
           });
           mesh.computeBoundingSphere();
           mesh.castShadow = mesh.receiveShadow = true;
@@ -84,6 +88,28 @@ export function createProps(engine, trail, biomeIndex) {
   place('fence', ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 9 }, (_, i) =>
     at(s - 12 + i * 2.7, side * (half + 3.2), 1.15, Math.PI / 2)))), { tint: 0x8a6440 });
 
+  // Spectators behind the fences at both ends and beside every third big jump.
+  const time = { value: 0 };
+  const crowd = (mat) => {
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uTime = time;
+      // hop on the spot, each to their own beat
+      s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float beat = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
+        transformed.y += max(sin(uTime * 7.0 + beat), 0.0) * 0.05 * step(0.0, sin(uTime * 0.8 + beat * 0.3));`);
+      // only the blue shirt takes the instance colour
+      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>',
+        'if (diffuseColor.b > diffuseColor.r * 1.2) diffuseColor.rgb = vColor.rgb * diffuseColor.b * 1.8;');
+    };
+  };
+  const shirts = [0xd8342c, 0xf2b01e, 0x2c6bd8, 0x2f9e58, 0xf4f1ea, 0x8a3fc0, 0xff6a1a].map((c) => new THREE.Color(c));
+  const fan = (s, side, gap) => at(s + rnd() * 0.8, side * (half + gap + rnd() * 0.5), 2 + rnd() * 0.3, -side * Math.PI / 2 + (rnd() - 0.5) * 0.7);
+  const fans = ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 22 }, (_, i) => fan(s - 10 + (i % 11) * 2, side, i < 11 ? 4 : 5.2))));
+  (engine.features ?? []).filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1)
+    .forEach((f, i) => { for (let j = 0; j < 7; j++) fans.push(fan(f.s - 4 + j * 1.3, i % 2 ? 1 : -1, 2.2 + (j % 2))); });
+  place('spectator', fans, { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
+
+  group.userData.time = time;
   group.userData.cull = (eye, reach = 1) => {
     for (const m of group.children) m.visible = m.boundingSphere.center.distanceTo(eye) - m.boundingSphere.radius < m.userData.range * reach;
   };
