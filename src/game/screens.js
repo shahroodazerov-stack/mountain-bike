@@ -1,6 +1,6 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
-import { STAGES, REGIONS, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage } from './career.js';
+import { STAGES, REGIONS, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -33,6 +33,7 @@ export function createScreens({ hud, audio, input, stage, start }) {
       ['Career', career],
       [`Daily track ${starLine(daily)}`, () => go('daily')],
       ['How to ride', howTo],
+      ['Rider record', record],
       [['Settings', options], ['Credits', credits]],
     ]);
   }
@@ -59,6 +60,18 @@ export function createScreens({ hud, audio, input, stage, start }) {
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
     ], [['Drop in', start], back('Back', stage.region < 0 ? main : career)]);
+  }
+
+  function record() {
+    const s = stats();
+    const speed = settings.mph ? `${Math.round(s.topSpeed * 2.237)} mph` : `${Math.round(s.topSpeed * 3.6)} km/h`;
+    const distance = settings.mph ? `${(s.distance / 1609).toFixed(1)} miles` : `${(s.distance / 1000).toFixed(1)} km`;
+    hud.menu('Rider record', [
+      `${s.runs} runs · ${s.finishes} finished · ${s.crashes} crashes`,
+      `${distance} ridden · ${s.tricks} tricks · ${s.gaps} gaps cleared`,
+      `Top speed ${speed} · longest air ${s.longestAir.toFixed(1)} s`,
+      `Best combo x${s.combo} · best jump ${s.bestJump} points`,
+    ], [back('Back', main)]);
   }
 
   // CC BY 4.0 needs title, author, source, licence and changes; keep in step with public/assets/CREDITS.md

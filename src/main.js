@@ -10,7 +10,7 @@ import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats } from './game/career.js';
 import { settings, load, save } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -116,6 +116,7 @@ function finish() {
   hud.clear();
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Career', screens.career], ['Main menu', toMenu]];
+  addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (!run.finished) {
     hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage, run.won)], buttons);
     return;
