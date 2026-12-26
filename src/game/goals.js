@@ -11,4 +11,4 @@ export const GOALS = [
   [['Land a 360 spin', (r) => r.tricks.some((l) => l.includes('360'))], under(100, '1:40'), points(40000)],
 ];
 
-export const newRun = () => ({ tricks: [], crashes: 0, topSpeed: 0, score: 0, time: 0, finished: false });
+export const newRun = () => ({ tricks: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false });

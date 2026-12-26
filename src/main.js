@@ -29,7 +29,7 @@ const tricks = createTricks();
 const audio = createAudio();
 const hud = createHud();
 
-let mode, time, countdown, crashed, resume, run, splits, split, acc = 0;
+let mode, time, countdown, crashed, resume, run, splits, split;
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked: run still counts */ } };
@@ -66,7 +66,7 @@ function start() {
   run = newRun();
   splits = [];
   split = '';
-  time = 0; crashed = false; countdown = 3; acc = 0;
+  time = 0; crashed = false; countdown = 3;
   mode = 'countdown';
   hud.hideMenu();
   hud.clear();
@@ -102,14 +102,16 @@ function finish() {
   audio.land(score);
   hud.clear();
   hud.showRide(false);
-  hud.menu(record ? 'New best!' : 'Finished', [`${LEVELS[level]} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${bonus} = ${score}`, ...stars()],
+  hud.menu(record ? 'New best!' : 'Finished', [`${LEVELS[level]} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${bonus} = ${score}`,
+    `Top speed ${Math.round(run.topSpeed * 3.6)} km/h · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
+    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), ...stars()],
     [['Ride again', start], ['Main menu', toMenu]]);
 }
 
 // the engine respawns the bike by itself a few seconds after a crash
-function ride(c) {
-  engine.step(STEP, c);
-  time += STEP;
+function ride(c, dt) {
+  engine.step(dt, c);
+  time += dt;
   const s = engine.state();
   if (s.finished) return finish();
   if (s.crashed) {
@@ -124,7 +126,7 @@ function ride(c) {
     return;
   }
   crashed = false;
-  const e = tricks.update(STEP, s, c.grab);
+  const e = tricks.update(dt, s, c.grab);
   if (e?.type === 'bail') {
     audio.crash();
     hud.toast('Bailed! Let go sooner');
@@ -134,9 +136,11 @@ function ride(c) {
     rumble(0.4, 120);
     if (e.points > 100) hud.toast(`${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
     run.tricks.push(e.label);
+    if (e.points > (run.biggest?.points ?? 0)) run.biggest = e;
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);
   run.score = tricks.score;
+  run.longestAir = Math.max(run.longestAir, s.airTime);
   checkGoals();
 
   // splits at each quarter, compared with the best run
@@ -147,9 +151,14 @@ function ride(c) {
   }
 }
 
+// will the ballistic path meet the ground within half a second?
+function landingSoon({ airborne, pos, vel }, t = 0.5) {
+  return airborne && pos[1] + vel[1] * t - 4.9 * t * t <= engine.height(pos[0] + vel[0] * t, pos[2] + vel[2] * t);
+}
+
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
   last = now;
   const c = input.poll();
 
@@ -171,8 +180,10 @@ function frame(now) {
     else if (Math.ceil(countdown) !== before) { hud.big(String(Math.ceil(countdown))); audio.beep(); }
   }
 
+  // the whole frame, in slices: every displayed frame moves, on any refresh rate
   if (mode === 'riding') {
-    for (acc += dt; acc >= STEP && mode === 'riding'; acc -= STEP) ride(c);
+    const n = Math.ceil(dt / STEP);
+    for (let i = 0; i < n && mode === 'riding'; i++) ride(c, dt / n);
   }
 
   if (mode === 'finished') engine.step(dt, {}); // roll out past the line
@@ -180,7 +191,10 @@ function frame(now) {
   const s = engine.state();
   audio.update(s.speed, s.airborne, mode === 'riding');
   if (mode === 'riding' || mode === 'countdown') {
-    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick: s.airborne ? tricks.label : '', charge: s.charge, split });
+    const warn = c.grab >= 0 && landingSoon(s);
+    const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
+    const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : '';
+    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split });
   }
   // extra fields let the renderer pose the rider
   renderer.draw(dt, { ...s, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
