@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const MAX = 700;
 
 // Dirt kicked up by the rear wheel, with bursts on landing and crashing.
-export function createDust() {
+export function createDust(dirt = 0x9a7b5c) {
   const pos = new Float32Array(MAX * 3), vel = new Float32Array(MAX * 3);
   const size = new Float32Array(MAX), alpha = new Float32Array(MAX), age = new Float32Array(MAX).fill(9);
   const geo = new THREE.BufferGeometry();
@@ -13,7 +13,7 @@ export function createDust() {
   attr('aAlpha', alpha, 1);
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { scale: { value: 500 }, colour: { value: new THREE.Color(0x9a7b5c) } },
+    uniforms: { scale: { value: 500 }, colour: { value: new THREE.Color(dirt) } },
     vertexShader: `attribute float aSize; attribute float aAlpha; uniform float scale; varying float vA;
       void main() { vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = aSize * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
@@ -41,7 +41,7 @@ export function createDust() {
       at.set(0, 0.08, 0.6).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });
       // wood throws nothing up, grass little and greener; a drift sprays more
       const wood = s.surface === 'wood';
-      material.uniforms.colour.value.setHex(s.surface === 'grass' ? 0x7d7f4e : 0x9a7b5c);
+      material.uniforms.colour.value.setHex(s.surface === 'grass' && dirt === 0x9a7b5c ? 0x7d7f4e : dirt);
       if (!s.airborne && !wood && s.speed > 3) {
         carry += dt * Math.min(s.speed, 20) * (s.surface === 'grass' ? 2 : 5) * (1 + Math.min(Math.abs(s.slip ?? 0) * 6, 3));
         emit(carry | 0, 1.4, 1.6, s.vel);

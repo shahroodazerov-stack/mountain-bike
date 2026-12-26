@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { biomeOf } from './biome.js';
 
 const ASSETS = import.meta.env.BASE_URL + 'assets/';
 const CHUNK = 32; // metres per chunk side
@@ -37,7 +38,7 @@ export function trailIndex(engine) {
   };
 }
 
-function groundMaterial(anisotropy) {
+function groundMaterial(anisotropy, biome) {
   const loader = new THREE.TextureLoader();
   const tex = (name, colour) => {
     const t = loader.load(`${ASSETS}textures/${name}.jpg`);
@@ -49,7 +50,8 @@ function groundMaterial(anisotropy) {
   const mat = new THREE.MeshStandardMaterial({
     map: tex('ground_diff', true), normalMap: tex('ground_nor'), roughness: 0.95,
   });
-  const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) } };
+  const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) }, uSnow: { value: biome.snow } };
+  for (const key of ['grassLo', 'grassHi', 'dirt', 'rock']) uniforms[`u_${key}`] = { value: new THREE.Vector3(...biome[key]) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
@@ -60,6 +62,7 @@ function groundMaterial(anisotropy) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap;
+        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow;
         varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -67,14 +70,14 @@ function groundMaterial(anisotropy) {
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
         }`)
       .replace('#include <map_fragment>', `
-        vec3 grass = texture2D(map, vPos.xz / 4.0).rgb * mix(vec3(0.5, 0.78, 0.38), vec3(0.95, 0.9, 0.6), noise(vPos.xz / 17.0));
+        vec3 grass = texture2D(map, vPos.xz / 4.0).rgb * mix(u_grassLo, u_grassHi, noise(vPos.xz / 17.0));
         vec3 dirt = texture2D(dirtMap, vPos.xz / 3.0).rgb;
-        vec3 rock = texture2D(rockMap, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).rgb;
+        vec3 rock = texture2D(rockMap, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).rgb * u_rock;
         float n = noise(vPos.xz * 0.9) - 0.5;
         float onTrail = 1.0 - smoothstep(4.0, 5.4, vTrail + n * 1.8);
         float steep = 1.0 - smoothstep(0.62, 0.8, vUp + (noise(vPos.xz / 5.0) - 0.5) * 0.25);
         vec3 col = mix(grass, rock, steep);
-        col = mix(col, dirt * vec3(0.78, 0.68, 0.6), onTrail);
+        col = mix(col, dirt * u_dirt, onTrail);
         // damp patches and packed streaks running down the trail break up the dirt
         col *= 1.0 - 0.3 * onTrail * smoothstep(0.5, 0.85, noise(vPos.xz / 3.5));
         col *= 1.0 + 0.22 * onTrail * (noise(vec2(vPos.x * 3.0, vPos.z * 0.35)) - 0.5);
@@ -83,6 +86,9 @@ function groundMaterial(anisotropy) {
         col *= 1.0 + onTrail * (vCrest > 0.0 ? 0.55 : 0.35) * vCrest;
         // ledge faces and gap walls show bare rock, so drops are unmistakable
         col = mix(col, rock * 0.8, onTrail * (1.0 - smoothstep(0.66, 0.8, vUp)));
+        // drifts of snow on the flats, thin on the trail
+        float snow = uSnow * smoothstep(0.42, 0.62, noise(vPos.xz / 9.0) + n * 0.3) * smoothstep(0.75, 0.92, vUp) * (1.0 - onTrail * 0.85);
+        col = mix(col, vec3(0.8, 0.84, 0.92) * (0.9 + 0.1 * grass.g * 3.0), snow);
         diffuseColor.rgb *= col;`);
   };
   return mat;
@@ -115,7 +121,7 @@ export function cullTerrain(terrain, eye) {
 export function createTerrain(engine, trail, anisotropy) {
   const { x0, x1, z0, z1 } = trail.bounds;
   const group = new THREE.Group();
-  const mat = groundMaterial(anisotropy);
+  const mat = groundMaterial(anisotropy, biomeOf(engine));
   const clamp = THREE.MathUtils.clamp;
   let farIndex;
   for (let cx = x0; cx < x1; cx += CHUNK) for (let cz = z0; cz < z1; cz += CHUNK) {
