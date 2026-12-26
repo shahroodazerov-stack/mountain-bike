@@ -1,6 +1,6 @@
 // Renderer. Owner: graphics thread. Contract: createRenderer(canvas, engine) -> { draw(dt, state) }.
 import * as THREE from 'three';
-import { createTerrain, trailIndex } from './terrain.js';
+import { createTerrain, cullTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
 import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
@@ -43,9 +43,7 @@ export function createRenderer(canvas, engine) {
       streaks.update(dt, s.speed, chase.camera);
       env.update(bike.object.position, chase.camera);
       scenery.userData.cull(chase.camera.position);
-      for (const m of terrain.children) {
-        m.visible = m.geometry.boundingSphere.center.distanceTo(chase.camera.position) < 460;
-      }
+      cullTerrain(terrain, chase.camera.position);
       gl.render(scene, chase.camera);
     },
   };
