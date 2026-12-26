@@ -4,14 +4,16 @@ import './hud.css';
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 export { fmt };
 
-export function controlsTable(rows) {
+// rows: [name, keys, ...more]; the second column is drawn as keycaps
+export function controlsTable(rows, caption = 'Controls', headings = ['Action', 'Keys', 'Gamepad']) {
   const table = document.createElement('table');
-  table.innerHTML = '<caption>Controls</caption><tr><th scope="col">Action</th><th scope="col">Keys</th><th scope="col">Gamepad</th></tr>';
-  for (const [action, keys, pad] of rows) {
+  table.createCaption().textContent = caption;
+  table.insertRow().append(...headings.map((text) => Object.assign(document.createElement('th'), { textContent: text, scope: 'col' })));
+  for (const [name, keys, ...more] of rows) {
     const tr = table.insertRow();
-    tr.insertCell().textContent = action;
+    tr.insertCell().textContent = name;
     tr.insertCell().append(...keys.split(' ').map((k) => Object.assign(document.createElement('kbd'), { textContent: k })));
-    tr.insertCell().textContent = pad;
+    for (const text of more) tr.insertCell().textContent = text;
   }
   return table;
 }

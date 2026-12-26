@@ -1,5 +1,6 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
+import { GRABS } from './tricks.js';
 import { STAGES, REGIONS, PAINT, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
@@ -116,7 +117,23 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       controls(),
       'Land tricks back to back to multiply a combo. A manual keeps it alive. A crash loses it.',
       'Clear gaps, take the narrow shortcuts, ride the wooden walls and pass close to trees for extra points.',
-    ], [back('Back', main)]);
+    ], [['Trick book', trickBook], back('Back', main)]);
+  }
+
+  function trickBook() {
+    const { book } = stats();
+    const spins = Object.entries(book).reduce((n, [name, count]) => n + (name.endsWith(' Spin') ? count : 0), 0);
+    hud.menu('Trick book', [
+      controlsTable([
+        ['Backflip', key('manual'), '1000 a turn', book.Backflip ?? 0],
+        ['Frontflip', key('tuck'), '1000 a turn', book.Frontflip ?? 0],
+        ['Spin', key('left', 'right'), '250 a half turn', spins],
+        ...GRABS.map((name, i) => [name, key(`grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
+        ['Pump', key('hop'), '150, tap at touchdown', book.Pump ?? 0],
+      ], 'Tricks', ['Trick', 'Keys', 'Points', 'Landed']),
+      'Do flips, spins and grabs in the air. Let go of a grab before you land.',
+      'Tricks in one jump and jumps in a row multiply. The same trick twice pays half. A straight landing pays extra.',
+    ], [back('Back', howTo)]);
   }
 
   function options() {
