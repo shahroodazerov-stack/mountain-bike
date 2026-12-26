@@ -19,7 +19,7 @@ const STEP = 1 / 120;
 
 const wanted = new URLSearchParams(location.search).get('stage');
 const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
-const engine = await createEngine(stage.seed, { length: stage.length });
+const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss });
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
@@ -198,7 +198,7 @@ function finish() {
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
   showResults();
@@ -258,6 +258,7 @@ function ride(c, dt) {
     if (stunt.type === 'gap') run.gaps++;
     else if (stunt.type === 'close') run.closeCalls++;
     else if (stunt.type === 'wall') run.walls++;
+    else if (stunt.type === 'boss') run.boss = true;
     audio.stunt();
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);
