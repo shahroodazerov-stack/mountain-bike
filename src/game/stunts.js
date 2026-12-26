@@ -1,25 +1,28 @@
 // Rewards for using the trail: clearing gaps, riding the wooden walls, taking shortcut lines, brushing past trees and rocks.
 const CLOSE = 0.7; // m between rider and obstacle
 const FAST = 12; // m/s, slower passes do not count
+const BOSS_MID = 11, BOSS_END = 22; // m past the boss lip: over the ditch, then safely across
 const KEPT = 0.75; // of a shortcut; the main trail itself overlaps about 0.45 of one
 
 export function createStunts(engine) {
   // everything crossed once on the way down, in course order
   const marks = [
     ...engine.obstacles.map((o) => ({ s: -o.z, o })),
-    ...engine.features.filter((f) => f.type === 'gap').map((f) => ({ s: f.s + 6 })), // middle of the ditch
+    ...engine.features.filter((f) => f.type === 'gap' && !f.boss).map((f) => ({ s: f.s + 6 })), // middle of the ditch
     // where the renderer stands spectators: every third gap or table, from the second
     ...engine.features.filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1).map((f) => ({ s: f.s, crowd: true })),
   ].sort((a, b) => a.s - b.s);
   const walls = engine.features.filter((f) => f.type === 'wall');
   const lines = engine.lines ?? [];
+  const boss = engine.features.find((f) => f.boss);
   let next, wall, last, kept; // kept: metres ridden on each shortcut, null once paid or missed
-  const reset = () => { next = 0; wall = 0; last = 0; kept = lines.map(() => 0); };
+  let flying; // over the boss ditch in the air; null until the rider gets there
+  const reset = () => { next = 0; wall = 0; last = 0; kept = lines.map(() => 0); flying = null; };
   reset();
 
   return {
     reset,
-    // Returns [{type: 'gap'|'close'|'wall'|'line', label, points, seconds?}], or {type: 'crowd', loud} for noise only
+    // Returns [{type: 'gap'|'close'|'wall'|'line'|'boss', label, points, seconds?}], or {type: 'crowd', loud} for noise only
     update(dt, { pos, airborne, speed, surface, crashed }) {
       const s = -pos[2];
       const out = [];
@@ -48,6 +51,14 @@ export function createStunts(engine) {
         kept[i] = null;
       });
       last = s;
+      if (boss && s >= boss.s + BOSS_MID) {
+        flying ??= airborne;
+        if (crashed) flying = false;
+        if (flying && s >= boss.s + BOSS_END) {
+          out.push({ type: 'boss', label: 'Boss jump cleared', points: 3000 });
+          flying = false;
+        }
+      }
       return out;
     },
   };

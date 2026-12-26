@@ -10,6 +10,7 @@ import { createCoach } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
+import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks } from './game/career.js';
 import { settings, load, save } from './game/store.js';
@@ -18,7 +19,7 @@ const STEP = 1 / 120;
 
 const wanted = new URLSearchParams(location.search).get('stage');
 const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
-const engine = await createEngine(stage.seed, { length: stage.length });
+const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss });
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
@@ -134,7 +135,7 @@ function photoMode(from) {
   hud.hideMenu();
   hud.showRide(false);
   hud.clear();
-  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : 'Steer, tuck and pedal keys move. Enter saves, Esc leaves');
+  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : coarse ? 'Buttons move the camera. II leaves' : 'Steer, tuck and pedal keys move. Enter saves, Esc leaves');
 }
 
 function savePhoto() {
@@ -151,7 +152,7 @@ function watch() {
   reel = { time: 0, i: 0, skip: 0 };
   hud.hideMenu();
   hud.clear();
-  hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : 'Replay. Enter changes camera, Esc leaves');
+  hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : coarse ? 'Replay. II leaves' : 'Replay. Enter changes camera, Esc leaves');
 }
 
 function endReplay() {
@@ -197,7 +198,7 @@ function finish() {
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
   showResults();
@@ -257,6 +258,7 @@ function ride(c, dt) {
     if (stunt.type === 'gap') run.gaps++;
     else if (stunt.type === 'close') run.closeCalls++;
     else if (stunt.type === 'wall') run.walls++;
+    else if (stunt.type === 'boss') run.boss = true;
     audio.stunt();
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);

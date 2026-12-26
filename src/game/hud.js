@@ -1,5 +1,6 @@
 // DOM overlay: in-ride readouts and menus.
 import './hud.css';
+import { createTouch } from './touch.js';
 
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 export { fmt };
@@ -81,6 +82,7 @@ export function createHud() {
     <div class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden></div>
     <div class="loading" role="status"></div>`;
   document.body.append(root);
+  createTouch(root);
 
   const el = Object.fromEntries([...root.querySelectorAll('[data-k]')].map((n) => [n.dataset.k, n]));
   const ride = root.querySelector('.ride');
