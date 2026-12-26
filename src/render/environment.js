@@ -4,7 +4,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 // One look per track style (engine.style 0..2): Larch Run by day, Slate Gully in mist, Ember Ridge at sunset.
 const LOOKS = [
   { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5, woods: 0x17301c },
-  { sky: 'mist', haze: 0xb4bcc0, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4, woods: 0x1c2b28 },
+  { sky: 'mist', dim: 0.75, haze: 0x9fabb5, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4, woods: 0x1c2b28 },
   { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326 },
 ];
 
@@ -97,6 +97,12 @@ function mountains(look) {
     mesh.frustumCulled = false;
     group.add(mesh);
   });
+  // A hazy floor under the ranges, so no sky shows through where the hillside ends.
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(900, 48).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(look.woods).lerp(haze, 0.55), fog: false }));
+  floor.position.y = -92;
+  floor.frustumCulled = false;
+  group.add(floor);
   return group;
 }
 
@@ -122,6 +128,7 @@ export function createEnvironment(scene, style = 0, night = false) {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = scene.environment = hdr;
     scene.environmentIntensity = look.fill;
+    scene.backgroundIntensity = look.dim ?? 1;
     fill.intensity = 0.7;
   });
 
