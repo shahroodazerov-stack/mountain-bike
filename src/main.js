@@ -24,7 +24,7 @@ const tricks = createTricks();
 const coach = createCoach();
 const audio = createAudio(stage.seed);
 const hud = createHud();
-const screens = createScreens({ hud, audio, stage, start });
+const screens = createScreens({ hud, audio, input, stage, start });
 
 let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon;
 
@@ -95,7 +95,7 @@ function pause() {
   const from = mode;
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), screens.controls], [['Resume', resume, { back: true }], ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], ['Restart run', start], ['Quit to menu', toMenu]]);
   return resume;
 }
 

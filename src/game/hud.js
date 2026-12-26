@@ -86,7 +86,7 @@ export function createHud() {
         return b;
       };
       const bs = buttons.map((spec) => {
-        const headed = Array.isArray(spec[1]);
+        const headed = typeof spec[0] === 'string' && Array.isArray(spec[1]);
         if (!headed && !Array.isArray(spec[0])) return button(spec);
         const row = Object.assign(document.createElement('div'), { className: 'row' });
         if (headed) row.append(Object.assign(document.createElement('h2'), { textContent: spec[0] }));
