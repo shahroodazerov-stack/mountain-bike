@@ -1,0 +1,85 @@
+// Dresses engine.features: plank decks on wooden jumps and wall rides. The shape is already in
+// engine.height(), so each deck is a surface draped just above it.
+import * as THREE from 'three';
+
+const TEX = import.meta.env.BASE_URL + 'assets/textures/';
+const LIFT = 0.06;
+
+// Areas of deck as {s0, s1, d0, d1} in course metres / metres right of the centre line.
+function decks(engine) {
+  const out = [];
+  for (const f of engine.features ?? []) {
+    if (f.type === 'wall') {
+      const [d0, d1] = f.side > 0 ? [2.4, 6.8] : [-6.8, -2.4];
+      out.push({ s0: f.s - 17, s1: f.s + 17, d0, d1, wall: f.side });
+    } else if (f.wood) out.push({ s0: f.s - 8, s1: f.s + 0.25, d0: -4.2, d1: 4.2 });
+  }
+  return out;
+}
+
+// True where (x, z) is on a deck, so scenery keeps off it.
+export function deckTest(engine) {
+  const list = decks(engine);
+  return (x, z) => {
+    const s = -z, d = x - engine.trackPoint(s / engine.length)[0];
+    return list.some((k) => s > k.s0 - 1 && s < k.s1 + 1 && d > k.d0 - 0.6 && d < k.d1 + 0.6);
+  };
+}
+
+export function createFeatures(engine, anisotropy) {
+  const loader = new THREE.TextureLoader();
+  const tex = (name, colour) => {
+    const t = loader.load(`${TEX}${name}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = anisotropy;
+    if (colour) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const wood = new THREE.MeshStandardMaterial({
+    map: tex('plank_diff', true), normalMap: tex('plank_nor'), roughness: 0.85,
+    polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide,
+  });
+  const timber = new THREE.MeshLambertMaterial({ color: 0x6b4a2c });
+  const group = new THREE.Group();
+  const centre = (s) => engine.trackPoint(s / engine.length)[0];
+  const at = (s, d) => {
+    const x = centre(s) + d;
+    return new THREE.Vector3(x, engine.height(x, -s) + LIFT, -s);
+  };
+  const add = (geo, mat, cast) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.receiveShadow = true;
+    m.castShadow = cast;
+    group.add(m);
+    return m;
+  };
+
+  for (const k of decks(engine)) {
+    const nu = Math.ceil((k.s1 - k.s0) / 0.4), nv = Math.ceil((k.d1 - k.d0) / 0.5);
+    const geo = new THREE.PlaneGeometry(1, 1, nv, nu);
+    const p = geo.attributes.position, uv = geo.attributes.uv;
+    for (let j = 0; j <= nu; j++) for (let i = 0; i <= nv; i++) {
+      const s = k.s0 + ((k.s1 - k.s0) * j) / nu, d = k.d0 + ((k.d1 - k.d0) * i) / nv;
+      const n = j * (nv + 1) + i, v = at(s, d);
+      p.setXYZ(n, v.x, v.y, v.z);
+      uv.setXY(n, d / 3, s / 3); // boards run across the direction of travel
+    }
+    geo.computeVertexNormals();
+    add(geo, wood, false);
+
+    // Edge beams: both sides of a ramp, the top of a wall. Posts hold up the wall's top rail.
+    const edges = k.wall ? [k.wall > 0 ? k.d1 : k.d0] : [k.d0, k.d1];
+    for (const d of edges) {
+      const pts = [];
+      for (let s = k.s0; s <= k.s1 + 0.01; s += (k.s1 - k.s0) / 24) pts.push(at(s, d));
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.11, 6), timber, true);
+      if (!k.wall) continue;
+      for (let s = k.s0 + 2; s < k.s1; s += 3.4) {
+        const top = at(s, d + 0.25 * k.wall);
+        const post = add(new THREE.CylinderGeometry(0.12, 0.14, 3, 7), timber, true);
+        post.position.copy(top).y -= 1.1;
+      }
+    }
+  }
+  return group;
+}
