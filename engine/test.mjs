@@ -77,3 +77,11 @@ console.log('late hop ok');
 // crawling riders can always climb out of the ditches
 for (const seed of [1, 2, 3]) assert.ok(drive(await createEngine(seed), 900, 3).finishedAt, 'no traps');
 console.log('no traps ok');
+
+const r = await createEngine(1);
+drive(r, 20);
+r.respawn();
+assert.ok(r.state().speed > 4 && !r.state().airborne, 'respawn rolls');
+r.step(1 / 60);
+assert.ok(!r.state().crashed && !r.state().airborne, 'respawn is stable');
+console.log('respawn ok');

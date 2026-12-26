@@ -8,14 +8,17 @@ const SONGS = [
 
 export function createAudio(level = 0) {
   const [SHIFT, BPM, BASS] = SONGS[level];
-  let ctx, master, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0, muted = false;
+  const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
+  const keep = (k, v) => { try { localStorage.setItem(`ridgefall.${k}`, v ? '1' : '0'); } catch { /* storage blocked: setting lasts this visit */ } };
+  let ctx, master, music, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0;
+  let muted = saved('muted'), musicOff = saved('musicOff');
   let nextTick = 0, wasAir = false, wasGrab = false;
 
-  const noise = (type, freq, gain, at = 0) => {
+  const noise = (type, freq, gain, at = 0, out = master) => {
     const src = new AudioBufferSourceNode(ctx, { buffer: noiseBuf, loop: true });
     const filter = new BiquadFilterNode(ctx, { type, frequency: freq });
     const amp = new GainNode(ctx, { gain });
-    src.connect(filter).connect(amp).connect(master);
+    src.connect(filter).connect(amp).connect(out);
     src.start(at);
     return { src, filter, amp };
   };
@@ -24,18 +27,18 @@ export function createAudio(level = 0) {
     param.exponentialRampToValueAtTime(0.001, at + len);
   };
   // `to` bends the pitch over the length of the note
-  const tone = (freq, at, len, gain, type = 'triangle', to = freq) => {
+  const tone = (freq, at, len, gain, type = 'triangle', to = freq, out = master) => {
     const osc = new OscillatorNode(ctx, { type, frequency: freq });
     const amp = new GainNode(ctx, { gain: 0 });
     fade(amp.gain, gain, at, len);
     osc.frequency.setValueAtTime(freq, at);
     osc.frequency.exponentialRampToValueAtTime(to, at + len);
-    osc.connect(amp).connect(master);
+    osc.connect(amp).connect(out);
     osc.start(at);
     osc.stop(at + len);
   };
-  const burst = (freq, len, gain, type = 'lowpass', at = ctx.currentTime) => {
-    const n = noise(type, freq, 0, at);
+  const burst = (freq, len, gain, type = 'lowpass', at = ctx.currentTime, out = master) => {
+    const n = noise(type, freq, 0, at, out);
     fade(n.amp.gain, gain, at, len);
     n.src.stop(at + len);
   };
@@ -50,6 +53,8 @@ export function createAudio(level = 0) {
         ctx = new AudioContext();
         master = new GainNode(ctx, { gain: muted ? 0 : 0.5 });
         master.connect(ctx.destination);
+        music = new GainNode(ctx, { gain: musicOff ? 0 : 1 });
+        music.connect(master);
         noiseBuf = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -61,7 +66,13 @@ export function createAudio(level = 0) {
     },
     toggleMute() {
       muted = !muted;
+      keep('muted', muted);
       if (master) master.gain.value = muted ? 0 : 0.5;
+    },
+    toggleMusic() {
+      musicOff = !musicOff;
+      keep('musicOff', musicOff);
+      if (music) music.gain.value = musicOff ? 0 : 1;
     },
     update({ speed, airborne }, { throttle, brake, steer, grab }, riding) {
       if (!ctx) return;
@@ -87,11 +98,11 @@ export function createAudio(level = 0) {
       if (nextNote < now) nextNote = now + 0.05;
       while (nextNote < now + 0.2) {
         const bar = (note >> 3) % 8;
-        if (note % 2 === 0) tone(hz(BASS[bar]), nextNote, 0.2, riding ? 0.22 : 0.12, 'sawtooth');
-        tone(hz(BASS[bar] + ARP[note % 8]), nextNote, 0.12, riding ? 0.06 : 0.04, 'square');
-        if (riding && note % 4 === 0) tone(140, nextNote, 0.14, 0.6, 'sine', 40);
-        if (riding && note % 4 === 2) burst(1800, 0.09, 0.2, 'bandpass', nextNote);
-        if (riding && speed > 10) burst(7000, 0.03, note % 2 ? 0.12 : 0.06, 'highpass', nextNote);
+        if (note % 2 === 0) tone(hz(BASS[bar]), nextNote, 0.2, riding ? 0.22 : 0.12, 'sawtooth', undefined, music);
+        tone(hz(BASS[bar] + ARP[note % 8]), nextNote, 0.12, riding ? 0.06 : 0.04, 'square', undefined, music);
+        if (riding && note % 4 === 0) tone(140, nextNote, 0.14, 0.6, 'sine', 40, music);
+        if (riding && note % 4 === 2) burst(1800, 0.09, 0.2, 'bandpass', nextNote, music);
+        if (riding && speed > 10) burst(7000, 0.03, note % 2 ? 0.12 : 0.06, 'highpass', nextNote, music);
         note++;
         nextNote += 60 / BPM / 2;
       }
