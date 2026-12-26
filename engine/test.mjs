@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createEngine } from '../src/engine.js';
 
 // autopilot: chase a point ahead on the trail
-function drive(e, seconds, speedCap = 16) {
+function drive(e, seconds, speedCap = 16, tuck = 0) {
   const r = { crashes: 0, jumps: 0, maxSpeed: 0, finishedAt: null };
   let was = e.state();
   for (let i = 0; i < seconds * 60; i++) {
@@ -17,6 +17,7 @@ function drive(e, seconds, speedCap = 16) {
       steer: s.airborne ? 0 : Math.max(-1, Math.min(1, -err * 3)),
       throttle: s.speed < speedCap ? 1 : 0,
       brake: s.speed > speedCap + 1 ? 0.5 : 0,
+      lean: tuck,
     });
     const n = e.state();
     assert.ok(n.pos.every(Number.isFinite) && n.quat.every(Number.isFinite), 'finite state');
@@ -85,3 +86,19 @@ assert.ok(r.state().speed > 4 && !r.state().airborne, 'respawn rolls');
 r.step(1 / 60);
 assert.ok(!r.state().crashed && !r.state().airborne, 'respawn is stable');
 console.log('respawn ok');
+
+// tucking is faster, braking turns tighter, and a tuck held over lips never flips
+const ride = async (input, seconds) => {
+  const e = await createEngine(1);
+  for (let i = 0; i < seconds * 120; i++) e.step(1 / 120, input(e.state(), i / 120));
+  return e.state();
+};
+const straight = (lean) => () => ({ throttle: 1, lean });
+assert.ok((await ride(straight(1), 3)).speed > (await ride(straight(0), 3)).speed + 0.2, 'tuck is faster');
+const yaw = (s) => Math.abs(2 * Math.atan2(s.quat[1], s.quat[3]));
+const corner = (brake) => (s, t) => (t < 3 ? { throttle: 1 } : { steer: 1, brake });
+assert.ok(yaw(await ride(corner(0.6), 3.5)) > yaw(await ride(corner(0), 3.5)) * 1.1, 'brake turns tighter');
+const tucked = await createEngine(1);
+const t = drive(tucked, 240, 40, 1);
+assert.ok(t.finishedAt && t.crashes <= 4, `tucked run ${JSON.stringify(t)}`);
+console.log('tuck ok', t);
