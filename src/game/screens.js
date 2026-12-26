@@ -109,6 +109,10 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       model('Hay Bale', 'ThomasWhalley', '16f3d0337ad54e92b186d8a6e8494699', 'simplified, textures resized'),
       model('Wood fence', 'mutanretox', 'f647738f3a474a67b23f5534ea9f2092', 'simplified, textures resized'),
       model('Casual LowPoly Male Rig T-pose', 'denysalmaral', '2f69be91f3044fe68881e354b220fc60', 'posed into two static cheers, textures resized'),
+      model('A cozy cabin for chilltober 2019', 'taj_tajima', 'd75b6a779c6d4a5883b6ef2ea800345b', 'ground, grass and trees removed, textures resized'),
+      model('Deer', 'sinork123', 'ff5d94e3b3634ec5b7e8689106968bec', 'recoloured'),
+      model('French Picnic Bench', 'dradnon', '6856c37e6f88401f8d5c689428e536e3', 'textures resized'),
+      model('Campfire', 'perlings', '1ef99d8d5bda4995871bcf39ef4bcb1d', 'textures resized'),
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
     ], [back('Back', main)]);
   }

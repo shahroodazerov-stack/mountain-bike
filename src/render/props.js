@@ -109,6 +109,26 @@ export function createProps(engine, trail, biomeIndex) {
     .forEach((f, i) => { for (let j = 0; j < 7; j++) fans.push(fan(f.s - 4 + j * 1.3, i % 2 ? 1 : -1, 2.2 + (j % 2))); });
   place('spectator', fans, { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true });
 
+  // Life off the trail: log cabins, picnic camps and grazing deer, clear of the engine's trees and rocks.
+  const clear = (p, r) => engine.obstacles.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > r);
+  const beside = (s, i, off) => at(s, (i % 2 ? 1 : -1) * off, 1); // alternate sides
+  const every = (gap, first, off) => Array.from({ length: Math.ceil((engine.length - first) / gap) }, (_, i) =>
+    beside(first + i * gap, i, off + rnd() * 6));
+  // the forest is thick: slide along the hill until a cabin fits
+  const cabins = every(330, 90, 17).map((p) => Array.from({ length: 20 }, (_, k) => {
+    const side = Math.sign(p.x - trail.centre(p.z));
+    return at(-p.z + k * 5, side * (15 + (k % 4) * 4), 5, -side * Math.PI / 2);
+  }).find((q) => clear(q, 4) && trail.distance(q.x, q.z) > 11)).filter(Boolean);
+  place('cabin', cabins, { sink: 0.06, range: 240 });
+  const camps = every(420, 260, 11).filter((p) => clear(p, 3));
+  place('campfire', camps.map((p) => ({ ...p, height: 0.6 })), { range: 100 });
+  place('bench', camps.flatMap((p) => [-1, 1].map((d) => ({ ...p, z: p.z + d * 2.4, height: 0.9, turn: rnd() - 0.5 }))), { range: 100 });
+  if (biomeIndex !== 2) {
+    const herd = every(230, 150, 14).flatMap((p) => Array.from({ length: 3 }, () =>
+      ({ x: p.x + rnd() * 8 - 4, z: p.z + rnd() * 10 - 5, height: 1.5 + rnd() * 0.6, turn: rnd() * 7 })));
+    place('deer', herd.filter((p) => clear(p, 1.5) && trail.distance(p.x, p.z) > 9), { sink: 0, tint: 0x8a5a34, range: 150 });
+  }
+
   group.userData.time = time;
   group.userData.cull = (eye, reach = 1) => {
     for (const m of group.children) m.visible = m.boundingSphere.center.distanceTo(eye) - m.boundingSphere.radius < m.userData.range * reach;
