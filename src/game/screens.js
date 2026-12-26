@@ -1,7 +1,7 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
-import { STAGES, REGIONS, PAINT, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
+import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -52,7 +52,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     ]);
   }
 
-  function briefing() {
+  function briefing(focus) {
     const b = best(stage);
     const place = stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
@@ -62,7 +62,18 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       goals(stage),
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
-    ], [['Drop in', start], back('Back', stage.region < 0 ? main : career)]);
+    ], [['Drop in', start], perkRow(), back('Back', stage.region < 0 ? main : career)]);
+    if (focus !== undefined) document.querySelectorAll('#hud .row button')[focus]?.focus();
+  }
+
+  function perkRow() {
+    const stars = totalStars();
+    const chosen = perk()?.[0];
+    return ['Perk for this run', ...[[undefined, 'None', 0], ...PERKS].map(([id, name, need, what], i) => [
+      stars >= need ? `${name}${what ? `: ${what}` : ''}` : `${name} · ★${need}`,
+      () => { settings.perk = id; saveSettings(); briefing(i); },
+      { current: id === chosen, disabled: stars < need },
+    ])];
   }
 
   function style(focus = 0) {
