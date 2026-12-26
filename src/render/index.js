@@ -15,7 +15,7 @@ export function createRenderer(canvas, engine) {
   gl.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const env = createEnvironment(scene);
+  const env = createEnvironment(scene, engine.seed);
   const chase = createChaseCamera(engine);
   const trail = trailIndex(engine);
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
