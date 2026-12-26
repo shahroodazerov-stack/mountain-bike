@@ -6,7 +6,7 @@
 // Input: steer -1..1 (+ = right), throttle 0..1 (pedal), brake 0..1,
 //        jump boolean (hold to crouch, release to hop), lean -1..1 (+ = nose down).
 //        In the air: steer spins, lean flips. Bad landings crash.
-// After a crash the bike respawns on the trail by itself after 2.5 s.
+// After a crash the bike respawns on the trail by itself after 2.5 s, already rolling.
 //
 // state() extras: finished, progress (0..1), airTime (s, 0 on ground),
 //   spin and flip (radians turned during the current or last jump), charge (0..1 crouch).

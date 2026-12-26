@@ -106,6 +106,17 @@ void place(double s) {
   b.pitch = slopePitch(b.x, b.z, b.yaw);
 }
 
+// back on the trail after a fall: rolling, and past any ditch you fell into
+void recover() {
+  double s = clamp(-b.z, 0, LENGTH - 5);
+  for (const Jump& j : jumps)
+    if (j.type == GAP && s > j.s - 2 && s < j.s + 13) s = j.s + 13;
+  place(s);
+  b.vx = -sin(b.yaw) * 5;
+  b.vz = -cos(b.yaw) * 5;
+  b.vy = (heightAt(b.x + b.vx * 0.01, b.z + b.vz * 0.01) - b.y) / 0.01;
+}
+
 void crash() {
   if (b.crashed) return;
   b.crashed = 1;
@@ -119,7 +130,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     brake = 1;
     jump = 0;
     if (b.crashTime > 2.5) {  // back on the trail where we fell
-      place(clamp(-b.z, 0, LENGTH - 5));
+      recover();
       return;
     }
   }
@@ -297,7 +308,7 @@ EXPORT("init") void init(unsigned seed) {
   place(0);
 }
 EXPORT("reset") void reset() { place(0); }
-EXPORT("respawn") void respawn() { place(clamp(-b.z, 0, LENGTH - 5)); }
+EXPORT("respawn") void respawn() { recover(); }
 EXPORT("height") double height(double x, double z) { return heightAt(x, z); }
 EXPORT("centre") double centreX(double s) { return centre(s); }
 EXPORT("length") double length() { return LENGTH; }
