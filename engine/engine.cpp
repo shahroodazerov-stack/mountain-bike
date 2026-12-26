@@ -12,7 +12,8 @@ double atan2(double, double);
 namespace {
 constexpr double PI = 3.14159265358979323846, G = 9.81;
 constexpr double HALF_W = 5, AXLE = 0.55;
-constexpr int MAX_OBS = 4000, JUMPS = 42, DROPS = 8, WALLS = 6;
+constexpr int MAX_OBS = 4000, JUMPS = 42, DROPS = 8, WALLS = 6, LINES = 4;
+constexpr double LINE_W = 2.2, LINE_LEN = 140;
 
 double fabs_(double v) { return __builtin_fabs(v); }
 double sqrt_(double v) { return __builtin_sqrt(v); }
@@ -45,7 +46,26 @@ struct Jump { double s, h; int type; } jumps[JUMPS];
 struct Drop { double s, h; } drops[DROPS];
 struct Wall { double s, side; } walls[WALLS];  // wooden wall rides on the outside of the sharpest bends
 int nwalls;
-double feat[(JUMPS + DROPS + WALLS) * 4];  // type (0 kicker, 1 table, 2 gap, 3 ledge, 4 wall), s, height, side
+struct Line { double from, x0, x1; } lines[LINES];  // narrow shortcuts straight across a bend
+int nlines;
+double centre(double s);
+// leaves and rejoins the trail tangentially, straightening most of the bend between
+double lineXAt(const Line& l, double s) {
+  double t = (s - l.from) / LINE_LEN, c = centre(s);
+  return c + 0.8 * smooth(0, 0.45, t) * (1 - smooth(0.55, 1, t)) * (l.x0 + (l.x1 - l.x0) * t - c);
+}
+// metres outside the nearest shortcut line, large when there is none here
+double offLine(double s, double x) {
+  double best = 1e9;
+  for (int i = 0; i < nlines; i++) {
+    double t = (s - lines[i].from) / LINE_LEN;
+    if (t < 0 || t > 1) continue;
+    double e = fabs_(x - lineXAt(lines[i], s)) - LINE_W;
+    if (e < best) best = e;
+  }
+  return best;
+}
+double feat[(JUMPS + DROPS + WALLS + LINES) * 4];  // type (0 kicker, 1 table, 2 gap, 3 ledge, 4 wall), s, height, side
 bool woodJump(int i) { return i % 3 == 1; }
 // how far up wall w a point is: metres past the foot of the wall, 0 when not on it
 double onWall(const Wall& w, double s, double d, double& window) {
@@ -94,6 +114,15 @@ double heightAt(double x, double z) {
   }
   double e = fabs_(d) - HALF_W;
   h += features(s) * (1 - smooth(-1, 1, e));
+  double side = offLine(s, x);
+  if (side < 2) {
+    for (int i = 0; i < nlines; i++) {
+      double u = s - lines[i].from - LINE_LEN / 2;
+      if (u > -8 && u < 2) h += (u < 0 ? 1.2 * (u + 8) * (u + 8) / 64 : u < 1.5 ? 1.2 * (1 - u / 1.5) : 0) *
+                              (1 - smooth(-1, 1, side));
+    }
+  }
+  if (side < e) e = side;
   if (e > 0) {
     double c = e < 30 ? e : 30;
     h += 0.012 * c * c + smooth(0, 5, e) * 1.6 * sin(x * 0.23 + z * 0.13) * sin(z * 0.17 - x * 0.11);
@@ -115,7 +144,7 @@ int surfaceAt(double s, double d) {  // 0 dirt, 1 grass, 2 wood
     double window;
     if (onWall(walls[i], s, d, window) > 0.8 && window > 0.5 && fabs_(d) < 9) return 2;
   }
-  if (fabs_(d) > HALF_W) return 1;
+  if (fabs_(d) > HALF_W) return offLine(s, centre(s) + d) > 0 ? 1 : 0;
   for (int i = 0; i < njumps; i++)
     if (woodJump(i) && s > jumps[i].s - 8 && s < jumps[i].s + 0.5) return 2;
   return 0;
@@ -181,6 +210,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     brake = 0.6;
   }
   double off = fabs_(b.x - centre(-b.z)) - HALF_W;
+  double rough = off > 0 && offLine(-b.z, b.x) > 0 ? off : 0;  // the shortcuts ride like trail
 
   if (!b.air) {
     double e = 0.25;
@@ -192,7 +222,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
 
     double fx = -sin(b.yaw), fz = -cos(b.yaw);
     double v = sqrt_(b.vx * b.vx + b.vz * b.vz);
-    double grip = (off > 0 ? 6 : 11) * (1 - 0.35 * brake);
+    double grip = (rough > 0 ? 6 : 11) * (1 - 0.35 * brake);
 
     // ease in so key taps are not twitchy, let go faster than turn in
     double rate = fabs_(steer) > fabs_(b.steer) ? 9 : 16;
@@ -212,7 +242,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       double accel = 0;
       if (along >= -0.5 && throttle > 0 && v < 13) accel += throttle * 4.5 * (1 - v / 13);
       double air = lean > 0 ? 0.004 - 0.0018 * lean : 0.004;  // weight forward tucks
-      double drag = air * v * v + (off > 0 ? 1.8 : 0.12) + brake * 9 + fabs_(err) * 3;
+      double drag = air * v * v + (rough > 0 ? 1.8 : 0.12) + brake * 9 + fabs_(err) * 3;
       double nv = v + (accel - drag) * dt;
       if (nv < 0) nv = 0;
       b.vx = -sin(dir) * nv;
@@ -338,7 +368,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
 }
 
 void addObstacle(double s, double side, double r, int type) {
-  if (nobs >= MAX_OBS) return;
+  if (nobs >= MAX_OBS || offLine(s, centre(s) + side) < r + 1.8) return;  // room to run wide on shortcuts
   double* o = &obs[nobs++ * 4];
   o[0] = centre(s) + side;
   o[1] = -s;
@@ -377,6 +407,18 @@ EXPORT("init") void init(unsigned seed, int style, double length) {
     }
     if (best > 0) walls[nwalls++] = {at, centreCurve(at) > 0 ? -1.0 : 1.0};
   }
+  // shortcuts across the bends that wander furthest from a straight line
+  nlines = 0;
+  for (int i = 0; i < (int)(courseLength / 500) && i < LINES; i++) {
+    double best = 6, at = 0;
+    for (double s = 150; s < courseLength - LINE_LEN - 60; s += 5) {
+      bool near = false;
+      for (int k = 0; k < nlines; k++) near |= fabs_(lines[k].from - s) < 220;
+      double bow = fabs_(centre(s + LINE_LEN / 2) - (centre(s) + centre(s + LINE_LEN)) / 2);
+      if (!near && bow > best && bow < 14) best = bow, at = s;
+    }
+    if (at > 0) lines[nlines++] = {at, centre(at), centre(at + LINE_LEN)};
+  }
   for (double s = -20; s < courseLength + 80; s += st.treeStep) {
     double side = rnd() < 0.5 ? -1 : 1;
     addObstacle(s, side * (HALF_W + 3 + rnd() * 28), 0.3 + rnd() * 0.25, 0);
@@ -397,9 +439,13 @@ EXPORT("features") double* featureList() {
   for (int i = 0; i < njumps; i++) add(jumps[i].type, jumps[i].s, jumps[i].h, woodJump(i));
   for (int i = 0; i < ndrops; i++) add(3, drops[i].s, drops[i].h, 0);
   for (int i = 0; i < nwalls; i++) add(4, walls[i].s, 3.2, walls[i].side);
+  for (int i = 0; i < nlines; i++) add(5, lines[i].from, LINE_LEN, 0);
   return feat;
 }
-EXPORT("featureCount") int featureCount() { return njumps + ndrops + nwalls; }
+EXPORT("featureCount") int featureCount() { return njumps + ndrops + nwalls + nlines; }
+EXPORT("lineX") double lineX(int i, double s) {
+  return i >= 0 && i < nlines ? lineXAt(lines[i], clamp(s, lines[i].from, lines[i].from + LINE_LEN)) : centre(s);
+}
 EXPORT("reset") void reset() { place(0); }
 EXPORT("respawn") void respawn() { recover(); }
 EXPORT("height") double height(double x, double z) { return heightAt(x, z); }

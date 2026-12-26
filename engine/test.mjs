@@ -141,3 +141,30 @@ for (const [seed, opts] of [[11, { style: 2, length: 600 }], [12, { style: 1, le
   assert.ok(r.finishedAt && r.crashes <= 6, `stage ${seed} ${JSON.stringify(r)}`);
 }
 console.log('stages ok');
+
+// shortcuts: rideable, shorter than the trail, and clear of trees
+let shortcuts = 0;
+for (const seed of [1, 2, 3, 5]) {
+  const e = await createEngine(seed);
+  for (const line of e.lines) {
+    shortcuts++;
+    assert.ok(!e.obstacles.some((o) => -o.z > line.from && -o.z < line.to && Math.abs(o.x - line.x(-o.z)) < o.radius + 0.5), 'clear');
+    const via = async (aimX) => {
+      const r = await createEngine(seed);
+      let s = r.state(), t = 0, start = null, crashed = false;
+      while (-s.pos[2] < line.to && t < 200) {
+        const d = -s.pos[2] + 8, x = aimX(d) ?? r.trackPoint(d / r.length)[0];
+        let err = Math.atan2(-(x - s.pos[0]), 8) - 2 * Math.atan2(s.quat[1], s.quat[3]);
+        err = Math.atan2(Math.sin(err), Math.cos(err));
+        r.step(1 / 60, { steer: s.airborne ? 0 : Math.max(-1, Math.min(1, -err * 3)), throttle: s.speed < 14 ? 1 : 0, brake: s.speed > 16 ? 0.6 : 0 });
+        s = r.state(); t += 1 / 60;
+        if (-s.pos[2] > line.from) { start ??= t; crashed ||= s.crashed; }
+      }
+      return { time: t - start, crashed };
+    };
+    const short = await via((d) => (d > line.from && d < line.to ? line.x(d) : null));
+    assert.ok(!short.crashed, `seed ${seed} line at ${line.from}: ${JSON.stringify(short)}`);
+  }
+}
+assert.ok(shortcuts >= 4, `found ${shortcuts} shortcuts`);
+console.log('shortcuts ok', shortcuts);
