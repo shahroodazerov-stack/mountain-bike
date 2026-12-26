@@ -66,3 +66,17 @@
 #hud .menu.peek .row { justify-content: flex-start; max-width: 36vw; }
 #hud .menu.peek .row h2 ~ button { width: auto; }
 #hud .loading { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 14px; }
+/* touch screens: buttons in the lower corners, the speed gauge moves up out of the way */
+#hud .menu:not([hidden]) ~ .touch { display: none; }
+#hud .touch button { min-width: 0; width: 62px; height: 62px; padding: 0; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: #0007; }
+#hud .touch button:hover, #hud .touch button:focus-visible { background: #0007; color: #fff; outline: none; }
+#hud .touch button:active { background: #ffb020; color: #111; }
+#hud .touch .left, #hud .touch .right { position: absolute; bottom: 12px; display: grid; gap: 8px; }
+#hud .touch .left { left: 12px; grid-template-columns: repeat(2, 62px); }
+#hud .touch .right { right: 12px; grid-template-columns: repeat(3, 62px); }
+#hud .touch > button { position: absolute; top: 52px; left: 50%; width: 48px; height: 40px; margin-left: -24px; }
+@media (pointer: coarse) {
+  #game { touch-action: none; }
+  #hud .gauge { bottom: auto; top: 64px; transform: scale(.7); transform-origin: top right; }
+  #hud .hint { bottom: auto; top: 30%; }
+}

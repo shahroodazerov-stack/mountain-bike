@@ -10,6 +10,7 @@ import { createCoach } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
+import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks } from './game/career.js';
 import { settings, load, save } from './game/store.js';
@@ -134,7 +135,7 @@ function photoMode(from) {
   hud.hideMenu();
   hud.showRide(false);
   hud.clear();
-  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : 'Steer, tuck and pedal keys move. Enter saves, Esc leaves');
+  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : coarse ? 'Buttons move the camera. II leaves' : 'Steer, tuck and pedal keys move. Enter saves, Esc leaves');
 }
 
 function savePhoto() {
@@ -151,7 +152,7 @@ function watch() {
   reel = { time: 0, i: 0, skip: 0 };
   hud.hideMenu();
   hud.clear();
-  hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : 'Replay. Enter changes camera, Esc leaves');
+  hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : coarse ? 'Replay. II leaves' : 'Replay. Enter changes camera, Esc leaves');
 }
 
 function endReplay() {
