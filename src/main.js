@@ -233,8 +233,9 @@ function ride(c, dt) {
     fall('Bailed! Let go sooner');
   } else if (e?.type === 'land') {
     audio.land(e.points);
-    rumble(e.clean ? 0.7 : 0.4, 120);
-    if (e.points > 100) hud.toast(`${e.clean ? 'Clean! ' : ''}${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
+    if (e.sketchy) audio.wobble();
+    rumble(e.sketchy ? 1 : e.clean ? 0.7 : 0.4, e.sketchy ? 300 : 120);
+    if (e.points > 100 || e.sketchy) hud.toast(`${e.clean ? 'Clean! ' : e.sketchy ? 'Sketchy! ' : ''}${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
     run.tricks.push(e.label);
     if (e.clean) run.cleans++;
     if (e.points > (run.biggest?.points ?? 0)) run.biggest = e;
