@@ -51,7 +51,7 @@ export function trailIndex(engine) {
   };
 }
 
-function groundMaterial(anisotropy, biome) {
+function groundMaterial(anisotropy, biome, wet) {
   const loader = new THREE.TextureLoader();
   const tex = (name, colour) => {
     const t = loader.load(`${ASSETS}textures/${name}.webp`);
@@ -64,7 +64,7 @@ function groundMaterial(anisotropy, biome) {
     map: tex('ground_diff', true), normalMap: tex('ground_nor'), roughness: 0.95,
   });
   const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) },
-    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow } };
+    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 } };
   for (const key of ['grassLo', 'grassHi', 'dirt', 'rock']) uniforms[`u_${key}`] = { value: new THREE.Vector3(...biome[key]) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -76,7 +76,7 @@ function groundMaterial(anisotropy, biome) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D dirtNor; uniform sampler2D rockNor;
-        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow;
+        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet;
         varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -106,14 +106,17 @@ function groundMaterial(anisotropy, biome) {
         // drifts of snow on the flats, thin on the trail
         float snow = uSnow * smoothstep(0.42, 0.62, noise(vPos.xz / 9.0) + n * 0.3) * smoothstep(0.75, 0.92, vUp) * (1.0 - onTrail * 0.85);
         col = mix(col, vec3(0.8, 0.84, 0.92) * (0.9 + 0.1 * grass.g * 3.0), snow);
+        // rain darkens everything and pools in the trail
+        float puddle = uWet * onTrail * smoothstep(0.52, 0.66, noise(vPos.xz / 2.6)) * smoothstep(0.86, 0.95, vUp);
+        col *= (1.0 - 0.3 * uWet) * (1.0 - 0.35 * puddle);
         diffuseColor.rgb *= col;`)
       // damp patches catch the light
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, damp);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, damp);\n roughnessFactor = mix(mix(roughnessFactor, 0.5, uWet), 0.04, puddle);')
       // each surface has its own relief: turf, packed dirt, rock; snow lies smooth
       .replace('#include <normal_fragment_maps>', `
         vec3 relief = mix(mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(rockNor, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).xyz, steep),
           texture2D(dirtNor, vec2(vPos.x, -vPos.z) / 3.0).xyz, onTrail) * 2.0 - 1.0;
-        relief.xy *= normalScale * (1.0 - 0.7 * snow);
+        relief.xy *= normalScale * (1.0 - 0.7 * snow) * (1.0 - puddle);
         normal = normalize(tbn * relief);`);
   };
   return mat;
@@ -146,7 +149,7 @@ export function cullTerrain(terrain, eye) {
 export function createTerrain(engine, trail, anisotropy) {
   const { x0, x1, z0, z1 } = trail.bounds;
   const group = new THREE.Group();
-  const mat = groundMaterial(anisotropy, biomeOf(engine));
+  const mat = groundMaterial(anisotropy, biomeOf(engine), engine.wet);
   const clamp = THREE.MathUtils.clamp;
   let farIndex;
   for (let cx = x0; cx < x1; cx += CHUNK) for (let cz = z0; cz < z1; cz += CHUNK) {
