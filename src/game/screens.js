@@ -3,14 +3,16 @@ import { clock } from './goals.js';
 import { STAGES, REGIONS, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
+import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
-const CONTROLS = controlsTable([
-  ['Pedal', 'W', 'RT'],
-  ['Brake, turn tighter', 'S', 'LT'],
-  ['Steer, spin in the air', 'A D', 'Left stick'],
-  ['Tuck (↑), manual (↓), flip', '↑ ↓', 'Left stick'],
-  ['Hop; tap at touchdown to pump', 'Space', 'A'],
-  ['Grab (let go before landing)', 'J K L', 'X Y B'],
+const key = (...ids) => ids.map((id) => keyName(bound(id))).join(' ');
+const controls = () => controlsTable([
+  ['Pedal', key('pedal'), 'RT'],
+  ['Brake, turn tighter', key('brake'), 'LT'],
+  ['Steer, spin in the air', key('left', 'right'), 'Left stick'],
+  ['Tuck, manual, flip', key('tuck', 'manual'), 'Left stick'],
+  ['Hop; tap at touchdown to pump', key('hop'), 'A'],
+  ['Grab (let go before landing)', key('grab1', 'grab2', 'grab3'), 'X Y B'],
   ['Respawn', 'R', 'Back'],
   ['Restart run', 'Backspace', '—'],
   ['Pause', 'Esc', 'Start'],
@@ -18,7 +20,7 @@ const CONTROLS = controlsTable([
 ]);
 
 // stage: the track that is loaded. go(id) loads another one. start() drops in.
-export function createScreens({ hud, audio, stage, start }) {
+export function createScreens({ hud, audio, input, stage, start }) {
   const goals = (s) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i)]));
   const go = (id) => { if (id === stage.id) briefing(); else location.search = `?stage=${id}`; };
   const back = (label, to) => [label, to, { back: true }];
@@ -61,7 +63,7 @@ export function createScreens({ hud, audio, stage, start }) {
 
   function howTo() {
     hud.menu('How to ride', [
-      CONTROLS,
+      controls(),
       'Land tricks back to back to multiply a combo. A manual keeps it alive. A crash loses it.',
     ], [back('Back', main)]);
   }
@@ -73,8 +75,22 @@ export function createScreens({ hud, audio, stage, start }) {
       slider('Effects volume', settings.sfx, change('sfx')),
       toggle('Show speed in mph', settings.mph, change('mph')),
       toggle('Show riding hints', settings.hints, change('hints')),
-    ], [back('Back', main)]);
+    ], [['Keyboard controls', () => keys()], back('Back', main)]);
   }
 
-  return { main, career, briefing, goals, controls: CONTROLS, go };
+  function keys(message = 'Pick an action, then press its new key. Esc cancels.', focus = 0) {
+    const rows = ACTIONS.map(([id, label], i) => [`${label}: ${keyName(bound(id))}`, () => {
+      document.activeElement.textContent = `${label}: press a key…`;
+      input.capture((code) => {
+        if (code === 'Escape') keys(undefined, i);
+        else keys(bind(id, code) ? `${label} is now ${keyName(code)}.` : `${keyName(code)} is reserved.`, i);
+      });
+    }]);
+    const pairs = [];
+    for (let i = 0; i < rows.length; i += 2) pairs.push(rows.slice(i, i + 2));
+    hud.menu('Keys', [message], [...pairs, ['Restore defaults', () => { resetBinds(); keys('Defaults restored.'); }], back('Back', options)]);
+    document.querySelectorAll('#hud .row button')[focus]?.focus();
+  }
+
+  return { main, career, briefing, goals, controls, go };
 }

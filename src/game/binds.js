@@ -1,0 +1,36 @@
+// Rebindable keyboard controls. Gamepad layout is fixed.
+import { settings, saveSettings } from './store.js';
+
+export const ACTIONS = [
+  // [id, label, default code]
+  ['pedal', 'Pedal', 'KeyW'],
+  ['brake', 'Brake', 'KeyS'],
+  ['left', 'Steer left', 'KeyA'],
+  ['right', 'Steer right', 'KeyD'],
+  ['tuck', 'Tuck / front flip', 'ArrowUp'],
+  ['manual', 'Manual / backflip', 'ArrowDown'],
+  ['hop', 'Hop / pump', 'Space'],
+  ['grab1', 'Tabletop', 'KeyJ'],
+  ['grab2', 'No-Footer', 'KeyK'],
+  ['grab3', 'No-Hander', 'KeyL'],
+];
+const RESERVED = ['Escape', 'Enter', 'Tab', 'Backspace', 'KeyM', 'KeyN', 'KeyP', 'KeyR'];
+
+export const bound = (id) => settings.keys?.[id] ?? ACTIONS.find((a) => a[0] === id)[2];
+
+// Gives `code` to action `id`, swapping with whatever held it. False if the key is reserved.
+export function bind(id, code) {
+  if (RESERVED.includes(code)) return false;
+  const other = ACTIONS.find(([a]) => a !== id && bound(a) === code);
+  settings.keys = { ...settings.keys, [id]: code, ...(other && { [other[0]]: bound(id) }) };
+  saveSettings();
+  return true;
+}
+
+export function resetBinds() {
+  delete settings.keys;
+  saveSettings();
+}
+
+const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl' };
+export const keyName = (code) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');

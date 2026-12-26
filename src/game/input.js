@@ -1,3 +1,5 @@
+import { ACTIONS as BINDABLE, bound } from './binds.js';
+
 // Keyboard + standard-mapping gamepad. poll() returns held axes and newly pressed actions.
 const ACTIONS = {
   Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute', KeyN: 'music', Backspace: 'restart',
@@ -14,7 +16,15 @@ export function createInput(target = window) {
   const keys = new Set();
   let queued = [];
   let padWas = [];
+  let capture = null; // waiting for a key to bind
   target.addEventListener('keydown', (e) => {
+    if (capture) {
+      e.preventDefault();
+      const take = capture;
+      capture = null;
+      take(e.code);
+      return;
+    }
     const onButton = e.target.tagName === 'BUTTON';
     const onInput = e.target.tagName === 'INPUT'; // sliders and checkboxes keep their native keys
     if (!onInput && ((e.code === 'Space' && !onButton) || e.code.startsWith('Arrow'))) e.preventDefault();
@@ -27,11 +37,14 @@ export function createInput(target = window) {
   target.addEventListener('keyup', (e) => keys.delete(e.code));
   target.addEventListener('blur', () => keys.clear());
 
-  const axis = (neg, pos) => (pos.some((k) => keys.has(k)) ? 1 : 0) - (neg.some((k) => keys.has(k)) ? 1 : 0);
+  const down = (id) => keys.has(bound(id));
+  // arrow keys also steer unless the rider gave them another job
+  const arrow = (code) => keys.has(code) && !BINDABLE.some(([id]) => bound(id) === code);
   const dead = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
   const clamp = (v) => Math.max(-1, Math.min(1, v));
 
   return {
+    capture(take) { capture = take; },
     poll() {
       const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.mapping === 'standard');
       const b = pad ? pad.buttons.map((x) => x.value) : [];
@@ -44,12 +57,12 @@ export function createInput(target = window) {
       for (const [i, name] of Object.entries(PAD_ACTIONS)) if (b[i] > 0.5 && !(padWas[i] > 0.5)) queued.push(name);
       padWas = b;
       const out = {
-        steer: clamp(axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + dead(pad?.axes[0] ?? 0)),
-        lean: clamp(axis(['ArrowDown'], ['ArrowUp']) - dead(pad?.axes[1] ?? 0)), // +1 = weight forward
-        throttle: clamp((keys.has('KeyW') ? 1 : 0) + (b[7] ?? 0)),
-        brake: clamp((keys.has('KeyS') ? 1 : 0) + (b[6] ?? 0)),
-        jump: keys.has('Space') || b[0] > 0.5,
-        grab: [['KeyJ', 2], ['KeyK', 3], ['KeyL', 1]].findIndex(([k, i]) => keys.has(k) || b[i] > 0.5),
+        steer: clamp((down('right') || arrow('ArrowRight') ? 1 : 0) - (down('left') || arrow('ArrowLeft') ? 1 : 0) + dead(pad?.axes[0] ?? 0)),
+        lean: clamp((down('tuck') ? 1 : 0) - (down('manual') ? 1 : 0) - dead(pad?.axes[1] ?? 0)), // +1 = weight forward
+        throttle: clamp((down('pedal') ? 1 : 0) + (b[7] ?? 0)),
+        brake: clamp((down('brake') ? 1 : 0) + (b[6] ?? 0)),
+        jump: down('hop') || b[0] > 0.5,
+        grab: [['grab1', 2], ['grab2', 3], ['grab3', 1]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
         actions: queued,
         pad: !!pad,
       };
