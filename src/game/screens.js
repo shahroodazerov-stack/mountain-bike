@@ -143,6 +143,11 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       slider('Effects volume', settings.sfx, change('sfx')),
       toggle('Show speed in mph', settings.mph, change('mph')),
       toggle('Show riding hints', settings.hints, change('hints')),
+      toggle('Low graphics, for slow computers', settings.quality === 'low', (low) => {
+        settings.quality = low ? 'low' : 'high';
+        saveSettings();
+        renderer.setQuality(settings.quality);
+      }),
     ], [['Keyboard controls', () => keys()], back('Back', main)]);
   }
 
