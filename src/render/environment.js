@@ -22,6 +22,52 @@ function findSun({ data, width, height }, out) {
   return out.normalize();
 }
 
+// Value noise for the mountain profile.
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
+  const u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return THREE.MathUtils.lerp(
+    THREE.MathUtils.lerp(hash(i, j), hash(i + 1, j), u), THREE.MathUtils.lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v);
+}
+
+// Two faceted mountain rings that travel with the camera. Far one is hazier.
+function mountains(look) {
+  const group = new THREE.Group();
+  const haze = new THREE.Color(look.haze), snow = new THREE.Color(look.snow), c = new THREE.Color();
+  [[520, 260, 125, 0.35], [820, 330, 230, 0.62]].forEach(([inner, depth, tall, fade], k) => {
+    const geo = new THREE.RingGeometry(inner, inner + depth, 220, 14).rotateX(-Math.PI / 2);
+    const p = geo.attributes.position, heights = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const t = (Math.hypot(x, z) - inner) / depth; // 0 near edge, 1 far edge
+      // ridged noise: sharp crests
+      let h = 0, amp = 0.55, f = 1 / 250;
+      for (let o = 0; o < 4; o++, amp *= 0.45, f *= 2.1) h += amp * (1 - Math.abs(2 * noise(x * f + k * 17, z * f) - 1));
+      h = Math.pow(h, 1.8) * Math.sin(Math.PI * Math.min(t * 0.85 + 0.05, 1));
+      heights[i] = h;
+      p.setY(i, h * tall * 1.5 - 90);
+    }
+    const flat = geo.toNonIndexed(), q = flat.attributes.position;
+    const colours = new Float32Array(q.count * 3);
+    for (let i = 0; i < q.count; i += 3) { // one colour per facet
+      const h = (q.getY(i) + q.getY(i + 1) + q.getY(i + 2) + 270) / (4.5 * tall);
+      c.set(look.ridges[k]).multiplyScalar(0.5);
+      if (h + (hash(q.getX(i), q.getZ(i)) - 0.5) * 0.12 > 0.66) c.copy(snow).multiplyScalar(0.6);
+      c.lerp(haze, fade * 0.6);
+      for (let j = 0; j < 3; j++) c.toArray(colours, (i + j) * 3);
+    }
+    flat.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    flat.computeVertexNormals();
+    const mesh = new THREE.Mesh(flat, new THREE.MeshLambertMaterial({
+      vertexColors: true, fog: false, emissive: haze, emissiveIntensity: fade * 0.12,
+    }));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  });
+  return group;
+}
+
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
 export function createEnvironment(scene, level = 1) {
   const look = LOOKS[(level - 1) % LOOKS.length] ?? LOOKS[0];
@@ -45,24 +91,7 @@ export function createEnvironment(scene, level = 1) {
     fill.intensity = 0.7;
   });
 
-  // Two rings of ridges that travel with the camera.
-  const ridges = new THREE.Group();
-  const rock = new THREE.Color(), snow = new THREE.Color(look.snow);
-  [[650, look.ridges[0], 150], [850, look.ridges[1], 230]].forEach(([r, colour, tall], k) => {
-    const geo = new THREE.CylinderGeometry(r, r, 1, 180, 1, true);
-    const p = geo.attributes.position, colours = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.atan2(p.getZ(i), p.getX(i));
-      const h = 0.55 + 0.25 * Math.sin(a * 5 + k) + 0.13 * Math.sin(a * 13 + 2 * k) + 0.07 * Math.sin(a * 31);
-      const top = p.getY(i) > 0;
-      p.setY(i, top ? tall * h - 40 : -500);
-      const c = rock.set(colour);
-      if (top) c.lerp(snow, THREE.MathUtils.smoothstep(h, 0.55, 0.9));
-      c.toArray(colours, i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-    ridges.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
-  });
+  const ridges = mountains(look);
   scene.add(ridges);
 
   return {

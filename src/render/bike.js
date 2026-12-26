@@ -118,6 +118,19 @@ function joint(out, root, end, a, b, pole) {
   return out.copy(root).addScaledVector(dir, along).addScaledVector(off, Math.sqrt(Math.max(a * a - along * along, 0)));
 }
 
+function numberPlate() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 128, 96);
+  g.fillStyle = '#111'; g.font = '900 68px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('27', 64, 52);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function buildRider() {
   const rider = new THREE.Group();
   const part = (material, geometry = unit) => add(rider, geometry, material);
@@ -129,6 +142,8 @@ function buildRider() {
   const torso = part(M.jersey, new THREE.CapsuleGeometry(0.16, 0.3, 6, 14));
   const pack = part(M.stripe, new THREE.CapsuleGeometry(0.09, 0.2, 4, 10));
   const hips = sphere(M.pants, 0.135);
+  const plate = part(new THREE.MeshStandardMaterial({ map: numberPlate(), roughness: 0.8 }), new THREE.PlaneGeometry(0.2, 0.15));
+  const pads = [0, 1, 2, 3].map(() => sphere(M.black, 0.07)); // knees, then elbows
   const arms = [limb(M.jersey, M.skin, 0.062, 0.042), limb(M.jersey, M.skin, 0.062, 0.042)];
   const legs = [limb(M.pants, M.pants, 0.082, 0.056), limb(M.pants, M.pants, 0.082, 0.056)];
   const gloves = [sphere(M.black, 0.048), sphere(M.black, 0.048)];
@@ -161,12 +176,18 @@ function buildRider() {
     torso.position.lerpVectors(hipP, shoulderP, 0.56);
     pack.position.copy(torso.position).add(tmp.set(0, 0.07, 0.11));
     pack.quaternion.copy(torso.quaternion);
+    // race number on the pack
+    plate.quaternion.copy(torso.quaternion);
+    plate.position.set(0, 0, 0.096).applyQuaternion(torso.quaternion).add(pack.position);
     head.position.copy(shoulderP).add(tmp.set(0, 0.21, -0.11));
     [-1, 1].forEach((side, i) => {
       place(arms[i], tmp.clone().copy(shoulderP).add(V(side * 0.19, -0.03, 0)), hands[i], 0.3, 0.3, V(side, -0.3, 0.5));
       gloves[i].position.copy(hands[i]);
       place(legs[i], tmp.clone().copy(hipP).add(V(side * 0.11, -0.03, 0)), feet[i], 0.43, 0.43, V(side * 0.25, 0.2, -1));
       shoes[i].position.copy(feet[i]).add(tmp.set(0, -0.01, -0.03));
+      pads[i].position.copy(legs[i].elbow).z -= 0.025;
+      pads[i + 2].position.copy(arms[i].elbow);
+      pads[i + 2].scale.setScalar(0.052);
     });
   }
   return { rider, pose };
