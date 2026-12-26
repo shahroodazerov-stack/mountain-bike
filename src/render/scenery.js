@@ -30,6 +30,21 @@ function needleTexture() {
   return t;
 }
 
+function grassTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 150; i++) {
+    const x = 20 + rnd() * 216, h = 40 + rnd() * 80;
+    g.strokeStyle = `hsl(${58 + rnd() * 32} 36% ${18 + rnd() * 22}%)`;
+    g.lineWidth = 2.5;
+    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x, 128 - h * 0.7, x + (rnd() - 0.5) * 50, 128 - h); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // A conifer 10 m tall with a trunk of radius 1 (instances scale x/z of the trunk separately).
 function foliageGeometry(tiers, cards) {
   const parts = [];
@@ -55,7 +70,7 @@ function foliageGeometry(tiers, cards) {
 }
 
 // Instance `items` (objects with x, z) in per-segment batches.
-function batches(group, items, geometry, material, place, shadow) {
+function batches(group, items, geometry, material, place, shadow, range = 430) {
   const bySegment = new Map();
   for (const it of items) {
     const k = Math.floor(it.z / SEGMENT);
@@ -73,6 +88,7 @@ function batches(group, items, geometry, material, place, shadow) {
     });
     mesh.computeBoundingSphere();
     mesh.castShadow = shadow;
+    mesh.userData.range = range; // hidden beyond this many metres
     mesh.receiveShadow = true;
     group.add(mesh);
   }
@@ -116,8 +132,10 @@ export function createScenery(engine, trail) {
   });
   // Keep the authored outward normals on back faces too.
   needles.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\n normal *= faceDirection;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
+      // dissolve when the camera pushes into a tree, so the rider stays visible
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < 3.5) discard;');
   };
   const tree = (o, it) => {
     o.position.set(it.x, ground(it.x, it.z) - 0.2, it.z);
@@ -131,12 +149,26 @@ export function createScenery(engine, trail) {
   batches(group, trees, foliageGeometry(9, 6), needles, crown, true);
   batches(group, decor, foliageGeometry(5, 5), needles, crown, false);
 
-  // Undergrowth: soft plants anywhere off the trail.
+  // Undergrowth: grass tufts and soft plants off the trail.
   const plants = (count, minOff, spread) => Array.from({ length: count }, () => {
     const z = 20 - rnd() * (engine.length + 60);
     const x = trail.centre(z) + (rnd() < 0.5 ? -1 : 1) * (minOff + rnd() ** 2 * spread);
     return { x, z, s: rnd() };
   }).filter((p) => trail.distance(p.x, p.z) > minOff - 0.5);
+
+  const card = new THREE.PlaneGeometry(1, 0.6).translate(0, 0.28, 0);
+  const tuft = mergeGeometries([card, card.clone().rotateY(Math.PI / 3), card.clone().rotateY(-Math.PI / 3)]);
+  tuft.attributes.normal.array.forEach((_, i, n) => { n[i] = i % 3 === 1 ? 1 : 0; }); // lit like the ground
+  const grass = new THREE.MeshLambertMaterial({ map: grassTexture(), alphaTest: 0.4, side: THREE.DoubleSide });
+  grass.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal *= faceDirection;');
+  };
+  batches(group, plants(14000, 5.6, 22), tuft, grass, (o, it) => {
+    o.position.set(it.x, ground(it.x, it.z) - 0.04, it.z);
+    o.rotation.y = it.s * 40;
+    o.scale.setScalar(0.5 + it.s * 0.7);
+  }, false, 70);
 
   const scatter = (list, variants, scale) => variants.forEach((v, k) => {
     v.mat.side = THREE.DoubleSide;
@@ -144,10 +176,10 @@ export function createScenery(engine, trail) {
       o.position.set(it.x, ground(it.x, it.z) - 0.03, it.z);
       o.rotation.y = it.s * 40;
       o.scale.setScalar(scale(it));
-    }, false);
+    }, false, 70);
   });
-  loadVariants('fern_02').then((v) => scatter(plants(2600, 6, 30), v, (p) => 0.45 + p.s * 0.45));
-  loadVariants('shrub_03').then((v) => scatter(plants(1100, 6.5, 34), v, (p) => 0.3 + p.s * 0.35));
+  loadVariants('fern_02').then((v) => scatter(plants(1800, 6, 26), v, (p) => 0.45 + p.s * 0.45));
+  loadVariants('shrub_03').then((v) => scatter(plants(700, 6.5, 30), v, (p) => 0.3 + p.s * 0.35));
 
   loadVariants('rock_moss_set_01').then((variants) => variants.forEach((v, k) => {
     batches(group, rocks.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
@@ -157,5 +189,13 @@ export function createScenery(engine, trail) {
       o.scale.set(it.radius * 1.1, (it.radius * 1.15) / v.tall, it.radius * 1.1);
     }, true);
   }));
+
+  // Frustum culling handles the sides; this drops what fog or size hides anyway.
+  group.userData.cull = (eye) => {
+    for (const m of group.children) {
+      const b = m.boundingSphere;
+      m.visible = b.center.distanceTo(eye) - b.radius < m.userData.range;
+    }
+  };
   return group;
 }

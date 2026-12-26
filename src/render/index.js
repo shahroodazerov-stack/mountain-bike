@@ -18,8 +18,10 @@ export function createRenderer(canvas, engine) {
   const env = createEnvironment(scene);
   const chase = createChaseCamera(engine);
   const trail = trailIndex(engine);
-  scene.add(createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy()));
-  scene.add(createScenery(engine, trail));
+  const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
+  scene.add(terrain);
+  const scenery = createScenery(engine, trail);
+  scene.add(scenery);
 
   const bike = createBike(), dust = createDust();
   scene.add(bike.object, dust.object, createGates(engine));
@@ -38,6 +40,10 @@ export function createRenderer(canvas, engine) {
       dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
       chase.update(dt, s);
       env.update(bike.object.position, chase.camera);
+      scenery.userData.cull(chase.camera.position);
+      for (const m of terrain.children) {
+        m.visible = m.geometry.boundingSphere.center.distanceTo(chase.camera.position) < 460;
+      }
       gl.render(scene, chase.camera);
     },
   };
