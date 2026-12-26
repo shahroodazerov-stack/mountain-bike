@@ -4,18 +4,19 @@ import { createRenderer } from './render/index.js';
 import { createInput, rumble } from './game/input.js';
 import { GOALS, newRun } from './game/goals.js';
 import { createTricks, GRABS } from './game/tricks.js';
+import { createCoach } from './game/coach.js';
 import { createAudio } from './game/audio.js';
 import { createHud, controlsTable, fmt } from './game/hud.js';
 
 const TITLE = 'Ridgefall';
 const LEVELS = ['Larch Run', 'Slate Gully', 'Ember Ridge'];
 const STEP = 1 / 120;
-const PAR = 150; // s, finishing faster earns a time bonus
+const PAR = 140; // s, finishing faster earns a time bonus
 const CONTROLS = controlsTable([
   ['Pedal', 'W', 'RT'],
-  ['Brake', 'S', 'LT'],
+  ['Brake, turn tighter', 'S', 'LT'],
   ['Steer, spin in the air', 'A D', 'Left stick'],
-  ['Lean, flip in the air', '↑ ↓', 'Left stick'],
+  ['Tuck to go faster, flip in the air', '↑ ↓', 'Left stick'],
   ['Hop (hold, then release)', 'Space', 'A'],
   ['Grab (let go before landing)', 'J K L', 'X Y B'],
   ['Respawn', 'R', 'Back'],
@@ -32,6 +33,7 @@ const engine = await createEngine(level + 1);
 const renderer = createRenderer(document.getElementById('game'), engine);
 const input = createInput();
 const tricks = createTricks();
+const coach = createCoach();
 const audio = createAudio(level);
 const hud = createHud();
 
@@ -104,6 +106,7 @@ function pause() {
 
 function finish() {
   mode = 'finished';
+  tricks.bank();
   const bonus = Math.max(0, Math.round((PAR - time) * 300));
   const score = tricks.score + bonus;
   const old = best();
@@ -152,7 +155,7 @@ function ride(c, dt) {
     return;
   }
   crashed = false;
-  const e = tricks.update(dt, s, c.grab);
+  const e = tricks.update(dt, s, c.grab, misalignment(s));
   if (e?.type === 'bail') {
     audio.crash();
     rumble(1, 500);
@@ -160,10 +163,13 @@ function ride(c, dt) {
     bail = 1.5;
   } else if (e?.type === 'land') {
     audio.land(e.points);
-    rumble(0.4, 120);
-    if (e.points > 100) hud.toast(`${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
+    rumble(e.clean ? 0.7 : 0.4, 120);
+    if (e.points > 100) hud.toast(`${e.clean ? 'Clean! ' : ''}${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
     run.tricks.push(e.label);
     if (e.points > (run.biggest?.points ?? 0)) run.biggest = e;
+  } else if (e?.type === 'bank') {
+    audio.beep(true);
+    hud.toast(`Combo banked  +${e.points}`);
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);
   run.score = tricks.score;
@@ -181,6 +187,12 @@ function ride(c, dt) {
 // will the ballistic path meet the ground within half a second? (sampled, so a ditch far side counts)
 function landingSoon({ airborne, pos, vel }) {
   return airborne && [0.15, 0.3, 0.5].some((t) => pos[1] + vel[1] * t - 4.9 * t * t <= engine.height(pos[0] + vel[0] * t, pos[2] + vel[2] * t));
+}
+
+// angle between where the bike points and where it travels, for judging landings
+function misalignment({ quat: [x, y, z, w], vel }) {
+  const dot = -2 * (x * z + w * y) * vel[0] - 2 * (y * z - w * x) * vel[1] - (1 - 2 * (x * x + y * y)) * vel[2];
+  return Math.acos(Math.max(-1, Math.min(1, dot / (Math.hypot(...vel) || 1))));
 }
 
 // where the best run was at this moment, or null without one
@@ -232,7 +244,8 @@ function frame(now) {
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : '';
-    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, ghost: ghostAt(time) });
+    const hint = mode === 'riding' ? coach.update(dt, { c, speed: s.speed, airborne: s.airborne, airTime: s.airTime, chain: tricks.chain }, c.pad) : '';
+    hud.update(dt, { time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, ghost: ghostAt(time) });
   }
   // extra fields let the renderer pose the rider
   renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });

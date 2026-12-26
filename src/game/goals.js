@@ -6,8 +6,8 @@ const speed = (kmh) => [`Hit ${kmh} km/h`, (r) => r.topSpeed * 3.6 >= kmh];
 const points = (n) => [`Score ${n} trick points`, (r) => r.score >= n];
 
 export const GOALS = [
-  [flip, clean, under(110, '1:50')],
-  [speed(72), ['Land a grab and a flip in one jump', (r) => r.tricks.some((l) => l.includes('flip') && l.includes('+'))], points(20000)],
+  [flip, clean, under(100, '1:40')],
+  [speed(80), ['Land a grab and a flip in one jump', (r) => r.tricks.some((l) => l.includes('flip') && l.includes('+'))], points(20000)],
   [['Land a 360 spin', (r) => r.tricks.some((l) => l.includes('360'))], under(100, '1:40'), points(40000)],
 ];
 

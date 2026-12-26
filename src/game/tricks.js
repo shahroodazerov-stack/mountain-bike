@@ -1,14 +1,20 @@
-// Pure trick/score logic. No DOM, no engine import: runs under node.
+// Pure trick/score/combo logic. No DOM, no engine import: runs under node.
 export const GRABS = ['Tabletop', 'No-Footer', 'No-Hander'];
 const MIN_AIR = 0.35; // s, shorter hops score nothing and cannot bail
 const RECOVER = 0.2; // s a grab must be released before touchdown
+const CHAIN_TIME = 6; // s on the ground to start the next trick before the combo banks
+const MAX_CHAIN = 8;
+const CLEAN = 0.2; // rad between bike and travel direction at touchdown
 const TAU = Math.PI * 2;
-// flip and spin are the engine's radians turned this jump; flip > 0 is nose up
 
+// Landed tricks go into a pot that multiplies with each chained jump. It banks
+// when the chain timer runs out and is lost on a crash.
 export function createTricks() {
-  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, streak = 0, score = 0;
+  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked;
   const clearJump = () => { air = 0; grabTime = [0, 0, 0]; pitch = 0; yaw = 0; sinceGrab = 1; };
-  clearJump();
+  const clearCombo = () => { chain = 0; pot = 0; left = 0; };
+  const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; };
+  reset();
 
   function parts() {
     const out = [];
@@ -20,14 +26,25 @@ export function createTricks() {
     return out;
   }
 
+  function bank() {
+    const points = pot;
+    banked += points;
+    clearCombo();
+    return points;
+  }
+
   return {
-    get score() { return score; },
-    get streak() { return streak; },
+    get score() { return banked; },
+    get pot() { return pot; },
+    get chain() { return chain; },
+    get comboLeft() { return left / CHAIN_TIME; },
     get label() { return parts().map((p) => p[0]).join(' + '); },
-    reset() { clearJump(); lastLabel = ''; streak = 0; score = 0; },
-    bail() { clearJump(); streak = 0; },
-    // grab: index into GRABS, or -1. Returns null, {type:'bail'} or {type:'land',...}.
-    update(dt, { airborne, spin, flip }, grab) {
+    reset,
+    bank,
+    bail() { clearJump(); clearCombo(); },
+    // grab: index into GRABS, or -1. off: landing misalignment in radians.
+    // Returns null, {type:'bail'}, {type:'land',...} or {type:'bank',points}.
+    update(dt, { airborne, spin, flip }, grab, off = Infinity) {
       if (airborne) {
         air += dt;
         sinceGrab += dt;
@@ -36,20 +53,23 @@ export function createTricks() {
         yaw = spin;
         return null;
       }
-      if (air < MIN_AIR) { clearJump(); return null; }
-      if (sinceGrab < RECOVER) { this.bail(); return { type: 'bail' }; }
-      const list = parts();
-      let points = Math.round(air * 100);
-      for (const [, p] of list) points += p;
-      if (list.length) streak = Math.min(streak + 1, 5);
-      const mult = Math.max(1, list.length) * Math.max(1, streak);
-      const label = list.map((p) => p[0]).join(' + ') || 'Air';
-      const repeat = list.length > 0 && label === lastLabel; // variety pays: same trick twice is half
-      points = Math.round(points * mult * (repeat ? 0.5 : 1));
-      lastLabel = label;
-      score += points;
+      if (air >= MIN_AIR) {
+        if (sinceGrab < RECOVER) { this.bail(); return { type: 'bail' }; }
+        const list = parts();
+        const label = list.map((p) => p[0]).join(' + ') || 'Air';
+        const repeat = list.length > 0 && label === lastLabel; // variety pays
+        const clean = air >= 0.6 && off < CLEAN;
+        if (list.length) { chain = Math.min(chain + 1, MAX_CHAIN); lastLabel = label; }
+        const mult = Math.max(1, list.length) * Math.max(1, list.length ? chain : 1);
+        const base = list.reduce((sum, p) => sum + p[1], Math.round(air * 100));
+        const points = Math.round(base * mult * (repeat ? 0.5 : 1) * (clean ? 1.5 : 1));
+        if (list.length) { pot += points; left = CHAIN_TIME; } else banked += points;
+        clearJump();
+        return { type: 'land', label, points, mult, repeat, clean };
+      }
       clearJump();
-      return { type: 'land', label, points, mult, repeat };
+      if (chain && (left -= dt) <= 0) return { type: 'bank', points: bank() };
+      return null;
     },
   };
 }
