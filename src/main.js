@@ -12,7 +12,7 @@ import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk } from './game/career.js';
 import { settings, load, save } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -78,6 +78,7 @@ function toMenu() {
 function start() {
   audio.unlock();
   engine.reset();
+  engine.setPerk(perk()?.[0] ?? null);
   tricks.reset();
   stunts.reset();
   run = newRun();

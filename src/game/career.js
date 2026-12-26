@@ -1,7 +1,7 @@
 // Stages, unlocks, stars and reputation. Every engine seed is its own track;
 // seeds cycle through flowing, tight and steep.
 import * as g from './goals.js';
-import { load, save } from './store.js';
+import { load, save, settings } from './store.js';
 
 export const STYLES = ['Flowing', 'Tight and rocky', 'Steep'];
 export const REGIONS = [['Larch Valley', 0], ['Stonecut Hills', 4], ['High Timber', 10], ['The Crown', 17]]; // [name, stars to unlock]
@@ -53,11 +53,21 @@ export const PAINT = {
   frame: [['Factory', null, 0], ['Black', 0x181a1c, 0], ['Orange', 0xff6a13, 3], ['Lime', 0x86d81f, 8], ['White', 0xe8e8e8, 16], ['Gold', 0xd9a520, 28]],
 };
 
+// Riding perks, one per run: [id for engine.setPerk, name, stars needed, what it does]
+export const PERKS = [
+  ['tyres', 'Grip tyres', 3, 'more grip'],
+  ['armour', 'Armour', 8, 'harder to crash'],
+  ['air', 'Air control', 14, 'faster flips and spins'],
+];
+// the chosen perk, or null when none is picked or its stars are gone
+export const perk = () => PERKS.find(([id, , need]) => id === settings.perk && totalStars() >= need) ?? null;
+
 // What the stars earned between `before` and `after` opened up, for the results screen.
 export function unlocks(before, after) {
   const crossed = (need) => before < need && need <= after;
   return [
     ...REGIONS.filter(([, need]) => crossed(need)).map(([name]) => `New region: ${name}`),
+    ...PERKS.filter(([, , need]) => crossed(need)).map(([, name]) => `New perk: ${name}`),
     ...Object.entries(PAINT).flatMap(([part, list]) => list.filter(([, , need]) => crossed(need)).map(([name]) => `New ${part} colour: ${name}`)),
   ];
 }

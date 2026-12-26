@@ -40,7 +40,7 @@ test('stats add up and keep records', () => {
 });
 
 test('unlocks lists what a star total newly opens', () => {
-  assert.deepEqual(unlocks(2, 4), ['New region: Stonecut Hills', 'New jersey colour: Forest', 'New frame colour: Orange']);
+  assert.deepEqual(unlocks(2, 4), ['New region: Stonecut Hills', 'New perk: Grip tyres', 'New jersey colour: Forest', 'New frame colour: Orange']);
   assert.deepEqual(unlocks(4, 4), []);
 });
 
