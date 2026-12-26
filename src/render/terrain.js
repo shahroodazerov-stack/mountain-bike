@@ -54,7 +54,7 @@ export function trailIndex(engine) {
 function groundMaterial(anisotropy, biome) {
   const loader = new THREE.TextureLoader();
   const tex = (name, colour) => {
-    const t = loader.load(`${ASSETS}textures/${name}.jpg`);
+    const t = loader.load(`${ASSETS}textures/${name}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;
     if (colour) t.colorSpace = THREE.SRGBColorSpace;

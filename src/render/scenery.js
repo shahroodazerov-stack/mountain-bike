@@ -248,10 +248,10 @@ export function createScenery(engine, trail) {
   }));
 
   // Frustum culling handles the sides; this drops what fog or size hides anyway.
-  group.userData.cull = (eye) => {
+  group.userData.cull = (eye, reach = 1) => {
     for (const m of group.children) {
       const b = m.boundingSphere;
-      m.visible = b.center.distanceTo(eye) - b.radius < m.userData.range;
+      m.visible = b.center.distanceTo(eye) - b.radius < m.userData.range * reach;
     }
   };
   return group;

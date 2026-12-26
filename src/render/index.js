@@ -1,6 +1,8 @@
 // Renderer. Owner: graphics thread.
-// Contract: createRenderer(canvas, engine, {jersey, frame}?) -> { draw(dt, state), setLook({jersey, frame}) }.
-// Optional state: ghost {pos, quat} | null; photo {yaw, pitch, dist} | null (freezes the scene, orbits the rider).
+// Contract: createRenderer(canvas, engine, {jersey, frame, quality}?) -> { draw(dt, state), setLook({jersey, frame}),
+// setQuality('high' | 'low') }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
+// Optional state: ghost {pos, quat} | null; photo {yaw, pitch, dist} | null (freezes the scene, orbits the rider); view {yaw, pitch, dist} (replay camera: same
+// framing as photo, but everything keeps moving).
 import * as THREE from 'three';
 import { createTerrain, cullTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
@@ -52,9 +54,18 @@ export function createRenderer(canvas, engine, colours) {
     ghost.update(dt, { pos: g.pos, quat: g.quat, vel: still, speed: ghostSpeed, airborne });
   }
 
-  let width = 0, height = 0;
+  let width = 0, height = 0, reach = 1;
+  function setQuality(quality) {
+    const low = quality === 'low';
+    env.sun.castShadow = !low;
+    guard.cap(low ? 1 : 1.5);
+    reach = low ? 0.6 : 1;
+    width = 0; // resize on the next frame
+  }
+  setQuality(colours?.quality);
   return {
     setLook: bike.setLook,
+    setQuality,
     draw(dt, s) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (guard(dt) || w !== width || h !== height) {
@@ -69,13 +80,14 @@ export function createRenderer(canvas, engine, colours) {
         landing.update(s);
         skids.update(s);
         dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
-        chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
+        if (s.view) chase.orbit(bike.focus, s.quat, s.view);
+        else chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
         streaks.update(dt, s.speed, chase.camera);
       }
-      streaks.object.visible = !s.photo;
+      streaks.object.visible = !s.photo && !s.view;
       env.update(bike.focus, chase.camera);
-      scenery.userData.cull(chase.camera.position);
-      props.userData.cull(chase.camera.position);
+      scenery.userData.cull(chase.camera.position, reach);
+      props.userData.cull(chase.camera.position, reach);
       cullTerrain(terrain, chase.camera.position);
       gl.render(scene, chase.camera);
     },

@@ -128,10 +128,9 @@ export function createStreaks() {
 
 // Frame-rate guard: drop render resolution when frames keep running long, so slow GPUs stay smooth.
 export function createResolutionGuard(gl) {
-  const top = Math.min(devicePixelRatio, 1.5);
-  let ratio = top, time = 0, frames = 0, warmup = 2, slow = 0, fast = 0;
+  let top = Math.min(devicePixelRatio, 1.5), ratio = top, time = 0, frames = 0, warmup = 2, slow = 0, fast = 0;
   gl.setPixelRatio(ratio);
-  return (dt) => {
+  const guard = (dt) => {
     if (dt >= 0.09) return false; // one-off stall (tab switch, shader compile), not a slow GPU
     time += dt;
     if (++frames < 60) return false;
@@ -148,6 +147,11 @@ export function createResolutionGuard(gl) {
     gl.setPixelRatio(ratio = next);
     return true; // caller resizes the drawing buffer
   };
+  guard.cap = (max) => { // quality presets; the caller resizes the drawing buffer
+    top = Math.min(devicePixelRatio, max);
+    gl.setPixelRatio(ratio = top);
+  };
+  return guard;
 }
 
 // Orange chevrons painted on the run-in to every sharp drop (kicker, gap or ledge), since the lip hides it.
