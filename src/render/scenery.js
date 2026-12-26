@@ -52,6 +52,12 @@ function foliageGeometry(tiers, cards) {
     for (let j = 0; j < cards; j++) {
       const card = new THREE.PlaneGeometry(len * 0.95, len).rotateX(-Math.PI / 2).translate(0, 0, len / 2);
       card.rotateX(0.35 + rnd() * 0.2).rotateY(((j + rnd() * 0.5) / cards) * Math.PI * 2 + k * 2.4).translate(0, y, 0);
+      // Dark by the trunk, bright at the tips and up the crown: cheap depth.
+      const q = card.attributes.position;
+      card.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: q.count }, (_, i) => {
+        const v = (0.45 + 0.85 * Math.min(Math.hypot(q.getX(i), q.getZ(i)) / len, 1)) * (0.82 + 0.3 * t);
+        return [v, v, v];
+      }).flat(), 3));
       // Normals point out and up so the crown shades like a volume, not like flat cards.
       const p = card.attributes.position, n = card.attributes.normal, v = new THREE.Vector3();
       for (let i = 0; i < p.count; i++) {
@@ -66,6 +72,7 @@ function foliageGeometry(tiers, cards) {
   for (let i = 0; i < tp.count; i++) if (tp.getY(i) > 0) tp.setX(i, tp.getX(i) * 0.08); // pointed tip, not a blob
   top.translate(0, 9.9, 0);
   top.attributes.normal.array.forEach((_, i, n) => { n[i] = i % 3 === 1 ? 1 : 0; }); // lit like the crown, not edge-on
+  top.setAttribute('color', new THREE.Float32BufferAttribute(new Array(top.attributes.position.count * 3).fill(1.15), 3));
   parts.push(top, top.clone().rotateY(Math.PI / 2));
   return mergeGeometries(parts);
 }
@@ -141,7 +148,7 @@ export function createScenery(engine, trail) {
   const bark = new THREE.MeshLambertMaterial({ map: barkMap('bark_diff', true), normalMap: barkMap('bark_nor') });
   const trunk = new THREE.CylinderGeometry(0.45, 1, 9, 7, 1, true).translate(0, 4.2, 0);
   const needles = new THREE.MeshLambertMaterial({
-    map: needleTexture(), alphaTest: 0.35, side: THREE.DoubleSide,
+    map: needleTexture(), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true,
   });
   // Wind: tips sway, roots stay put. `height` is the model's height in its own units.
   const wind = { value: 0 };
@@ -174,7 +181,12 @@ export function createScenery(engine, trail) {
     o.rotation.y = it.x * 13.7;
   };
   const size = (it) => 0.8 + ((Math.abs(it.x * 7.3 + it.z * 3.1) % 1)) * 0.55;
-  const crown = (o, it) => { tree(o, it); o.scale.setScalar(size(it)); };
+  // some slim, some broad
+  const crown = (o, it) => {
+    tree(o, it);
+    const w = size(it) * (0.78 + (Math.abs(it.x * 3.7 - it.z * 5.3) % 1) * 0.45);
+    o.scale.set(w, size(it), w);
+  };
   const stem = (o, it) => { tree(o, it); o.scale.set(it.radius * 0.8, size(it), it.radius * 0.8); };
   const all = trees.concat(decor);
   batches(group, all, trunk, bark, stem, true);
@@ -185,7 +197,7 @@ export function createScenery(engine, trail) {
     const [r, g, b] = biome.needle;
     return h > 1 - biome.gold ? shade.setRGB(2.6, 1.5, 0.45) : shade.setRGB((0.75 + h * 0.6) * r, (0.8 + h * 0.35) * g, 0.8 * b);
   };
-  batches(group, trees, foliageGeometry(9, 6), needles, crown, true, 430, green);
+  batches(group, trees, foliageGeometry(11, 6), needles, crown, true, 430, green);
   batches(group, decor, foliageGeometry(5, 5), needles, crown, false, 430, green);
 
   // Crags among the far forest, beyond the crash limit, sunk into the slope.
