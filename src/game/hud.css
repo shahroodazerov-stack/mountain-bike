@@ -60,3 +60,8 @@
 @keyframes earned { from { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #hud li.new { animation: none; } }
 #hud a { color: #ffd36a; pointer-events: auto; }
+/* rider style: a side panel so the bike is visible */
+#hud .menu.peek { align-items: flex-start; padding-left: 4vw; text-align: left; background: linear-gradient(90deg, #0b120ce6 34%, #0b120c00 48%); backdrop-filter: none; }
+#hud .menu.peek h1 { font-size: min(5vw, 56px); }
+#hud .menu.peek .row { justify-content: flex-start; max-width: 36vw; }
+#hud .menu.peek .row h2 ~ button { width: auto; }

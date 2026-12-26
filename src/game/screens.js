@@ -1,6 +1,6 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
-import { STAGES, REGIONS, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
+import { STAGES, REGIONS, PAINT, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -20,7 +20,7 @@ const controls = () => controlsTable([
 ]);
 
 // stage: the track that is loaded. go(id) loads another one. start() drops in.
-export function createScreens({ hud, audio, input, stage, start }) {
+export function createScreens({ hud, audio, input, stage, start, renderer }) {
   const goals = (s, won = []) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i), won.includes(label)]));
   const go = (id) => { if (id === stage.id) briefing(); else location.search = `?stage=${id}`; };
   const back = (label, to) => [label, to, { back: true }];
@@ -33,7 +33,7 @@ export function createScreens({ hud, audio, input, stage, start }) {
       ['Career', career],
       [`Daily track ${starLine(daily)}`, () => go('daily')],
       ['How to ride', howTo],
-      ['Rider record', record],
+      [['Rider style', () => style()], ['Rider record', record]],
       [['Settings', options], ['Credits', credits]],
     ]);
   }
@@ -60,6 +60,22 @@ export function createScreens({ hud, audio, input, stage, start }) {
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
     ], [['Drop in', start], back('Back', stage.region < 0 ? main : career)]);
+  }
+
+  function style(focus = 0) {
+    const stars = totalStars();
+    let n = 0;
+    const row = (part, heading) => [heading, ...PAINT[part].map(([name, hex, need]) => {
+      const i = n++;
+      return [stars >= need ? name : `${name} · ★${need}`, () => {
+        settings[part] = hex ?? undefined;
+        saveSettings();
+        renderer.setLook({ jersey: settings.jersey, frame: settings.frame });
+        style(i);
+      }, { current: (settings[part] ?? null) === hex, disabled: stars < need }];
+    })];
+    hud.menu('Rider style', [`★ ${stars} earned`], [row('jersey', 'Jersey'), row('frame', 'Frame'), back('Back', main)], true);
+    document.querySelectorAll('#hud .row button')[focus]?.focus();
   }
 
   function record() {

@@ -95,7 +95,7 @@ export function createHud() {
   return {
     // lines: strings or elements. buttons: [label, onClick, {current, disabled, back}],
     // an array of them for one row, or [rowHeading, ...buttons].
-    menu(title, lines, buttons) {
+    menu(title, lines, buttons, peek = false) {
       const h = document.createElement('h1');
       h.id = 'menu-title';
       h.textContent = title;
@@ -114,12 +114,14 @@ export function createHud() {
         row.append(...spec.slice(headed ? 1 : 0).map(button));
         return row;
       });
+      menu.classList.toggle('peek', peek); // panel at the side, the rider stays in view
       menu.replaceChildren(h, ...ps, ...bs);
       menu.hidden = false;
       menu.scrollTop = 0;
       menu.querySelector('button:not(:disabled), input')?.focus();
     },
-    hideMenu() { menu.replaceChildren(); menu.hidden = true; },
+    hideMenu() { menu.replaceChildren(); menu.hidden = true; menu.classList.remove('peek'); },
+    peeking: () => menu.classList.contains('peek'),
     move(dir) {
       const all = [...menu.querySelectorAll('button:not(:disabled), input')];
       all[(all.indexOf(document.activeElement) + dir + all.length) % all.length]?.focus();
