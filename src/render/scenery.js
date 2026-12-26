@@ -70,7 +70,7 @@ function foliageGeometry(tiers, cards) {
 }
 
 // Instance `items` (objects with x, z) in per-segment batches.
-function batches(group, items, geometry, material, place, shadow, range = 430) {
+function batches(group, items, geometry, material, place, shadow, range = 430, tint) {
   const bySegment = new Map();
   for (const it of items) {
     const k = Math.floor(it.z / SEGMENT);
@@ -85,6 +85,7 @@ function batches(group, items, geometry, material, place, shadow, range = 430) {
       place(o, it, i);
       o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix);
+      if (tint) mesh.setColorAt(i, tint(it));
     });
     mesh.computeBoundingSphere();
     mesh.castShadow = shadow;
@@ -146,8 +147,14 @@ export function createScenery(engine, trail) {
   const stem = (o, it) => { tree(o, it); o.scale.set(it.radius * 0.8, size(it), it.radius * 0.8); };
   const all = trees.concat(decor);
   batches(group, all, trunk, bark, stem, true);
-  batches(group, trees, foliageGeometry(9, 6), needles, crown, true);
-  batches(group, decor, foliageGeometry(5, 5), needles, crown, false);
+  // No two trees quite the same green, and the odd one turning gold.
+  const shade = new THREE.Color();
+  const green = (it) => {
+    const h = Math.abs(Math.sin(it.x * 12.9 + it.z * 78.2) * 43758.5) % 1;
+    return h > 0.94 ? shade.setRGB(2.6, 1.5, 0.45) : shade.setRGB(0.75 + h * 0.6, 0.8 + h * 0.35, 0.8);
+  };
+  batches(group, trees, foliageGeometry(9, 6), needles, crown, true, 430, green);
+  batches(group, decor, foliageGeometry(5, 5), needles, crown, false, 430, green);
 
   // Undergrowth: grass tufts and soft plants off the trail.
   const plants = (count, minOff, spread) => Array.from({ length: count }, () => {
@@ -181,6 +188,15 @@ export function createScenery(engine, trail) {
       o.rotation.y = it.s * 40;
       o.scale.set(0.03 + it.s ** 3 * 0.09, 0.02, 0.03 + it.s ** 2 * 0.07);
     }, false, 45);
+
+  // Wildflowers in loose drifts.
+  const bloom = new THREE.CircleGeometry(1, 6).rotateX(-Math.PI / 2);
+  const flowers = plants(350, 6, 20).flatMap((p) => Array.from({ length: 8 }, () =>
+    ({ x: p.x + rnd() * 2.4 - 1.2, z: p.z + rnd() * 2.4 - 1.2, s: rnd(), hue: p.s })));
+  batches(group, flowers, bloom, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), (o, it) => {
+    o.position.set(it.x, ground(it.x, it.z) + 0.14 + it.s * 0.14, it.z);
+    o.scale.setScalar(0.035 + it.s * 0.025);
+  }, false, 55, (it) => shade.set([0xffe14d, 0xf4f1ff, 0xc77dff, 0xff7a59][Math.floor(it.hue * 4)]));
 
   const scatter = (list, variants, scale) => variants.forEach((v, k) => {
     v.mat.side = THREE.DoubleSide;

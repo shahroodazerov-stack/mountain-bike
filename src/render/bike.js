@@ -253,8 +253,11 @@ export function createBike() {
       lean.position.y = Math.min(ease.crash * 4, 1) * 0.12;
 
       const low = ease.crouch * 0.16 + ease.squash;
-      hip.set(-ease.table * 0.25, 1.07 - low, 0.2 + ease.crouch * 0.06);
-      shoulder.set(-ease.table * 0.12, 1.44 - low * 1.2 + ease.nohand * 0.12, -0.08 + ease.nohand * 0.14);
+      // Body english: hips swing out, shoulders dip into the turn; a slight bob while pedalling.
+      const sway = s.airborne ? 0 : ease.steer;
+      const bob = !s.airborne && s.speed > 0.5 && s.speed < 8 ? Math.sin(pedal * 2) * 0.015 : 0;
+      hip.set(-ease.table * 0.25 - sway * 0.07, 1.07 - low + bob, 0.2 + ease.crouch * 0.06);
+      shoulder.set(-ease.table * 0.12 + sway * 0.06, 1.44 - low * 1.2 + bob + ease.nohand * 0.12, -0.08 + ease.nohand * 0.14);
       lean.updateMatrixWorld(true);
       b.bike.updateMatrixWorld(true);
       [-1, 1].forEach((side, i) => {
