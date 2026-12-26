@@ -26,7 +26,7 @@ export function createRenderer(canvas, engine, colours) {
   const scene = new THREE.Scene();
   const env = createEnvironment(scene, engine.style, colours?.night);
   // night rides: a helmet lamp that looks where the bike points
-  const lamp = colours?.night ? new THREE.SpotLight(0xfff0d0, 320, 80, 0.7, 0.7, 1.4) : null;
+  const lamp = colours?.night ? new THREE.SpotLight(0xfff0d0, 320, 80, 0.9, 0.75, 1.4) : null;
   if (lamp) scene.add(lamp, lamp.target);
   const ahead = new THREE.Vector3(), heading = new THREE.Quaternion();
   const chase = createChaseCamera(engine);
