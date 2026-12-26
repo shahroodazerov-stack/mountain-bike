@@ -119,7 +119,16 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     const side = Math.sign(p.x - trail.centre(p.z));
     return at(-p.z + k * 5, side * (15 + (k % 4) * 4), 5, -side * Math.PI / 2);
   }).find((q) => clear(q, 4) && trail.distance(q.x, q.z) > 11)).filter(Boolean);
-  place('cabin', cabins, { sink: 0.06, range: 240 });
+  // snow settles on the roofs up on the slate; the canyon's dust turns the moss brown
+  const snowy = (mat) => {
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = 'varying float vSky;\n' + s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vSky = abs(normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal).y);');
+      s.fragmentShader = 'varying float vSky;\n' + s.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.8, 0.88), smoothstep(0.35, 0.6, vSky));');
+    };
+  };
+  place('cabin', cabins, { sink: 0.06, range: 240, dress: biomeIndex === 1 ? snowy : undefined, tint: biomeIndex === 2 ? 0xffa878 : undefined });
   const camps = every(420, 260, 11).filter((p) => clear(p, 3));
   place('campfire', camps.map((p) => ({ ...p, height: 0.6 })), { range: 100 });
   place('bench', camps.flatMap((p) => [-1, 1].map((d) => ({ ...p, z: p.z + d * 2.4, height: 0.9, turn: rnd() - 0.5 }))), { range: 100 });
