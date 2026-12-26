@@ -3,9 +3,10 @@ export const GRABS = ['Tabletop', 'No-Footer', 'No-Hander'];
 const MIN_AIR = 0.35; // s, shorter hops score nothing and cannot bail
 const RECOVER = 0.2; // s a grab must be released before touchdown
 const TAU = Math.PI * 2;
+// flip and spin are the engine's radians turned this jump; flip > 0 is nose up
 
 export function createTricks() {
-  let air, grabTime, pitch, yaw, sinceGrab, prev, streak = 0, score = 0;
+  let air, grabTime, pitch, yaw, sinceGrab, streak = 0, score = 0;
   const clearJump = () => { air = 0; grabTime = [0, 0, 0]; pitch = 0; yaw = 0; sinceGrab = 1; };
   clearJump();
 
@@ -23,23 +24,16 @@ export function createTricks() {
     get score() { return score; },
     get streak() { return streak; },
     get label() { return parts().map((p) => p[0]).join(' + '); },
-    reset() { clearJump(); prev = null; streak = 0; score = 0; },
+    reset() { clearJump(); streak = 0; score = 0; },
     bail() { clearJump(); streak = 0; },
-    // grab: index into GRABS, or -1. quat: [x,y,z,w]. Returns null, {type:'bail'} or {type:'land',...}.
-    update(dt, airborne, quat, grab) {
-      const last = prev;
-      prev = [...quat];
+    // grab: index into GRABS, or -1. Returns null, {type:'bail'} or {type:'land',...}.
+    update(dt, { airborne, spin, flip }, grab) {
       if (airborne) {
         air += dt;
         sinceGrab += dt;
         if (grab >= 0) { grabTime[grab] += dt; sinceGrab = 0; }
-        if (last) {
-          // body-frame rotation since last step: conj(last) * quat
-          const [ax, ay, az, aw] = last, [bx, by, bz, bw] = quat;
-          const s = aw * bw + ax * bx + ay * by + az * bz < 0 ? -2 : 2;
-          pitch += s * (aw * bx - ax * bw - ay * bz + az * by);
-          yaw += s * (aw * by + ax * bz - ay * bw - az * bx);
-        }
+        pitch = flip;
+        yaw = spin;
         return null;
       }
       if (air < MIN_AIR) { clearJump(); return null; }

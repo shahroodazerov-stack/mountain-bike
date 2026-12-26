@@ -9,7 +9,6 @@ import { createHud, fmt } from './game/hud.js';
 const TITLE = 'Ridgefall';
 const LEVELS = ['Larch Run', 'Slate Gully', 'Ember Ridge'];
 const STEP = 1 / 120;
-const SAMPLES = 600;
 const PAR = 150; // s, finishing faster earns a time bonus
 const CONTROLS = [
   'W pedal · S brake · A/D steer · ↑/↓ lean · Space hop (hold, release)',
@@ -26,21 +25,10 @@ const input = createInput();
 const tricks = createTricks();
 const audio = createAudio();
 const hud = createHud();
-const path = Array.from({ length: SAMPLES + 1 }, (_, i) => engine.trackPoint(i / SAMPLES));
 
-let mode, time, countdown, wipeout, at, checkpoint, acc = 0;
+let mode, time, countdown, crashed, resume, acc = 0;
 
 const best = () => { try { return JSON.parse(localStorage.getItem(bestKey)); } catch { return null; } };
-
-// nearest track sample to pos within [from, to]
-function locate(pos, from = 0, to = SAMPLES) {
-  let index = from, dist = Infinity;
-  for (let i = Math.max(0, from); i <= Math.min(SAMPLES, to); i++) {
-    const d = Math.hypot(pos[0] - path[i][0], pos[2] - path[i][2]);
-    if (d < dist) { dist = d; index = i; }
-  }
-  return { index, dist };
-}
 
 function toMenu() {
   mode = 'menu';
@@ -58,7 +46,7 @@ function start() {
   audio.unlock();
   engine.reset();
   tricks.reset();
-  time = 0; at = 0; checkpoint = 0; wipeout = 0; countdown = 3; acc = 0;
+  time = 0; crashed = false; countdown = 3; acc = 0;
   mode = 'countdown';
   hud.hideMenu();
   hud.clear();
@@ -68,18 +56,9 @@ function start() {
 }
 
 function respawn() {
-  engine.reset(checkpoint / SAMPLES);
+  engine.respawn();
   tricks.bail();
-  wipeout = 0;
-  at = locate(engine.state().pos).index;
-}
-
-function crash() {
-  if (wipeout) return;
-  wipeout = 1.5;
-  tricks.bail();
-  audio.crash();
-  hud.toast('Wipeout!');
+  crashed = false;
 }
 
 function pause() {
@@ -89,7 +68,6 @@ function pause() {
   hud.menu('Paused', CONTROLS, [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
   return resume;
 }
-let resume;
 
 function finish() {
   mode = 'finished';
@@ -105,28 +83,31 @@ function finish() {
     [['Ride again', start], ['Main menu', toMenu]]);
 }
 
+// the engine respawns the bike by itself a few seconds after a crash
 function ride(c) {
-  engine.step(STEP, wipeout ? { steer: 0, throttle: 0, brake: 1, jump: false, lean: 0 } : c);
+  engine.step(STEP, c);
   time += STEP;
   const s = engine.state();
-  if (wipeout) {
-    if ((wipeout -= STEP) <= 0) respawn();
+  if (s.finished) return finish();
+  if (s.crashed) {
+    if (!crashed) {
+      tricks.bail();
+      audio.crash();
+      hud.toast('Wipeout!');
+    }
+    crashed = true;
     return;
   }
-  if (s.crashed) return crash();
-  const e = tricks.update(STEP, s.airborne, s.quat, c.grab);
-  if (e?.type === 'bail') return crash();
-  if (e?.type === 'land') {
+  crashed = false;
+  const e = tricks.update(STEP, s, c.grab);
+  if (e?.type === 'bail') {
+    audio.crash();
+    hud.toast('Bailed! Let go sooner');
+    respawn();
+  } else if (e?.type === 'land') {
     audio.land(e.points);
     if (e.points > 100) hud.toast(`${e.label}  +${e.points}`);
   }
-
-  let near = locate(s.pos, at - 10, at + 40);
-  if (near.dist > 30) near = locate(s.pos);
-  at = near.index;
-  if (near.dist > 60 || s.pos[1] < path[at][1] - 40) return respawn();
-  if (!s.airborne && near.dist < 8 && at - checkpoint > 30) checkpoint = at;
-  if (at >= SAMPLES - 1) finish();
 }
 
 let last = performance.now();
@@ -160,10 +141,10 @@ function frame(now) {
   const s = engine.state();
   audio.update(s.speed, s.airborne, mode === 'riding');
   if (mode === 'riding' || mode === 'countdown') {
-    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: at / SAMPLES, trick: s.airborne ? tricks.label : '' });
+    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick: s.airborne ? tricks.label : '' });
   }
   // extra fields let the renderer pose the rider
-  renderer.draw(dt, { ...s, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean, wipeout: wipeout > 0 });
+  renderer.draw(dt, { ...s, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
   requestAnimationFrame(frame);
 }
 
