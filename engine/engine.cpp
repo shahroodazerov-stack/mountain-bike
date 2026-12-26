@@ -87,7 +87,7 @@ double heightAt(double x, double z) {
 // ---- bike ----
 struct Bike {
   double x, y, z, vx, vy, vz, yaw, pitch, roll, charge, airTime, airYaw, airPitch, crashTime;
-  int air, crashed, finished, jumpHeld, steerHeld;
+  int air, crashed, finished, jumpHeld, steerHeld, leanHeld;
   double steer;  // eased stick position used on the ground
 } b;
 double out[20];
@@ -157,6 +157,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     double rate = fabs_(steer) > fabs_(b.steer) ? 9 : 16;
     b.steer += (steer - b.steer) * clamp(rate * dt, 0, 1);
     double turn = b.steer * clamp(grip * 1.2 / (v > 0.1 ? v : 0.1), 0, clamp(v * 0.5, 1, 2.2));
+    turn *= 1 + 0.9 * brake;  // trail braking swings the rear around
     b.yaw -= turn * dt;
 
     // tyres pull velocity toward the heading (or away from it when rolling back)
@@ -169,7 +170,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       double along = b.vx * fx + b.vz * fz;
       double accel = 0;
       if (along >= -0.5 && throttle > 0 && v < 13) accel += throttle * 4.5 * (1 - v / 13);
-      double drag = 0.004 * v * v + (off > 0 ? 1.8 : 0.12) + brake * 9 + fabs_(err) * 3;
+      double air = lean > 0 ? 0.004 - 0.0018 * lean : 0.004;  // weight forward tucks
+      double drag = air * v * v + (off > 0 ? 1.8 : 0.12) + brake * 9 + fabs_(err) * 3;
       double nv = v + (accel - drag) * dt;
       if (nv < 0) nv = 0;
       b.vx = -sin(dir) * nv;
@@ -197,6 +199,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       b.vy += hop - G * dt;
       b.y = ballistic;
       b.steerHeld = steer != 0;
+      b.leanHeld = lean != 0;
     } else {
       b.vy = (ground - b.y) / dt;
       b.y = ground;
@@ -219,6 +222,9 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     // steering held through take-off must be released once before it spins
     if (steer == 0) b.steerHeld = 0;
     if (b.steerHeld) steer = 0;
+    // same for lean, so tucking off a lip does not flip
+    if (lean == 0) b.leanHeld = 0;
+    if (b.leanHeld) lean = 0;
     double dyaw = -steer * 5.5 * dt, dp = -lean * 4.2 * dt;
     b.yaw += dyaw;
     b.airYaw += dyaw;
