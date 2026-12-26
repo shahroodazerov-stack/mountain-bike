@@ -11,8 +11,8 @@ double atan2(double, double);
 
 namespace {
 constexpr double PI = 3.14159265358979323846, G = 9.81;
-constexpr double LENGTH = 1500, HALF_W = 5, AXLE = 0.55;
-constexpr int MAX_OBS = 900, JUMPS = 20;
+constexpr double HALF_W = 5, AXLE = 0.55;
+constexpr int MAX_OBS = 4000, JUMPS = 42, DROPS = 8, WALLS = 6;
 
 double fabs_(double v) { return __builtin_fabs(v); }
 double sqrt_(double v) { return __builtin_sqrt(v); }
@@ -32,7 +32,8 @@ double rnd() {  // xorshift32, 0..1
 }
 
 // ---- world. s = distance down the course = -z ----
-double ph1, ph2, ph3;
+double ph1, ph2, ph3, courseLength = 1500;
+int njumps, ndrops;
 // each seed rides as one of three characters: flowing, tight and rocky, steep with big air
 struct Style { double slope, twist, jumpMin, jumpVar, rocks, treeStep; };
 constexpr Style STYLES[3] = {{0.19, 0.85, 0.8, 0.7, 0.12, 2.5},
@@ -41,7 +42,17 @@ constexpr Style STYLES[3] = {{0.19, 0.85, 0.8, 0.7, 0.12, 2.5},
 Style st = STYLES[0];
 enum { KICKER, TABLE, GAP };
 struct Jump { double s, h; int type; } jumps[JUMPS];
-struct Drop { double s, h; } drops[4];
+struct Drop { double s, h; } drops[DROPS];
+struct Wall { double s, side; } walls[WALLS];  // wooden wall rides on the outside of the sharpest bends
+int nwalls;
+double feat[(JUMPS + DROPS + WALLS) * 4];  // type (0 kicker, 1 table, 2 gap, 3 ledge, 4 wall), s, height, side
+bool woodJump(int i) { return i % 3 == 1; }
+// how far up wall w a point is: metres past the foot of the wall, 0 when not on it
+double onWall(const Wall& w, double s, double d, double& window) {
+  window = smooth(w.s - 20, w.s - 9, s) * (1 - smooth(w.s + 9, w.s + 20, s));
+  double e = d * w.side - 1.5;
+  return window > 0 && e > 0 ? e : 0;
+}
 double obs[MAX_OBS * 4];  // x, z, radius, type (0 tree, 1 rock)
 int nobs;
 
@@ -54,7 +65,8 @@ double centreCurve(double s) {  // second derivative, drives banking
 }
 double features(double s) {  // jumps and rollers on the trail
   double h = 0;
-  for (const Jump& j : jumps) {
+  for (int i = 0; i < njumps; i++) {
+    const Jump& j = jumps[i];
     double u = s - j.s;
     if (u < -8 || u > 14) continue;
     if (u < 0) h += j.h * (u + 8) * (u + 8) / 64;
@@ -73,8 +85,13 @@ double features(double s) {  // jumps and rollers on the trail
 double heightAt(double x, double z) {
   double s = -z, d = x - centre(s);
   double h = -st.slope * s - 4 * sin(s / 60 + ph3) + 4 * sin(ph3);
-  for (const Drop& k : drops) h -= k.h * smooth(k.s, k.s + 1.2, s);  // rock ledges
+  for (int i = 0; i < ndrops; i++) h -= drops[i].h * smooth(drops[i].s, drops[i].s + 1.2, s);  // rock ledges
   h -= clamp(centreCurve(s) * 16, -0.28, 0.28) * clamp(d, -7, 7);  // berms
+  for (int i = 0; i < nwalls; i++) {
+    double window, up = onWall(walls[i], s, d, window);
+    double rise = 0.12 * up * up;
+    h += window * (rise < 3.2 ? rise : 3.2);
+  }
   double e = fabs_(d) - HALF_W;
   h += features(s) * (1 - smooth(-1, 1, e));
   if (e > 0) {
@@ -93,6 +110,23 @@ struct Bike {
 } b;
 double out[28];
 
+int surfaceAt(double s, double d) {  // 0 dirt, 1 grass, 2 wood
+  for (int i = 0; i < nwalls; i++) {
+    double window;
+    if (onWall(walls[i], s, d, window) > 0.8 && window > 0.5 && fabs_(d) < 9) return 2;
+  }
+  if (fabs_(d) > HALF_W) return 1;
+  for (int i = 0; i < njumps; i++)
+    if (woodJump(i) && s > jumps[i].s - 8 && s < jumps[i].s + 0.5) return 2;
+  return 0;
+}
+
+// sideways slope of the ground under the bike, + when it rises to the right
+double bankAngle(double x, double z, double yaw) {
+  double rx = cos(yaw) * 0.3, rz = -sin(yaw) * 0.3;
+  return atan((heightAt(x + rx, z + rz) - heightAt(x - rx, z - rz)) / 0.6);
+}
+
 double slopePitch(double x, double z, double yaw) {
   double fx = -sin(yaw) * AXLE, fz = -cos(yaw) * AXLE;
   return atan((heightAt(x + fx, z + fz) - heightAt(x - fx, z - fz)) / (2 * AXLE));
@@ -109,8 +143,8 @@ void place(double s) {
 
 // back on the trail after a fall: rolling, and past any ditch you fell into
 void recover() {
-  double s = clamp(-b.z, 0, LENGTH - 5);
-  for (const Jump& j : jumps)
+  double s = clamp(-b.z, 0, courseLength - 5);
+  for (const Jump& j : jumps)  // unused slots are far behind the start
     if (j.type == GAP && s > j.s - 2 && s < j.s + 13) s = j.s + 13;
   int pumps = b.pumps;
   place(s);
@@ -141,7 +175,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       return;
     }
   }
-  if (-b.z >= LENGTH) {
+  if (-b.z >= courseLength) {
     b.finished = 1;
     throttle = 0;
     brake = 0.6;
@@ -189,7 +223,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       b.vz += fz * throttle * 4.5 * dt;
     }
 
-    double want = clamp(-atan(v * turn / G), -0.75, 0.75);
+    // lean into the turn, on top of the camber of berms and walls
+    double want = clamp(clamp(-atan(v * turn / G), -0.75, 0.75) + bankAngle(b.x, b.z, b.yaw), -1.1, 1.1);
     b.roll += (want - b.roll) * clamp(8 * dt, 0, 1);
 
     // hold jump to crouch, release to hop
@@ -312,34 +347,64 @@ void addObstacle(double s, double side, double r, int type) {
 }
 }  // namespace
 
-EXPORT("init") void init(unsigned seed) {
+EXPORT("init") void init(unsigned seed, int style, double length) {
   rng = seed * 2654435761u + 1;
   if (!rng) rng = 1;
   for (int i = 0; i < 8; i++) rnd();
-  st = STYLES[(seed - 1) % 3];
+  st = STYLES[style >= 0 && style < 3 ? style : (seed - 1) % 3];
+  courseLength = clamp(length, 600, 3000);
   ph1 = rnd() * 2 * PI;
   ph2 = rnd() * 2 * PI;
   ph3 = rnd() * 2 * PI;
-  for (int i = 0; i < JUMPS; i++)
+  njumps = (int)((courseLength - 100) / 70);
+  for (auto& j : jumps) j = {-1000, 0, TABLE};
+  for (int i = 0; i < njumps; i++)
     jumps[i] = {90 + i * 70 + rnd() * 25, st.jumpMin + rnd() * st.jumpVar, (int)(rnd() * 3)};
   jumps[0].type = TABLE;  // a friendly first one
-  for (int i = 0; i < 4; i++) {  // ledges halfway between two jumps
-    int j = 2 + i * 5;
-    drops[i] = {(jumps[j].s + jumps[j + 1].s) / 2, 0.9 + rnd() * 0.7};
+  ndrops = 0;
+  for (int j = 2; j + 1 < njumps && ndrops < DROPS; j += 5) {  // ledges halfway between two jumps
+    drops[ndrops++] = {(jumps[j].s + jumps[j + 1].s) / 2, 0.9 + rnd() * 0.7};
   }
   nobs = 0;
-  for (double s = -20; s < LENGTH + 80; s += st.treeStep) {
+  // pick the sharpest bends, well apart: about one every 500 m
+  nwalls = 0;
+  for (int i = 0; i < (int)(courseLength / 500) && i < WALLS; i++) {
+    double best = 0, at = 0;
+    for (double s = 160; s < courseLength - 80; s += 5) {
+      bool near = false;
+      for (int k = 0; k < nwalls; k++) near |= fabs_(walls[k].s - s) < 220;
+      if (!near && fabs_(centreCurve(s)) > best) best = fabs_(centreCurve(s)), at = s;
+    }
+    if (best > 0) walls[nwalls++] = {at, centreCurve(at) > 0 ? -1.0 : 1.0};
+  }
+  for (double s = -20; s < courseLength + 80; s += st.treeStep) {
     double side = rnd() < 0.5 ? -1 : 1;
     addObstacle(s, side * (HALF_W + 3 + rnd() * 28), 0.3 + rnd() * 0.25, 0);
-    if (rnd() < st.rocks) addObstacle(s + 1, -side * (HALF_W + 0.6 + rnd() * 3), 0.4 + rnd() * 0.5, 1);
+    if (rnd() < st.rocks) {
+      double offset = -side * (HALF_W + 0.6 + rnd() * 3), size = 0.4 + rnd() * 0.5, window;
+      bool blocked = false;
+      for (int i = 0; i < nwalls; i++) blocked |= onWall(walls[i], s + 1, offset, window) > 0;
+      if (!blocked) addObstacle(s + 1, offset, size, 1);
+    }
   }
   place(0);
 }
+EXPORT("features") double* featureList() {
+  int n = 0;
+  auto add = [&](double type, double s, double h, double side) {
+    feat[n++] = type, feat[n++] = s, feat[n++] = h, feat[n++] = side;
+  };
+  for (int i = 0; i < njumps; i++) add(jumps[i].type, jumps[i].s, jumps[i].h, woodJump(i));
+  for (int i = 0; i < ndrops; i++) add(3, drops[i].s, drops[i].h, 0);
+  for (int i = 0; i < nwalls; i++) add(4, walls[i].s, 3.2, walls[i].side);
+  return feat;
+}
+EXPORT("featureCount") int featureCount() { return njumps + ndrops + nwalls; }
 EXPORT("reset") void reset() { place(0); }
 EXPORT("respawn") void respawn() { recover(); }
 EXPORT("height") double height(double x, double z) { return heightAt(x, z); }
 EXPORT("centre") double centreX(double s) { return centre(s); }
-EXPORT("length") double length() { return LENGTH; }
+EXPORT("length") double length() { return courseLength; }
 EXPORT("halfWidth") double halfWidth() { return HALF_W; }
 EXPORT("obstacles") double* obstacles() { return obs; }
 EXPORT("obstacleCount") int obstacleCount() { return nobs; }
@@ -357,15 +422,14 @@ void step(double dt, double steer, double throttle, double brake, int jump, doub
 EXPORT("state") double* state() {
   double cy = cos(b.yaw / 2), sy = sin(b.yaw / 2), cp = cos(b.pitch / 2), sp = sin(b.pitch / 2),
          cr = cos(b.roll / 2), sr = sin(b.roll / 2);
-  double off = fabs_(b.x - centre(-b.z)) - HALF_W;
   double v[28] = {b.x, b.y, b.z,
                   // yaw (Y) * pitch (X) * roll (Z)
                   cy * sp * cr + sy * cp * sr, sy * cp * cr - cy * sp * sr,
                   cy * cp * sr - sy * sp * cr, cy * cp * cr + sy * sp * sr,
                   b.vx, b.vy, b.vz, sqrt_(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz),
                   (double)b.air, (double)b.crashed, (double)b.finished,
-                  clamp(-b.z / LENGTH, 0, 1), b.air ? b.airTime : 0, b.airYaw, b.airPitch,
-                  b.charge, (double)(off > 0), b.slip, (double)b.pumps, b.manual,
+                  clamp(-b.z / courseLength, 0, 1), b.air ? b.airTime : 0, b.airYaw, b.airPitch,
+                  b.charge, (double)surfaceAt(-b.z, b.x - centre(-b.z)), b.slip, (double)b.pumps, b.manual,
                   b.cvx, b.cvy, b.cvz, 0, 0};
   for (int i = 0; i < 28; i++) out[i] = v[i];
   return out;

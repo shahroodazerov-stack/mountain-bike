@@ -118,3 +118,26 @@ console.log('pump ok');
 const wheelie = await ride(() => ({ throttle: 1, lean: -1 }), 2);
 assert.ok(wheelie.manual > 0.3 && wheelie.surface === 'dirt', 'manual lifts');
 console.log('manual ok');
+
+// features line up with the terrain, and wall rides are rideable
+for (const seed of [1, 2, 3]) {
+  const e = await createEngine(seed);
+  const walls = e.features.filter((f) => f.type === 'wall');
+  assert.equal(walls.length, 3);
+  assert.equal(e.features.filter((f) => f.type === 'ledge').length, 4);
+  for (const w of walls) {
+    const [x] = e.trackPoint(w.s / e.length);
+    assert.ok(e.height(x + w.side * 6, -w.s) > e.height(x, -w.s) + 1.5, 'wall rises on its side');
+  }
+}
+console.log('features ok');
+
+// career stages: other seeds, styles and lengths
+for (const [seed, opts] of [[11, { style: 2, length: 600 }], [12, { style: 1, length: 3000 }], [0, {}]]) {
+  const e = await createEngine(seed, opts);
+  assert.equal(e.length, opts.length ?? 1500);
+  assert.ok(e.obstacles.some((o) => -o.z > e.length), 'scenery reaches the finish');
+  const r = drive(e, 500);
+  assert.ok(r.finishedAt && r.crashes <= 6, `stage ${seed} ${JSON.stringify(r)}`);
+}
+console.log('stages ok');
