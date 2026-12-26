@@ -21,20 +21,26 @@ export function createEnvironment(scene) {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = scene.environment = hdr;
     scene.environmentIntensity = 0.7;
-    fill.intensity = 0;
+    fill.intensity = 0.7;
   });
 
   // Two rings of ridges that travel with the camera.
   const ridges = new THREE.Group();
+  const rock = new THREE.Color(), snow = new THREE.Color(0xe8eef5);
   [[650, 0x6f88a0, 150], [850, 0x8fa6bc, 230]].forEach(([r, colour, tall], k) => {
     const geo = new THREE.CylinderGeometry(r, r, 1, 180, 1, true);
-    const p = geo.attributes.position;
+    const p = geo.attributes.position, colours = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const a = Math.atan2(p.getZ(i), p.getX(i));
       const h = 0.55 + 0.25 * Math.sin(a * 5 + k) + 0.13 * Math.sin(a * 13 + 2 * k) + 0.07 * Math.sin(a * 31);
-      p.setY(i, p.getY(i) > 0 ? tall * h - 40 : -500);
+      const top = p.getY(i) > 0;
+      p.setY(i, top ? tall * h - 40 : -500);
+      const c = rock.set(colour);
+      if (top) c.lerp(snow, THREE.MathUtils.smoothstep(h, 0.55, 0.9));
+      c.toArray(colours, i * 3);
     }
-    ridges.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colour, side: THREE.BackSide, fog: false })));
+    geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    ridges.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
   });
   scene.add(ridges);
 
