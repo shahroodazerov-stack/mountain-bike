@@ -155,6 +155,7 @@ function endReplay() {
   mode = 'finished';
   hud.clear();
   showResults();
+  hud.move(1); // on "Watch replay", so a late camera press cannot restart the run
 }
 
 // the recorded frame for this moment and the camera to film it with
