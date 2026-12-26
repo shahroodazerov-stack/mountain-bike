@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { deckTest } from './features.js';
+import { biomeOf } from './biome.js';
 
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
 const SEGMENT = 80; // metres of course per instanced batch, so off-screen scenery is culled
@@ -115,6 +116,8 @@ async function loadVariants(name) {
 export function createScenery(engine, trail) {
   const group = new THREE.Group();
   const onDeck = deckTest(engine);
+  const biome = biomeOf(engine);
+  const tinted = (mat, rgb) => { mat.color.multiply(new THREE.Color(...rgb)); return mat; };
   const ground = (x, z) => engine.height(x, z);
 
   // Collidable trees and rocks come from the engine; decorative forest only starts beyond the crash limit (45 m).
@@ -123,7 +126,8 @@ export function createScenery(engine, trail) {
   const decor = [];
   for (let z = 30; z > -engine.length - 90; z -= 3.2) {
     for (const side of [-1, 1]) {
-      decor.push({ x: trail.centre(z) + side * (47 + rnd() * 24), z: z + rnd() * 3, radius: 0.3 });
+      const tree = { x: trail.centre(z) + side * (47 + rnd() * 24), z: z + rnd() * 3, radius: 0.3 };
+      if (rnd() < biome.forest) decor.push(tree);
     }
   }
 
@@ -134,7 +138,14 @@ export function createScenery(engine, trail) {
   });
   // Keep the authored outward normals on back faces too.
   needles.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader
+    s.uniforms.uSnow = { value: biome.snow };
+    s.fragmentShader = 'uniform float uSnow;\n' + s.fragmentShader
+      // soft clumps of snow caught on the branches (value noise over the card)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 cell = floor(vMapUv * 12.0), f = fract(vMapUv * 12.0); f = f * f * (3.0 - 2.0 * f);
+        vec4 h = fract(sin(vec4(dot(cell, vec2(12.9, 78.2))) + vec4(0.0, 12.9, 78.2, 91.1)) * 43758.5);
+        float clump = mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.7, 0.76, 0.85), uSnow * 0.8 * smoothstep(0.5, 0.75, clump));`)
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
       // dissolve when the camera pushes into a tree, so the rider stays visible
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < 3.5) discard;');
@@ -152,19 +163,20 @@ export function createScenery(engine, trail) {
   const shade = new THREE.Color();
   const green = (it) => {
     const h = Math.abs(Math.sin(it.x * 12.9 + it.z * 78.2) * 43758.5) % 1;
-    return h > 0.94 ? shade.setRGB(2.6, 1.5, 0.45) : shade.setRGB(0.75 + h * 0.6, 0.8 + h * 0.35, 0.8);
+    const [r, g, b] = biome.needle;
+    return h > 1 - biome.gold ? shade.setRGB(2.6, 1.5, 0.45) : shade.setRGB((0.75 + h * 0.6) * r, (0.8 + h * 0.35) * g, 0.8 * b);
   };
   batches(group, trees, foliageGeometry(9, 6), needles, crown, true, 430, green);
   batches(group, decor, foliageGeometry(5, 5), needles, crown, false, 430, green);
 
   // Crags among the far forest, beyond the crash limit, sunk into the slope.
   const crags = [];
-  for (let z = -20; z > -engine.length - 90; z -= 36) {
+  for (let z = -20; z > -engine.length - 90; z -= biome.cragEvery) {
     const side = rnd() < 0.5 ? -1 : 1, cz = z - rnd() * 30;
     crags.push({ x: trail.centre(cz) + side * (52 + rnd() * 10), z: cz, s: rnd() });
   }
   loadVariants('cliff').then(([{ geo, mat }]) => {
-    batches(group, crags, geo, mat, (o, it) => {
+    batches(group, crags, geo, tinted(mat, biome.crag), (o, it) => {
       const r = 7 + it.s * 7;
       o.position.set(it.x, ground(it.x, it.z) - r * 0.25, it.z);
       o.rotation.y = it.s * 40;
@@ -188,7 +200,7 @@ export function createScenery(engine, trail) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal *= faceDirection;');
   };
-  batches(group, plants(20000, 5.6, 22), tuft, grass, (o, it) => {
+  batches(group, plants(20000 * biome.tufts, 5.6, 22), tuft, tinted(grass, biome.tuft), (o, it) => {
     o.position.set(it.x, ground(it.x, it.z) - 0.04, it.z);
     o.rotation.y = it.s * 40;
     o.scale.setScalar(0.5 + it.s * 0.7);
@@ -199,7 +211,7 @@ export function createScenery(engine, trail) {
     const z = 20 - rnd() * (engine.length + 60);
     return { x: trail.centre(z) + (rnd() * 2 - 1) * engine.trackHalfWidth, z, s: rnd() };
   }).filter((p) => !onDeck(p.x, p.z));
-  batches(group, grit, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x8a7862, flatShading: true }),
+  batches(group, grit, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: new THREE.Color(biome.dust).multiplyScalar(0.8), flatShading: true }),
     (o, it) => {
       o.position.set(it.x, ground(it.x, it.z), it.z);
       o.rotation.y = it.s * 40;
@@ -208,7 +220,7 @@ export function createScenery(engine, trail) {
 
   // Wildflowers in loose drifts.
   const bloom = new THREE.CircleGeometry(1, 6).rotateX(-Math.PI / 2);
-  const flowers = plants(350, 6, 20).flatMap((p) => Array.from({ length: 8 }, () =>
+  const flowers = plants(biome.flowers ? 350 : 0, 6, 20).flatMap((p) => Array.from({ length: 8 }, () =>
     ({ x: p.x + rnd() * 2.4 - 1.2, z: p.z + rnd() * 2.4 - 1.2, s: rnd(), hue: p.s })));
   batches(group, flowers, bloom, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), (o, it) => {
     o.position.set(it.x, ground(it.x, it.z) + 0.14 + it.s * 0.14, it.z);
@@ -223,11 +235,11 @@ export function createScenery(engine, trail) {
       o.scale.setScalar(scale(it));
     }, false, 45); // the heaviest triangles in the scene, and specks beyond this
   });
-  loadVariants('fern_02').then((v) => scatter(plants(1800, 6, 26), v, (p) => 0.45 + p.s * 0.45));
-  loadVariants('shrub_03').then((v) => scatter(plants(700, 6.5, 30), v, (p) => 0.3 + p.s * 0.35));
+  loadVariants('fern_02').then((v) => scatter(plants(1800 * biome.plants, 6, 26), v, (p) => 0.45 + p.s * 0.45));
+  loadVariants('shrub_03').then((v) => scatter(plants(700 * biome.plants, 6.5, 30), v, (p) => 0.3 + p.s * 0.35));
 
   loadVariants('rock_moss_set_01').then((variants) => variants.forEach((v, k) => {
-    batches(group, rocks.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
+    batches(group, rocks.filter((_, i) => i % variants.length === k), v.geo, tinted(v.mat, biome.stone), (o, it) => {
       // Footprint = collision radius, top about one radius above ground (matches the engine).
       o.position.set(it.x, ground(it.x, it.z) - it.radius * 0.15, it.z);
       o.rotation.y = it.x * 5;

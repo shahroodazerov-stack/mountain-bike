@@ -8,7 +8,8 @@ import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
 import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow } from './effects.js';
+import { biomeOf } from './biome.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids } from './effects.js';
 
 export function createRenderer(canvas, engine, colours) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -27,8 +28,8 @@ export function createRenderer(canvas, engine, colours) {
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
 
-  const bike = createBike(engine), dust = createDust(), streaks = createStreaks(), landing = createLandingShadow(engine);
-  scene.add(bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
+  const bike = createBike(engine), dust = createDust(biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
+  scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
 
@@ -63,6 +64,7 @@ export function createRenderer(canvas, engine, colours) {
         bike.update(dt, s);
         drawGhost(dt, s.ghost, bike.focus);
         landing.update(s);
+        skids.update(s);
         dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
         chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
         streaks.update(dt, s.speed, chase.camera);

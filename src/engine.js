@@ -24,6 +24,8 @@
 //   s = metres down the course (z = -s). Kickers, tables and gaps: ramp is s-8..s, lip at s.
 //   wood: build that ramp from planks. Walls: wooden wall ride, s is its middle (about s-20..s+20),
 //   side -1 left / +1 right, rising from 1.5 m off centre. Geometry is already in height().
+// engine.lines: narrow shortcuts across bends [{from, to, halfWidth, x(s)}], s in from..to, with a
+//   kicker halfway. Paint them as trail; state().surface is 'dirt' on them.
 // trackPoint(t), t 0..1: centre line, start to finish.
 import wasmBase64 from './engine.wasm.js';
 
@@ -43,17 +45,23 @@ export async function createEngine(seed = 1, { style, length: stageLength = 1500
     x: o[i * 4], z: o[i * 4 + 1], radius: o[i * 4 + 2], type: o[i * 4 + 3] ? 'rock' : 'tree',
   }));
 
-  const names = ['kicker', 'table', 'gap', 'ledge', 'wall'];
+  const names = ['kicker', 'table', 'gap', 'ledge', 'wall', 'line'];
   const f = new Float64Array(w.memory.buffer, w.features(), w.featureCount() * 4);
   const features = Array.from({ length: w.featureCount() }, (_, i) => {
     const [type, d, height, side] = f.subarray(i * 4, i * 4 + 4);
     const wall = type === 4;
+    if (type === 5) return { type: 'line', s: d, height: 0, length: height, wood: false, side: 0 };
     return { type: names[type], s: d, height, wood: wall || (type < 3 && !!side), side: wall ? side : 0 };
   });
+
+  const lines = features.filter((f) => f.type === 'line').map(({ s: from, length: span }, i) => (
+    { from, to: from + span, halfWidth: 2.2, x: (d) => w.lineX(i, d) }
+  ));
 
   return {
     length,
     features,
+    lines,
     seed,
     style: styleIndex, // 0 flowing, 1 tight and rocky, 2 steep
     trackHalfWidth: w.halfWidth(),
