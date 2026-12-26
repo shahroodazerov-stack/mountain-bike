@@ -6,7 +6,7 @@ export function createChaseCamera(engine) {
   const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 2000);
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
-  let t = 0, roll = 0, started = false;
+  let t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0;
   return {
     camera,
     update(dt, s) {
@@ -26,6 +26,17 @@ export function createChaseCamera(engine) {
       if (snap) camera.position.copy(want);
       else camera.position.lerp(want, 1 - Math.exp(-9 * dt));
       const shake = s.airborne ? 0 : rush ** 2 * 0.022;
+      // Landing thump: the camera drops and springs back, harder after longer air.
+      if (s.airborne) airFor += dt;
+      else {
+        if (airFor > 0.25) dipV = -Math.min(airFor, 1.5) * 2.2;
+        airFor = 0;
+      }
+      const h = Math.min(dt, 1 / 30); // keep the spring stable on slow frames
+      dipV += (-dip * 140 - dipV * 14) * h;
+      dip += dipV * h;
+      camera.position.y += dip - (camera.userData.dip ?? 0); // applied as a change, so the follow lerp doesn't pile it up
+      camera.userData.dip = dip;
       camera.position.x += Math.sin(t * 47) * shake;
       camera.position.y += Math.sin(t * 61) * shake;
       camera.lookAt(look.fromArray(s.pos).addScaledVector(dir, 3).addScaledVector(UP, 0.8));

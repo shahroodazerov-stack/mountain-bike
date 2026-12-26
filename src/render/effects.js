@@ -140,3 +140,30 @@ export function createResolutionGuard(gl) {
     return true; // caller resizes the drawing buffer
   };
 }
+
+// Orange chevrons painted on the run-in to every sharp drop (kicker, gap or ledge), since the lip hides it.
+export function createLipMarkers(engine) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.strokeStyle = '#ff6a1a'; g.lineWidth = 26;
+  g.beginPath(); g.moveTo(16, 108); g.lineTo(128, 30); g.lineTo(240, 108); g.stroke(); // canvas top = downhill
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.MeshLambertMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  const group = new THREE.Group();
+  const at = (s) => engine.trackPoint(s / engine.length);
+  for (let s = 40; s < engine.length - 5; s += 0.5) {
+    if (at(s + 1.2)[1] - at(s)[1] > -0.85) continue;
+    for (const back of [13, 9, 5]) {
+      const [x, , z] = at(s - back);
+      const geo = new THREE.PlaneGeometry(3, 1.6, 6, 6).rotateX(-Math.PI / 2).translate(x, 0, z);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, engine.height(p.getX(i), p.getZ(i)) + 0.04);
+      geo.computeVertexNormals();
+      group.add(new THREE.Mesh(geo, material));
+    }
+    s += 20;
+  }
+  return group;
+}

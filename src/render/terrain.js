@@ -54,13 +54,13 @@ function groundMaterial(anisotropy) {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float aTrail; varying float vTrail; varying float vUp; varying vec3 vPos;`)
+        attribute float aTrail; attribute float aCrest; varying float vCrest; varying float vTrail; varying float vUp; varying vec3 vPos;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vTrail = aTrail; vUp = normal.y; vPos = position;`);
+        vTrail = aTrail; vCrest = aCrest; vUp = normal.y; vPos = position;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap;
-        varying float vTrail; varying float vUp; varying vec3 vPos;
+        varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -79,6 +79,10 @@ function groundMaterial(anisotropy) {
         col *= 1.0 - 0.3 * onTrail * smoothstep(0.5, 0.85, noise(vPos.xz / 3.5));
         col *= 1.0 + 0.22 * onTrail * (noise(vec2(vPos.x * 3.0, vPos.z * 0.35)) - 0.5);
         col *= 1.0 - 0.25 * onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
+        // pale packed lips and shaded hollows so jumps read from a distance
+        col *= 1.0 + onTrail * (vCrest > 0.0 ? 0.55 : 0.35) * vCrest;
+        // ledge faces and gap walls show bare rock, so drops are unmistakable
+        col = mix(col, rock * 0.8, onTrail * (1.0 - smoothstep(0.66, 0.8, vUp)));
         diffuseColor.rgb *= col;`);
   };
   return mat;
@@ -101,7 +105,7 @@ export function createTerrain(engine, trail, anisotropy) {
     const geo = new THREE.PlaneGeometry(full, full, cells + 2, cells + 2).rotateX(-Math.PI / 2)
       .translate(cx + CHUNK / 2, 0, cz + CHUNK / 2);
     const p = geo.attributes.position, uv = geo.attributes.uv, n = geo.attributes.normal;
-    const d = new Float32Array(p.count);
+    const d = new Float32Array(p.count), crest = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
       const rx = p.getX(i), rz = p.getZ(i), e = 0.4;
       const x = clamp(rx, cx, cx + CHUNK), z = clamp(rz, cz, cz + CHUNK);
@@ -113,9 +117,15 @@ export function createTerrain(engine, trail, anisotropy) {
       const len = Math.hypot(nx, 2 * e, nz);
       n.setXYZ(i, nx / len, (2 * e) / len, nz / len);
       d[i] = trail.distance(x, z);
+      // Height above the average 3 m up and down the hill: + on jump lips, - in hollows.
+      if (d[i] < REACH) {
+        const c = engine.height(x, z) - (engine.height(x, z + 3) + engine.height(x, z - 3)) / 2;
+        crest[i] = clamp(c * 2.2, -1, 1);
+      }
       uv.setXY(i, x / 4, -z / 4);
     }
     geo.setAttribute('aTrail', new THREE.BufferAttribute(d, 1));
+    geo.setAttribute('aCrest', new THREE.BufferAttribute(crest, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
