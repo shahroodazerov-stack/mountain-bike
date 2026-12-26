@@ -10,6 +10,9 @@ const LOOKS = [
 
 const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a };
 
+// engine.wet: a low grey ceiling in place of whatever the biome's sky was, and the fog closes in.
+const RAIN = { sky: 'mist', dim: 0.42, haze: 0x6f7a84, near: 14, far: 230, sun: 0xc8d4e0, power: 0.8, fill: 0.65, ridges: [0x55626c, 0x6d7983], snow: 0xa4adb4 };
+
 function stars() {
   const pos = new Float32Array(1800 * 3);
   for (let i = 0; i < 1800; i++) {
@@ -107,8 +110,9 @@ function mountains(look) {
 }
 
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
-export function createEnvironment(scene, style = 0, night = false) {
-  const look = night ? NIGHT : LOOKS[style] ?? LOOKS[0];
+export function createEnvironment(scene, style = 0, night = false, wet = false) {
+  const day = LOOKS[style] ?? LOOKS[0];
+  const look = night ? (wet ? { ...NIGHT, far: 150 } : NIGHT) : wet ? { ...day, ...RAIN } : day;
   scene.background = new THREE.Color(look.haze);
   scene.fog = new THREE.Fog(look.haze, look.near, look.far);
   const sun = new THREE.DirectionalLight(look.sun, look.power);
@@ -121,9 +125,9 @@ export function createEnvironment(scene, style = 0, night = false) {
   const fill = new THREE.HemisphereLight(night ? 0x3a5080 : 0xcfe4ff, night ? 0x1a1a20 : 0x4a4030, night ? 1.6 : 0.5);
   scene.add(sun, sun.target, fill);
 
-  const sky = night ? stars() : null;
-  if (night) scene.add(sky);
-  else new HDRLoader().setDataType(THREE.FloatType).load(`${import.meta.env.BASE_URL}assets/sky/${look.sky}.hdr`, (hdr) => {
+  const sky = night && !wet ? stars() : null; // no stars through cloud
+  if (sky) scene.add(sky);
+  if (!night) new HDRLoader().setDataType(THREE.FloatType).load(`${import.meta.env.BASE_URL}assets/sky/${look.sky}.hdr`, (hdr) => {
     findSun(hdr.image, sunDir);
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = scene.environment = hdr;

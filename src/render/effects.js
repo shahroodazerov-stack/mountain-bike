@@ -361,3 +361,37 @@ export function createBalloons() {
     },
   };
 }
+
+// Rain: short falling streaks in a box that follows the camera. One draw call.
+export function createRain(night) {
+  const DROPS = 2200, pos = new Float32Array(DROPS * 6), tail = new Float32Array(DROPS * 2);
+  for (let i = 0; i < DROPS; i++) {
+    const p = [Math.random(), Math.random(), Math.random()];
+    pos.set([...p, ...p], i * 6);
+    tail[i * 2 + 1] = 1;
+  }
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('tail', new THREE.BufferAttribute(tail, 1));
+  const uniforms = { time: { value: 0 }, eye: { value: new THREE.Vector3() }, colour: { value: new THREE.Color(night ? 0x5a6a80 : 0xc4d2e0) } };
+  const lines = new THREE.LineSegments(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms,
+    vertexShader: `uniform float time; uniform vec3 eye; attribute float tail; varying float vA;
+      void main() {
+        vec3 box = vec3(30.0, 16.0, 30.0);
+        vec3 p = position * box + vec3(0.0, -time * (14.0 + position.x * 5.0), 0.0);
+        p = mod(p - eye + box * 0.5, box) - box * 0.5 + eye;
+        p += vec3(-0.06, 0.55, 0.0) * tail; // slanted by the wind
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        vA = (1.0 - tail * 0.8) * smoothstep(0.8, 2.0, -mv.z) * (1.0 - smoothstep(9.0, 15.0, -mv.z));
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 colour; varying float vA;
+      void main() { gl_FragColor = vec4(colour, vA * 0.55);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  lines.frustumCulled = false;
+  return {
+    object: lines,
+    update(dt, camera) { uniforms.time.value += dt; uniforms.eye.value.copy(camera.position); },
+  };
+}
