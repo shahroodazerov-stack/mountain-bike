@@ -24,5 +24,7 @@ Licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded th
 | models/bike.glb | ["Mountainbike" by lessers91](https://sketchfab.com/3d-models/90ed20a578854f30940265b23a5bdee1) | split into moving parts, textures baked to vertex colours, simplified, cables and spokes removed |
 | models/rider.glb | ["[Sarah] Female Character" by Voogiefab](https://sketchfab.com/3d-models/6c71840197aa4c418126c40d87e2e622) | textures resized to WebP; posed in code |
 | models/helmet.glb | ["Full Face MTB Helmet" by chett33](https://sketchfab.com/3d-models/2b0bb690bbca4453b6d385e4ee0f3294) | simplified, textures resized |
+| models/cliff.glb | ["Granite Cliff" by nathanmlange](https://sketchfab.com/3d-models/c6283febc8a845eeb9c0ef439fd03729) | simplified, textures resized |
+| textures/pine_branch.png | ["Pine Tree" by onkelg](https://sketchfab.com/3d-models/85770f3c938b400090b4eee95f592279) | branches rendered to a flat texture |
 
-Terrain, trees and effects are generated in code (src/render/).
+Terrain, tree shapes and effects are generated in code (src/render/).
