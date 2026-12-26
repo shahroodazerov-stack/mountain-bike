@@ -73,7 +73,7 @@ export function createProps(engine, trail, biomeIndex, night = false) {
   }
 
   if (biomeIndex === 2) { // canyon
-    place('cactus', scatter(220, 8, 22, 2.4, 5));
+    place('cactus', scatter(220, 8, 22, 2.4, 5), { tint: 0x7fa866 }); // the texture alone is chalky
     place('deadtree', scatter(45, 10, 24, 2, 4), { sink: 0.08 });
   } else {
     place('stump', scatter(90, 8, 20, 0.45, 0.8), { sink: 0.2, range: 80 });
