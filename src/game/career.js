@@ -44,6 +44,12 @@ export function reputation() {
   return { points, rank: RANKS.findLast(([min]) => points >= min)[1] };
 }
 
+// Paint for the rider style screen: [name, hex (null keeps the model's own), stars needed]
+export const PAINT = {
+  jersey: [['Team', null, 0], ['Racing red', 0xc8202c, 0], ['Forest', 0x1f7a44, 3], ['Sky', 0x2b8fe0, 8], ['Violet', 0x7a3fd1, 16], ['Gold', 0xd9a520, 28]],
+  frame: [['Factory', null, 0], ['Black', 0x181a1c, 0], ['Orange', 0xff6a13, 3], ['Lime', 0x86d81f, 8], ['White', 0xe8e8e8, 16], ['Gold', 0xd9a520, 28]],
+};
+
 // Lifetime totals and records, updated once per run that reaches an end.
 export const stats = () => ({ runs: 0, finishes: 0, crashes: 0, distance: 0, gaps: 0, tricks: 0, topSpeed: 0, longestAir: 0, combo: 0, bestJump: 0, ...load('stats') });
 export function addStats(run, distance) {

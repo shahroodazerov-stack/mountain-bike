@@ -19,15 +19,18 @@ const wanted = new URLSearchParams(location.search).get('stage');
 const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
 const engine = await createEngine(stage.seed, { length: stage.length });
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
-const renderer = createRenderer(document.getElementById('game'), engine);
+const canvas = document.getElementById('game');
+const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame });
+const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
 const input = createInput();
 const tricks = createTricks();
 const coach = createCoach();
 const stunts = createStunts(engine);
 const audio = createAudio(stage.seed);
 const hud = createHud();
-const screens = createScreens({ hud, audio, input, stage, start });
+const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
+let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
@@ -103,12 +106,31 @@ function fall(message) {
   hud.big('RUN OVER');
 }
 
-function pause() {
-  const from = mode;
+function pause(from = mode) {
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], ['Photo mode', () => photoMode(from)], ['Restart run', start], ['Quit to menu', toMenu]]);
   return resume;
+}
+
+// the run is frozen; steer turns the camera, lean tilts it, pedal and brake zoom
+function photoMode(from) {
+  mode = 'photo';
+  shot = { yaw: 0.6, pitch: 0.15, dist: 4 };
+  leavePhoto = () => { hud.clear(); hud.showRide(true); pause(from); };
+  hud.hideMenu();
+  hud.showRide(false);
+  hud.clear();
+  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : 'Steer, tuck and pedal keys move. Enter saves, Esc leaves');
+}
+
+function savePhoto() {
+  canvas.toBlob((blob) => {
+    if (!blob) return hud.toast('Could not save the photo');
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `ridgefall-${stage.key}-${Math.round(time)}s.png` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
 }
 
 function finish() {
@@ -226,6 +248,10 @@ function frame(now) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
     else if (a === 'restart' && mode !== 'menu') start();
+    else if (mode === 'photo') {
+      if (a === 'pause' || a === 'back') leavePhoto();
+      else if (a === 'confirm') snap = true;
+    }
     else if (mode === 'riding' || mode === 'countdown') {
       if (a === 'pause') resume = pause();
       else if (a === 'respawn' && mode === 'riding' && !crashed && !bail) {
@@ -257,6 +283,12 @@ function frame(now) {
   if (mode === 'finishing' && (finishing -= dt) <= 0) finish();
   if (mode === 'finishing' || mode === 'finished') engine.step(dt, {}); // roll out past the line
 
+  if (mode === 'photo') {
+    shot.yaw += c.steer * dt * 2;
+    shot.pitch = Math.max(-0.1, Math.min(1.3, shot.pitch + c.lean * dt));
+    shot.dist = Math.max(1.5, Math.min(12, shot.dist + (c.brake - c.throttle) * dt * 4));
+  }
+
   const s = engine.state();
   if (mode === 'riding') checkGoals();
   audio.update(s, c, mode === 'riding', tricks.chain);
@@ -270,7 +302,8 @@ function frame(now) {
     hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
-  renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean, ghost: rival });
+  renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean, ghost: rival, photo: mode === 'photo' ? shot : hud.peeking() ? PREVIEW : null });
+  if (snap) { snap = false; savePhoto(); } // same task as the render, so the buffer is still there
   requestAnimationFrame(frame);
 }
 

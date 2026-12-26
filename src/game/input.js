@@ -45,8 +45,10 @@ export function createInput(target = window) {
 
   return {
     capture(take) { capture = take; },
+    padded: false, // a gamepad was in use at the last poll
     poll() {
       const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.mapping === 'standard');
+      this.padded = !!pad;
       const b = pad ? pad.buttons.map((x) => x.value) : [];
       if (pad) { // left stick moves menu focus like the d-pad
         b[12] ||= pad.axes[1] < -0.6 ? 1 : 0;
