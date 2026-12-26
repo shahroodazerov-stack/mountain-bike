@@ -86,7 +86,7 @@ function foliageGeometry(tiers, cards) {
 function batches(group, items, geometry, material, place, shadow, range = 430, tint) {
   const bySegment = new Map();
   for (const it of items) {
-    const k = Math.floor(it.z / SEGMENT);
+    const k = Math.floor(it.z / (range < 100 ? SEGMENT / 2 : SEGMENT)); // short-range things cull in smaller pieces
     if (!bySegment.has(k)) bySegment.set(k, []);
     bySegment.get(k).push(it);
   }
@@ -217,7 +217,7 @@ export function createScenery(engine, trail) {
       o.position.set(it.x, ground(it.x, it.z) - 0.03, it.z);
       o.rotation.y = it.s * 40;
       o.scale.setScalar(scale(it));
-    }, false, 70);
+    }, false, 45); // the heaviest triangles in the scene, and specks beyond this
   });
   loadVariants('fern_02').then((v) => scatter(plants(1800, 6, 26), v, (p) => 0.45 + p.s * 0.45));
   loadVariants('shrub_03').then((v) => scatter(plants(700, 6.5, 30), v, (p) => 0.3 + p.s * 0.35));
