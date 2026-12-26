@@ -39,12 +39,15 @@ export function createDust() {
     update(dt, s, viewportHeight) {
       material.uniforms.scale.value = viewportHeight;
       at.set(0, 0.08, 0.6).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });
-      if (!s.airborne && s.speed > 3) {
-        carry += dt * Math.min(s.speed, 20) * 5;
+      // wood throws nothing up, grass little and greener; a drift sprays more
+      const wood = s.surface === 'wood';
+      material.uniforms.colour.value.setHex(s.surface === 'grass' ? 0x7d7f4e : 0x9a7b5c);
+      if (!s.airborne && !wood && s.speed > 3) {
+        carry += dt * Math.min(s.speed, 20) * (s.surface === 'grass' ? 2 : 5) * (1 + Math.min(Math.abs(s.slip ?? 0) * 6, 3));
         emit(carry | 0, 1.4, 1.6, s.vel);
         carry %= 1;
       }
-      if (wasAir && !s.airborne) emit(60, 5, 2.2, s.vel);
+      if (wasAir && !s.airborne && !wood) emit(60, 5, 2.2, s.vel);
       wasAir = s.airborne;
       for (let i = 0; i < MAX; i++) {
         age[i] += dt;
@@ -205,6 +208,43 @@ export function createLandingShadow(engine) {
         p.setXYZ(i, x, engine.height(x, z) + 0.05, z);
       }
       p.needsUpdate = true;
+    },
+  };
+}
+
+// Tyre marks left on the ground while drifting: a ring buffer of short dark strips.
+export function createSkids(engine) {
+  const SEGMENTS = 500, pos = new Float32Array(SEGMENTS * 12), index = [];
+  for (let i = 0; i < SEGMENTS; i++) index.push(...[0, 1, 2, 2, 1, 3].map((k) => i * 4 + k));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setIndex(index);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color: 0x1d130a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -4,
+  }));
+  mesh.frustumCulled = false;
+  const rear = new THREE.Vector3(), last = new THREE.Vector3(), across = new THREE.Vector3(), q = new THREE.Quaternion();
+  let next = 0, drawing = false;
+  return {
+    object: mesh,
+    update(s) {
+      const on = !s.airborne && !s.crashed && s.speed > 4 && Math.abs(s.slip ?? 0) > 0.12 && s.surface !== 'wood';
+      if (!on) { drawing = false; return; }
+      rear.set(0, 0, 0.55).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });
+      const gap = last.distanceTo(rear);
+      if (!drawing || gap > 3) { last.copy(rear); drawing = true; return; }
+      if (gap < 0.3) return;
+      across.set(rear.z - last.z, 0, last.x - rear.x).normalize().multiplyScalar(0.05);
+      let o = next * 12;
+      for (const p of [last, rear]) for (const side of [1, -1]) {
+        const x = p.x + across.x * side, z = p.z + across.z * side;
+        pos.set([x, engine.height(x, z) + 0.02, z], o);
+        o += 3;
+      }
+      next = (next + 1) % SEGMENTS;
+      geo.attributes.position.needsUpdate = true;
+      last.copy(rear);
     },
   };
 }
