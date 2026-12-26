@@ -184,7 +184,7 @@ function buildRider(dress, look) {
 
 // `ghost`: a material that replaces every surface, for the translucent best-run rider.
 export function createBike(engine, ghost) {
-  const look = { jersey: { value: new THREE.Vector4() }, frame: { value: new THREE.Vector4() } };
+  const look = { jersey: { value: new THREE.Vector4(0, 0, 0, 0) }, frame: { value: new THREE.Vector4(0, 0, 0, 0) } };
   const dress = (o) => o.traverse((m) => {
     if (!m.isMesh) return;
     if (ghost) m.material = ghost;
@@ -200,7 +200,7 @@ export function createBike(engine, ghost) {
 
   const hip = V(0, 1.08, 0.2), neck = V(0, 1.45, -0.1);
   const hands = [V(0, 0, 0), V(0, 0, 0)], feet = [V(0, 0, 0), V(0, 0, 0)];
-  const ease = { table: 0, nofoot: 0, nohand: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, travelF: 0, travelR: 0 };
+  const ease = { table: 0, nofoot: 0, nohand: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
   const rag = { pos: V(0, 0, 0), vel: V(0, 0, 0), axis: V(1, 0, 0), angle: 0, spin: 0, start: new THREE.Quaternion() };
   const focus = V(0, 0, 0), tmp = V(0, 0, 0), RAG_HIP = V(0, 1.08, 0.2);
   let pedal = 0, wasAir = false, airFor = 0, t = 0;
@@ -270,6 +270,10 @@ export function createBike(engine, ghost) {
       to('crouch', Math.max(s.charge || 0, s.airborne ? 0.35 : 0));
       to('steer', s.steer || 0);
       to('manual', s.manual > 0 && !s.airborne ? 1 : 0);
+      to('tuck', !s.airborne && s.lean > 0 ? s.lean : 0);
+      // a drift puts the inside foot out: -1 left, +1 right
+      to('foot', !s.airborne && Math.abs(s.slip ?? 0) > 0.16 ? Math.sign(s.steer || 0) : 0);
+      to('cheer', s.finished ? 1 : 0);
       const fresh = s.crashed && !ease.crash;
       ease.crash = s.crashed ? ease.crash + dt : 0;
 
@@ -311,8 +315,8 @@ export function createBike(engine, ghost) {
       // Body english: hips swing out, shoulders dip into the turn; back off the rear in a manual.
       const sway = s.airborne ? 0 : ease.steer;
       const bob = !s.airborne && s.speed > 0.5 && s.speed < 8 ? Math.sin(pedal * 2) * 0.012 : 0;
-      hip.set(-ease.table * 0.22 - sway * 0.07, 1.08 - low + bob - ease.manual * 0.08, 0.2 + ease.crouch * 0.05 + ease.manual * 0.2);
-      neck.set(-ease.table * 0.1 + sway * 0.06, 1.45 - low * 1.2 + bob + ease.nohand * 0.12, -0.1 + ease.nohand * 0.14 + ease.manual * 0.14);
+      hip.set(-ease.table * 0.22 - sway * 0.07, 1.08 - low + bob - ease.manual * 0.08 - ease.tuck * 0.06, 0.2 + ease.crouch * 0.05 + ease.manual * 0.2 + ease.tuck * 0.06);
+      neck.set(-ease.table * 0.1 + sway * 0.06, 1.45 - low * 1.2 + bob + ease.nohand * 0.12 - ease.tuck * 0.17 + ease.cheer * 0.1, -0.1 + ease.nohand * 0.14 + ease.manual * 0.14 - ease.tuck * 0.1 + ease.cheer * 0.1);
       root.updateMatrixWorld(true);
       r.rider.updateMatrixWorld(true);
       [-1, 1].forEach((side, i) => {
@@ -320,11 +324,13 @@ export function createBike(engine, ghost) {
         b.steer.localToWorld(hands[i].set(side * 0.33, 1.02, -0.3).sub(HEAD));
         r.rider.worldToLocal(hands[i]);
         hands[i].lerp(tmp.set(side * 0.8, 1.55, -0.05), ease.nohand);
+        if (side > 0) hands[i].lerp(tmp.set(0.4, 2.05, 0), ease.cheer); // fist up over the line
         const a = -CRANK_LEVEL;
         b.cranks.localToWorld(feet[i].set(side * 0.11, Math.sin(a) * -side * 0.165, Math.cos(a) * -side * 0.165));
         r.rider.worldToLocal(feet[i]).y += 0.11;
         feet[i].z += 0.04;
         feet[i].lerp(tmp.set(side * 0.55, 0.75, 0.15), ease.nofoot);
+        feet[i].lerp(tmp.set(side * 0.46, 0.14, -0.2), Math.max(ease.foot * side, 0));
       });
       r.pose(hip, neck, hands, feet);
     },
