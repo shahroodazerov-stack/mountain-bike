@@ -170,6 +170,18 @@ export function createScenery(engine, trail) {
     o.scale.setScalar(0.5 + it.s * 0.7);
   }, false, 70);
 
+  // Flat grit on the trail: something to rush past. Too low to read as an obstacle.
+  const grit = Array.from({ length: 16000 }, () => {
+    const z = 20 - rnd() * (engine.length + 60);
+    return { x: trail.centre(z) + (rnd() * 2 - 1) * engine.trackHalfWidth, z, s: rnd() };
+  });
+  batches(group, grit, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x8a7862, flatShading: true }),
+    (o, it) => {
+      o.position.set(it.x, ground(it.x, it.z), it.z);
+      o.rotation.y = it.s * 40;
+      o.scale.set(0.03 + it.s ** 3 * 0.09, 0.02, 0.03 + it.s ** 2 * 0.07);
+    }, false, 45);
+
   const scatter = (list, variants, scale) => variants.forEach((v, k) => {
     v.mat.side = THREE.DoubleSide;
     batches(group, list.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
