@@ -13,7 +13,7 @@ const SONGS = [
 ];
 const ARP = [0, 7, 12, 't', 12, 7, 't', 7]; // 't' is the chord's third, an octave up
 
-export function createAudio(seed = 1, night = false) {
+export function createAudio(seed = 1, night = false, wet = false) {
   const style = (seed - 1) % SONGS.length;
   const song = SONGS[style];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
@@ -77,7 +77,7 @@ export function createAudio(seed = 1, night = false) {
 
   // birds by day, crickets on the sunset tracks, crickets and an owl at night
   function wildlife(now) {
-    if (now < nextCall) return;
+    if (wet || now < nextCall) return; // nothing sings in the rain
     nextCall = now + 1.5 + Math.random() * 4;
     if (night && Math.random() < 0.25) {
       for (const [at, len] of [[0, 0.25], [0.45, 0.6]]) tone(390, now + at, len, 0.09, 'sine', 350);
@@ -116,6 +116,10 @@ export function createAudio(seed = 1, night = false) {
         wind = noise('bandpass', 500, 0);
         rumble = noise('lowpass', 120, 0);
         skid = noise('bandpass', 1800, 0);
+        if (wet) { // rain: a steady hiss on the leaves over a low patter
+          noise('highpass', 3500, 0.1);
+          noise('bandpass', 900, 0.12);
+        }
       }
       ctx.resume();
     },

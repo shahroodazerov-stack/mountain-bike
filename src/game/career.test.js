@@ -57,3 +57,8 @@ test('a crash or the clock puts a goal out of reach', () => {
   assert.deepEqual([clean[2](newRun(), 0), clean[2]({ ...newRun(), crashes: 1 }, 0)], [false, true]);
   assert.deepEqual([under[2](newRun(), 81), under[2](newRun(), 82)], [false, true]);
 });
+
+test('rain falls on the listed stages and every fifth day', () => {
+  assert.deepEqual(STAGES.filter((s) => s.wet).map((s) => s.id), ['5', '7', '11']);
+  assert.deepEqual([dailyStage(20000).wet, dailyStage(20001).wet], [true, false]);
+});
