@@ -10,7 +10,7 @@
 //
 // state() extras: finished, progress (0..1), airTime (s, 0 on ground),
 //   spin and flip (radians turned during the current or last jump), charge (0..1 crouch).
-// engine extras: length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
+// engine extras: seed (1 flowing, 2 tight and rocky, 3 steep), length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
 //   (collidable, so render exactly these), respawn().
 // trackPoint(t), t 0..1: centre line, start to finish.
 import wasmBase64 from './engine.wasm.js';
@@ -32,6 +32,7 @@ export async function createEngine(seed = 1) {
 
   return {
     length,
+    seed,
     trackHalfWidth: w.halfWidth(),
     obstacles,
     step(dt, { steer = 0, throttle = 0, brake = 0, jump = false, lean = 0 } = {}) {
