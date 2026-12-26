@@ -279,7 +279,8 @@ export function createScenery(engine, trail) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal *= faceDirection;');
   };
-  batches(group, plants(20000 * biome.tufts, 5.6, 22), tuft, tinted(grass, biome.tuft), (o, it) => {
+  // plus a thick fringe along the trail edge, which frames the ride
+  batches(group, plants(20000 * biome.tufts, 5.6, 22).concat(plants(9000 * biome.tufts, 5.3, 2.5)), tuft, tinted(grass, biome.tuft), (o, it) => {
     o.position.set(it.x, ground(it.x, it.z) - 0.04, it.z);
     o.rotation.y = it.s * 40;
     o.scale.setScalar(0.5 + it.s * 0.7);

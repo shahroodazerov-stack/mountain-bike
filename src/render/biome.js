@@ -2,7 +2,7 @@
 // Colours are linear RGB multipliers on the shared textures and models.
 export const BIOMES = [
   { // larch valley: green, gold larches, flowers
-    grassLo: [0.5, 0.78, 0.38], grassHi: [0.95, 0.9, 0.6], dirt: [0.78, 0.68, 0.6], rock: [1, 1, 1], snow: 0,
+    grassLo: [0.38, 0.68, 0.27], grassHi: [0.82, 0.88, 0.45], dirt: [0.78, 0.68, 0.6], rock: [1, 1, 1], snow: 0,
     forest: 1, needle: [1, 1, 1], gold: 0.1, tufts: 1, tuft: [1, 1, 1], flowers: true, plants: 1,
     cragEvery: 36, crag: [1, 1, 1], stone: [1, 1, 1], dust: 0x9a7b5c, birch: 0.16,
     air: { count: 250, colour: 0xffe9b0, size: 0.03, fall: 0.15 }, // pollen

@@ -101,6 +101,8 @@ function groundMaterial(anisotropy, biome) {
         col *= 1.0 + onTrail * (vCrest > 0.0 ? 0.55 : 0.35) * vCrest;
         // ledge faces and gap walls show bare rock, so drops are unmistakable
         col = mix(col, rock * 0.8, onTrail * (1.0 - smoothstep(0.66, 0.8, vUp)));
+        // dark, scuffed verge where the dirt meets the turf
+        col *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.9, abs(vTrail + n * 1.8 - 4.9))) * (1.0 - steep);
         // drifts of snow on the flats, thin on the trail
         float snow = uSnow * smoothstep(0.42, 0.62, noise(vPos.xz / 9.0) + n * 0.3) * smoothstep(0.75, 0.92, vUp) * (1.0 - onTrail * 0.85);
         col = mix(col, vec3(0.8, 0.84, 0.92) * (0.9 + 0.1 * grass.g * 3.0), snow);
