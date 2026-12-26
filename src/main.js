@@ -26,22 +26,31 @@ const audio = createAudio(stage.seed);
 const hud = createHud();
 const screens = createScreens({ hud, audio, input, stage, start });
 
-let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon;
+let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
+
+// what is still up for grabs, shown under the timer
+function listObjectives() {
+  const open = stage.goals.filter((_, i) => !done(stage).includes(i)).map(([label]) => `☆ ${label}`);
+  objectives = [...open, ...(bonusWon ? [] : [`Sponsor: ${bonus[0]}`])].join('\n');
+}
 
 function checkGoals() {
   if (!bonusWon && bonus[1](run)) {
     bonusWon = true;
     hud.toast(`Sponsor paid: +${BONUS_POINTS}`);
     audio.beep(true);
+    listObjectives();
   }
   for (const label of award(stage, run)) {
     hud.toast(`★ ${label}`);
     audio.beep(true);
+    listObjectives();
   }
 }
 
 function toMenu() {
   mode = 'menu';
+  bail = 0;
   engine.reset();
   hud.clear();
   hud.showRide(false);
@@ -59,6 +68,7 @@ function start() {
   ghost = load(`ghost.${stage.key}`);
   bonus = sponsor();
   bonusWon = false;
+  listObjectives();
   lives = stage.lives;
   time = 0; crashed = false; bail = 0; countdown = 3;
   mode = 'countdown';
@@ -66,8 +76,6 @@ function start() {
   hud.clear();
   hud.showRide(true);
   hud.big('3');
-  const next = stage.goals.find((_, i) => !done(stage).includes(i));
-  if (next) hud.toast(`Goal: ${next[0]}`);
   audio.beep();
 }
 
@@ -245,7 +253,7 @@ function frame(now) {
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : s.manual > 0.3 ? `Manual ${s.manual.toFixed(1)} s` : '';
     const hint = mode === 'riding' && settings.hints ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
-    hud.update(dt, { time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, sponsor: bonusWon ? '' : `Sponsor: ${bonus[0]}`, ghost: rival ? -rival.pos[2] / engine.length : null });
+    hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
   renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean, ghost: rival });

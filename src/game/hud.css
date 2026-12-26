@@ -1,12 +1,9 @@
 #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; font: 600 16px/1.4 system-ui, sans-serif; text-shadow: 0 1px 4px #000a; font-variant-numeric: tabular-nums; }
 #hud [hidden] { display: none !important; }
-#hud .top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 28px; font-size: 28px; }
-#hud .track { position: relative; display: flex; width: 34vw; }
 #hud progress { width: 100%; height: 8px; accent-color: #ffb020; }
 #hud .ghost { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 4px #000; }
-#hud .speed { position: absolute; right: 28px; bottom: 20px; font-size: 40px; font-style: italic; }
 #hud .trick { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 26px; color: #ffd36a; }
-#hud .toast { position: absolute; left: 0; right: 0; top: 22%; text-align: center; font-size: 30px; }
+#hud .toast { position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-size: 28px; font-style: italic; }
 #hud .big { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 96px; font-style: italic; }
 #hud .menu > * { flex: none; }
 #hud .menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 24px; overflow: auto; background: #0b120cd9; backdrop-filter: blur(6px); pointer-events: auto; text-align: center; }
@@ -15,8 +12,6 @@
 #hud button { flex: none; min-width: 260px; padding: 10px 20px; border: 2px solid #fff6; border-radius: 6px; background: #0006; color: #fff; font: inherit; cursor: pointer; }
 #hud button[aria-current] { border-color: #ffb020; }
 #hud button:hover, #hud button:focus-visible { background: #ffb020; color: #111; text-shadow: none; outline: 3px solid #fff; }
-#hud .split { position: absolute; left: 28px; top: 62px; font-size: 20px; }
-#hud .charge { position: absolute; left: 50%; bottom: 10%; width: 160px; margin-left: -80px; }
 #hud .trick.warn { color: #ff5a3c; font-size: 40px; font-style: italic; }
 #hud table { flex: none; border-collapse: collapse; margin: 4px 0 8px; font-weight: 400; text-align: left; }
 #hud caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -34,13 +29,8 @@
   #hud table { margin: 0; }
   #hud th, #hud td { padding: 0 14px; }
 }
-#hud .combo { position: absolute; right: 28px; top: 62px; text-align: right; font-size: 22px; font-style: italic; color: #ffd36a; }
-#hud .combo i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: currentColor; transform-origin: right; }
 #hud .hint { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); max-width: 46vw; text-align: center; font-size: 18px; }
 #hud .hint:not(:empty) { padding: 6px 16px; border-radius: 6px; background: #000a; }
-#hud .side { position: absolute; left: 28px; top: 90px; }
-#hud .lives { font-size: 26px; color: #ff5a3c; }
-#hud .sponsor { max-width: 30ch; font-size: 14px; opacity: .85; }
 #hud ul.goals { margin: 0; padding: 0; list-style: none; }
 #hud h2 { width: 100%; margin: 4px 0 0; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
 #hud .row h2 + button, #hud .row h2 ~ button { width: 250px; }
@@ -49,3 +39,19 @@
 #hud input { accent-color: #ffb020; width: 180px; }
 #hud input[type=checkbox] { width: 20px; height: 20px; }
 #hud input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#hud .corner { position: absolute; top: 16px; display: flex; flex-direction: column; gap: 8px; }
+#hud .corner.left { left: 24px; align-items: flex-start; }
+#hud .corner.right { right: 24px; align-items: flex-end; }
+#hud .card { display: flex; align-items: baseline; gap: 10px; padding: 4px 16px; border-radius: 8px; background: #0b120c99; font-size: 30px; font-style: italic; }
+#hud .split { font-size: 18px; }
+#hud .lives { font-size: 26px; color: #ff5a3c; }
+#hud .objectives { max-width: 34ch; white-space: pre-line; font-size: 14px; font-weight: 500; }
+#hud .track { position: absolute; left: 33vw; top: 30px; display: flex; width: 34vw; }
+#hud .combo { font-size: 22px; font-style: italic; color: #ffd36a; text-align: right; }
+#hud .combo i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: currentColor; transform-origin: right; }
+#hud .charge { position: absolute; left: 50%; bottom: 10%; width: 160px; margin-left: -80px; }
+/* speed gauge: a three-quarter ring that fills with --v */
+#hud .gauge { position: absolute; right: 24px; bottom: 18px; width: 128px; height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-style: italic; }
+#hud .gauge::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 225deg, #ffb020 calc(var(--v, 0) * 270deg), #ffffff40 0 270deg, transparent 0); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
+#hud .gauge b { font-size: 46px; line-height: 1; }
+#hud .gauge small { font-size: 14px; }
