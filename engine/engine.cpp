@@ -74,7 +74,7 @@ double heightAt(double x, double z) {
 // ---- bike ----
 struct Bike {
   double x, y, z, vx, vy, vz, yaw, pitch, roll, charge, airTime, airYaw, airPitch, crashTime;
-  int air, crashed, finished, jumpHeld;
+  int air, crashed, finished, jumpHeld, steerHeld;
 } b;
 double out[20];
 
@@ -168,6 +168,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       b.airTime = b.airYaw = b.airPitch = 0;
       b.vy += hop - G * dt;
       b.y = ballistic;
+      b.steerHeld = steer != 0;
     } else {
       b.vy = (ground - b.y) / dt;
       b.y = ground;
@@ -182,7 +183,10 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.z += b.vz * dt;
-    double dyaw = -steer * 3.4 * dt, dp = -lean * 4.2 * dt;
+    // steering held through take-off must be released once before it spins
+    if (steer == 0) b.steerHeld = 0;
+    if (b.steerHeld) steer = 0;
+    double dyaw = -steer * 5.5 * dt, dp = -lean * 4.2 * dt;
     b.yaw += dyaw;
     b.airYaw += dyaw;
     b.pitch += dp;
