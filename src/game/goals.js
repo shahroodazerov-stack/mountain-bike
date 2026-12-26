@@ -16,14 +16,18 @@ export const pumps = (n) => [`Pump ${n} landings`, (r) => r.pumps >= n];
 export const manual = (s) => [`Hold a manual for ${s} seconds`, (r) => r.manual >= s];
 export const air = (s) => [`Stay airborne ${s} seconds`, (r) => r.longestAir >= s];
 
+export const gaps = (n) => [`Clear ${n} gaps`, (r) => r.gaps >= n];
+export const closeCalls = (n) => [`Make ${n} close calls`, (r) => r.closeCalls >= n];
+export const wallRide = ['Ride a wooden wall', (r) => r.walls >= 1];
+
 export const newRun = () => ({
   tricks: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false,
-  combo: 0, cleans: 0, pumps: 0, manual: 0,
+  combo: 0, cleans: 0, pumps: 0, manual: 0, gaps: 0, closeCalls: 0, walls: 0,
 });
 
 // One random sponsor challenge per run, worth extra points at the finish.
 export const BONUS_POINTS = 5000;
 export const sponsor = (random = Math.random()) => {
-  const all = [flip, combo(3), cleans(4), pumps(2), manual(3), speed(85), air(1.5)];
+  const all = [flip, combo(3), cleans(4), pumps(2), manual(3), speed(85), air(1.5), gaps(3), closeCalls(5), wallRide];
   return all[Math.floor(random * all.length)];
 };

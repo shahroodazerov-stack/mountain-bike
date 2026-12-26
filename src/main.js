@@ -6,6 +6,7 @@ import { newRun, sponsor, BONUS_POINTS } from './game/goals.js';
 import { sample, replay } from './game/ghost.js';
 import { createTricks, GRABS } from './game/tricks.js';
 import { createCoach } from './game/coach.js';
+import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt } from './game/hud.js';
 import { createScreens } from './game/screens.js';
@@ -22,6 +23,7 @@ const renderer = createRenderer(document.getElementById('game'), engine);
 const input = createInput();
 const tricks = createTricks();
 const coach = createCoach();
+const stunts = createStunts(engine);
 const audio = createAudio(stage.seed);
 const hud = createHud();
 const screens = createScreens({ hud, audio, input, stage, start });
@@ -61,6 +63,7 @@ function start() {
   audio.unlock();
   engine.reset();
   tricks.reset();
+  stunts.reset();
   run = newRun();
   splits = [];
   split = '';
@@ -176,6 +179,14 @@ function ride(c, dt) {
   } else if (e?.type === 'bank') {
     audio.beep(true);
     hud.toast(`Combo banked  +${e.points}`);
+  }
+  for (const stunt of stunts.update(dt, s)) {
+    const points = tricks.extra(stunt.points, stunt.type !== 'close');
+    hud.toast(`${stunt.label}  +${points}`);
+    if (stunt.type === 'gap') run.gaps++;
+    else if (stunt.type === 'close') run.closeCalls++;
+    else run.walls++;
+    audio.stunt();
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);
   run.score = tricks.score;

@@ -42,6 +42,13 @@ export function createTricks() {
     get label() { return parts().map((p) => p[0]).join(' + '); },
     reset,
     bank,
+    // trail stunts join a running combo; `link` also restarts its timer. Returns what was added.
+    extra(points, link) {
+      if (!chain) { banked += points; return points; }
+      pot += points * chain;
+      if (link) left = CHAIN_TIME;
+      return points * chain;
+    },
     bail() { clearJump(); clearCombo(); wheelie = 0; },
     // grab: index into GRABS, or -1. off: landing misalignment in radians.
     // Returns null, {type:'bail'}, {type:'land',...}, {type:'manual',...} or {type:'bank',points}.
