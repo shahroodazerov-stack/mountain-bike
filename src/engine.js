@@ -12,23 +12,30 @@
 //
 // state() extras: finished, progress (0..1), airTime (s, 0 on ground),
 //   spin and flip (radians turned during the current or last jump), charge (0..1 crouch),
-//   surface ('dirt' | 'grass', under or below the bike), slip (rad between heading and travel),
+//   surface ('dirt' | 'grass' | 'wood', under or below the bike), slip (rad between heading and travel),
 //   pumps (count since reset; tap jump just before landing for +2 m/s),
 //   manual (s the front wheel has been up: lean -1 while rolling),
 //   crashVel [x,y,z] (velocity at the last crash, for a ragdoll).
-// engine extras: seed (1 flowing, 2 tight and rocky, 3 steep), length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
+// createEngine(seed, {style, length}): any seed is a new course. style 0 flowing, 1 tight and rocky,
+//   2 steep with big air (default (seed-1)%3, so seeds 1..3 are one of each). length 600..3000 m.
+// engine extras: seed, style, length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
 //   (collidable, so render exactly these), respawn().
+// engine.features, for dressing the trail: [{type:'kicker'|'table'|'gap'|'ledge'|'wall', s, height, wood, side}]
+//   s = metres down the course (z = -s). Kickers, tables and gaps: ramp is s-8..s, lip at s.
+//   wood: build that ramp from planks. Walls: wooden wall ride, s is its middle (about s-20..s+20),
+//   side -1 left / +1 right, rising from 1.5 m off centre. Geometry is already in height().
 // trackPoint(t), t 0..1: centre line, start to finish.
 import wasmBase64 from './engine.wasm.js';
 
 const bytes = Uint8Array.from(atob(wasmBase64), (c) => c.charCodeAt(0));
 
-export async function createEngine(seed = 1) {
+export async function createEngine(seed = 1, { style, length: stageLength = 1500 } = {}) {
   const { sin, cos, atan, atan2 } = Math;
   // one instance per engine: the core keeps its world in globals
   const { instance } = await WebAssembly.instantiate(bytes, { env: { sin, cos, atan, atan2 } });
   const w = instance.exports;
-  w.init(seed >>> 0);
+  const styleIndex = style ?? ((seed >>> 0) - 1) % 3;
+  w.init(seed >>> 0, styleIndex, stageLength);
 
   const length = w.length();
   const o = new Float64Array(w.memory.buffer, w.obstacles(), w.obstacleCount() * 4);
@@ -36,9 +43,19 @@ export async function createEngine(seed = 1) {
     x: o[i * 4], z: o[i * 4 + 1], radius: o[i * 4 + 2], type: o[i * 4 + 3] ? 'rock' : 'tree',
   }));
 
+  const names = ['kicker', 'table', 'gap', 'ledge', 'wall'];
+  const f = new Float64Array(w.memory.buffer, w.features(), w.featureCount() * 4);
+  const features = Array.from({ length: w.featureCount() }, (_, i) => {
+    const [type, d, height, side] = f.subarray(i * 4, i * 4 + 4);
+    const wall = type === 4;
+    return { type: names[type], s: d, height, wood: wall || (type < 3 && !!side), side: wall ? side : 0 };
+  });
+
   return {
     length,
+    features,
     seed,
+    style: styleIndex, // 0 flowing, 1 tight and rocky, 2 steep
     trackHalfWidth: w.halfWidth(),
     obstacles,
     step(dt, { steer = 0, throttle = 0, brake = 0, jump = false, lean = 0 } = {}) {
@@ -59,7 +76,7 @@ export async function createEngine(seed = 1) {
         spin: s[16],
         flip: s[17],
         charge: s[18],
-        surface: s[19] ? 'grass' : 'dirt',
+        surface: ['dirt', 'grass', 'wood'][s[19]],
         slip: s[20],
         pumps: s[21],
         manual: s[22],
