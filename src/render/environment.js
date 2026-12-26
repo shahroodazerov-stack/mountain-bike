@@ -5,7 +5,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const LOOKS = [
   { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5 },
   { sky: 'mist', haze: 0xb4bcc0, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4 },
-  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x5b4a66, 0x86687c], snow: 0xffc7b0 },
+  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70 },
 ];
 
 // Direction of the brightest texel of an equirectangular HDR, so shadows agree with the sky.

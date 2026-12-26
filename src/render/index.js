@@ -8,6 +8,7 @@ import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
 import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
+import { biomeOf } from './biome.js';
 import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids } from './effects.js';
 
 export function createRenderer(canvas, engine, colours) {
@@ -27,7 +28,7 @@ export function createRenderer(canvas, engine, colours) {
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
 
-  const bike = createBike(engine), dust = createDust(), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
+  const bike = createBike(engine), dust = createDust(biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
   scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
