@@ -19,6 +19,7 @@ const CONTROLS = controlsTable([
   ['Hop (hold, then release)', 'Space', 'A'],
   ['Grab (let go before landing)', 'J K L', 'X Y B'],
   ['Respawn', 'R', 'Back'],
+  ['Restart run', 'Backspace', '—'],
   ['Pause', 'Esc', 'Start'],
   ['Mute all / music', 'M N', '—'],
 ]);
@@ -34,7 +35,7 @@ const tricks = createTricks();
 const audio = createAudio(level);
 const hud = createHud();
 
-let mode, time, countdown, crashed, bail = 0, resume, run, splits, split;
+let mode, time, countdown, crashed, bail = 0, finishing, resume, run, splits, split, trace, ghost;
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage blocked: run still counts */ } };
@@ -71,6 +72,8 @@ function start() {
   run = newRun();
   splits = [];
   split = '';
+  trace = []; // progress once a second, raced against next time
+  ghost = best()?.trace;
   time = 0; crashed = false; bail = 0; countdown = 3;
   mode = 'countdown';
   hud.hideMenu();
@@ -105,7 +108,7 @@ function finish() {
   const score = tricks.score + bonus;
   const old = best();
   const record = !old || score > old.score;
-  if (record) save(bestKey, { score, time, splits });
+  if (record) save(bestKey, { score, time, splits, trace });
   Object.assign(run, { finished: true, time, score: tricks.score });
   checkGoals();
   audio.land(score);
@@ -128,7 +131,15 @@ function ride(c, dt) {
   engine.step(dt, c);
   time += dt;
   const s = engine.state();
-  if (s.finished) return finish();
+  if (s.finished) { // a beat at the line before the results
+    mode = 'finishing';
+    finishing = 1.8;
+    hud.big('FINISH');
+    hud.toast(fmt(time));
+    audio.beep(true);
+    return;
+  }
+  if (time >= trace.length) trace.push(Math.round(s.progress * 1000) / 1000);
   if (s.crashed) {
     if (!crashed) {
       tricks.bail();
@@ -172,6 +183,14 @@ function landingSoon({ airborne, pos, vel }) {
   return airborne && [0.15, 0.3, 0.5].some((t) => pos[1] + vel[1] * t - 4.9 * t * t <= engine.height(pos[0] + vel[0] * t, pos[2] + vel[2] * t));
 }
 
+// where the best run was at this moment, or null without one
+function ghostAt(t) {
+  if (!ghost?.length) return null;
+  const i = Math.floor(t);
+  const a = ghost[i] ?? 1;
+  return a + ((ghost[i + 1] ?? 1) - a) * (t - i);
+}
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
@@ -181,6 +200,7 @@ function frame(now) {
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
+    else if (a === 'restart' && mode !== 'menu') start();
     else if (mode === 'riding' || mode === 'countdown') {
       if (a === 'pause') resume = pause();
       else if (a === 'respawn' && mode === 'riding' && !crashed && !bail) respawn();
@@ -203,7 +223,8 @@ function frame(now) {
     for (let i = 0; i < n && mode === 'riding'; i++) ride(c, dt / n);
   }
 
-  if (mode === 'finished') engine.step(dt, {}); // roll out past the line
+  if (mode === 'finishing' && (finishing -= dt) <= 0) finish();
+  if (mode === 'finishing' || mode === 'finished') engine.step(dt, {}); // roll out past the line
 
   const s = engine.state();
   audio.update(s, c, mode === 'riding');
@@ -211,7 +232,7 @@ function frame(now) {
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : '';
-    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split });
+    hud.update(dt, { time, score: tricks.score, streak: tricks.streak, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, ghost: ghostAt(time) });
   }
   // extra fields let the renderer pose the rider
   renderer.draw(dt, { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean });
