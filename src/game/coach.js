@@ -1,5 +1,6 @@
 // First-ride hints. Each one stays until the rider does the thing (or 25 s pass).
 import { bound, keyName } from './binds.js';
+import { coarse, TOUCH_NAMES } from './touch.js';
 
 // {action} in a keyboard hint becomes the bound key
 const STEPS = [
@@ -29,7 +30,7 @@ export function createCoach() {
         try { localStorage.setItem(KEY, step); } catch { /* see above */ }
         return '';
       }
-      return pad ? buttons : keys.replace(/\{(\w+)\}/g, (_, id) => keyName(bound(id)));
+      return pad ? buttons : keys.replace(/\{(\w+)\}/g, (_, id) => (coarse ? TOUCH_NAMES[id] : keyName(bound(id))));
     },
   };
 }
