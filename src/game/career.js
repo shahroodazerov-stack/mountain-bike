@@ -23,7 +23,8 @@ export const STAGES = [
   ['The Ridgefall', [g.finish, g.combo(4), g.points(60000)], 1],
 ].map(([name, goals, lives = 0, night = false], i) => {
   const region = Math.floor(i / 3);
-  return { id: String(i + 1), key: String(i), seed: i + 1, length: i === 11 ? 3000 : LENGTHS[region], name, goals, lives, night, region };
+  // the last stage of each region ends on the boss jump
+  return { id: String(i + 1), key: String(i), seed: i + 1, length: i === 11 ? 3000 : LENGTHS[region], name, goals, lives, night, boss: i % 3 === 2, region };
 });
 
 // A new track every UTC day; every fourth one is ridden at night.

@@ -52,3 +52,16 @@ test('spectators at every third jump cheer a passing rider', () => {
   assert.deepEqual(t.update(0.1, rider(30)), []);
   assert.deepEqual(t.update(0.1, rider(70, { airborne: true })), [{ type: 'crowd', loud: true }]);
 });
+
+test('the boss jump pays only when flown across', () => {
+  const boss = { ...engine, obstacles: [], features: [{ type: 'gap', s: 100, boss: true }] };
+  const ride = (air, crashAt = 0) => {
+    const t = createStunts(boss);
+    const out = [];
+    for (let s = 90; s <= 140; s += 1) out.push(...t.update(0.1, rider(s, { airborne: air && s > 100 && s < 122, crashed: s === crashAt })));
+    return out.map((e) => e.type);
+  };
+  assert.deepEqual(ride(true), ['boss']);
+  assert.deepEqual(ride(false), []);
+  assert.deepEqual(ride(true, 115), []);
+});
