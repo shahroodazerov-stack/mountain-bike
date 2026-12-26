@@ -173,3 +173,38 @@ export function createLipMarkers(engine) {
   }
   return group;
 }
+
+// Soft spot straight under an airborne bike, so height and landing point can be judged.
+export function createLandingShadow(engine) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const fade = g.createRadialGradient(32, 32, 4, 32, 32, 31);
+  fade.addColorStop(0, 'rgba(0,0,0,0.65)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 64, 64);
+  const geo = new THREE.PlaneGeometry(1.1, 2, 4, 6).rotateX(-Math.PI / 2);
+  const flat = geo.attributes.position.array.slice();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6,
+  }));
+  mesh.frustumCulled = false;
+  const fwd = new THREE.Vector3(), q = new THREE.Quaternion();
+  return {
+    object: mesh,
+    update(s) {
+      mesh.visible = s.airborne && !s.crashed;
+      if (!mesh.visible) return;
+      fwd.set(0, 0, -1).applyQuaternion(q.fromArray(s.quat));
+      const yaw = Math.atan2(fwd.x, fwd.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { // drape over the ground under the bike
+        const lx = flat[i * 3], lz = flat[i * 3 + 2];
+        const x = s.pos[0] + lx * cos + lz * sin, z = s.pos[2] - lx * sin + lz * cos;
+        p.setXYZ(i, x, engine.height(x, z) + 0.05, z);
+      }
+      p.needsUpdate = true;
+    },
+  };
+}
