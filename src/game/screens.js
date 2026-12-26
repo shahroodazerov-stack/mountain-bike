@@ -1,6 +1,6 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
-import { STAGES, REGIONS, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage } from './career.js';
+import { STAGES, REGIONS, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -21,7 +21,7 @@ const controls = () => controlsTable([
 
 // stage: the track that is loaded. go(id) loads another one. start() drops in.
 export function createScreens({ hud, audio, input, stage, start }) {
-  const goals = (s) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i)]));
+  const goals = (s, won = []) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i), won.includes(label)]));
   const go = (id) => { if (id === stage.id) briefing(); else location.search = `?stage=${id}`; };
   const back = (label, to) => [label, to, { back: true }];
 
@@ -33,7 +33,8 @@ export function createScreens({ hud, audio, input, stage, start }) {
       ['Career', career],
       [`Daily track ${starLine(daily)}`, () => go('daily')],
       ['How to ride', howTo],
-      ['Settings', options],
+      ['Rider record', record],
+      [['Settings', options], ['Credits', credits]],
     ]);
   }
 
@@ -59,6 +60,31 @@ export function createScreens({ hud, audio, input, stage, start }) {
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
     ], [['Drop in', start], back('Back', stage.region < 0 ? main : career)]);
+  }
+
+  function record() {
+    const s = stats();
+    const speed = settings.mph ? `${Math.round(s.topSpeed * 2.237)} mph` : `${Math.round(s.topSpeed * 3.6)} km/h`;
+    const distance = settings.mph ? `${(s.distance / 1609).toFixed(1)} miles` : `${(s.distance / 1000).toFixed(1)} km`;
+    hud.menu('Rider record', [
+      `${s.runs} runs · ${s.finishes} finished · ${s.crashes} crashes`,
+      `${distance} ridden · ${s.tricks} tricks · ${s.gaps} gaps cleared`,
+      `Top speed ${speed} · longest air ${s.longestAir.toFixed(1)} s`,
+      `Best combo x${s.combo} · best jump ${s.bestJump} points`,
+    ], [back('Back', main)]);
+  }
+
+  // CC BY 4.0 needs title, author, source, licence and changes; keep in step with public/assets/CREDITS.md
+  function credits() {
+    const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
+    const line = (...parts) => { const p = document.createElement('p'); p.append(...parts); return p; };
+    const model = (title, author, id, changes) => line(link(`"${title}" by ${author}`, `https://sketchfab.com/3d-models/${id}`), `. Changes: ${changes}.`);
+    hud.menu('Credits', [
+      model('Mountainbike', 'lessers91', '90ed20a578854f30940265b23a5bdee1', 'split into moving parts, textures baked to vertex colours, simplified, cables and spokes removed'),
+      model('[Sarah] Female Character', 'Voogiefab', '6c71840197aa4c418126c40d87e2e622', 'textures resized, posed in code'),
+      model('Full Face MTB Helmet', 'chett33', '2b0bb690bbca4453b6d385e4ee0f3294', 'simplified, textures resized'),
+      line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
+    ], [back('Back', main)]);
   }
 
   function howTo() {
