@@ -1,0 +1,47 @@
+// Self-check: node engine/test.mjs
+import assert from 'node:assert/strict';
+import { createEngine } from '../src/engine.js';
+
+// autopilot: chase a point ahead on the trail
+function drive(e, seconds, speedCap = 16) {
+  const r = { crashes: 0, jumps: 0, maxSpeed: 0, finishedAt: null };
+  let was = e.state();
+  for (let i = 0; i < seconds * 60; i++) {
+    const s = e.state();
+    const [tx, , tz] = e.trackPoint(s.progress + 10 / e.length);
+    const [, qy, , qw] = s.quat;
+    const yaw = 2 * Math.atan2(qy, qw);
+    let err = Math.atan2(-(tx - s.pos[0]), -(tz - s.pos[2])) - yaw;
+    err = Math.atan2(Math.sin(err), Math.cos(err));
+    e.step(1 / 60, {
+      steer: s.airborne ? 0 : Math.max(-1, Math.min(1, -err * 3)),
+      throttle: s.speed < speedCap ? 1 : 0,
+      brake: s.speed > speedCap + 1 ? 0.5 : 0,
+    });
+    const n = e.state();
+    assert.ok(n.pos.every(Number.isFinite) && n.quat.every(Number.isFinite), 'finite state');
+    if (n.crashed && !was.crashed) r.crashes++;
+    if (n.airTime > 0.3 && was.airTime <= 0.3) r.jumps++;
+    r.maxSpeed = Math.max(r.maxSpeed, n.speed);
+    if (n.finished) { r.finishedAt = i / 60; break; }
+    was = n;
+  }
+  return r;
+}
+
+for (const seed of [1, 2, 3, 42, 1000]) {
+  const e = await createEngine(seed);
+  const r = drive(e, 240);
+  console.log(seed, r);
+  assert.ok(r.finishedAt, 'autopilot reaches the finish');
+  assert.ok(r.jumps >= 8, 'course has air');
+  assert.ok(r.crashes <= 3, 'trail is rideable');
+  assert.ok(r.maxSpeed > 12 && r.maxSpeed < 35, 'plausible speed');
+}
+
+const a = await createEngine(7), b = await createEngine(7);
+drive(a, 10); drive(b, 10);
+assert.deepEqual(a.state(), b.state(), 'deterministic');
+a.step(NaN, { steer: NaN });
+assert.ok(a.state().pos.every(Number.isFinite), 'bad input ignored');
+console.log('engine ok');
