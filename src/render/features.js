@@ -37,7 +37,7 @@ export function createFeatures(engine, anisotropy) {
     return t;
   };
   const wood = new THREE.MeshStandardMaterial({
-    map: tex('plank_diff', true), normalMap: tex('plank_nor'), roughness: 0.85,
+    map: tex('plank_diff', true), normalMap: tex('plank_nor'), roughness: engine.wet ? 0.3 : 0.85, color: engine.wet ? 0x999999 : 0xffffff,
     polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide,
   });
   const timber = new THREE.MeshLambertMaterial({ color: 0x6b4a2c });

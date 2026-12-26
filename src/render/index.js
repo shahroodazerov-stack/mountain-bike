@@ -15,7 +15,7 @@ import { biomeOf } from './biome.js';
 import { createLift } from './lift.js';
 import { createBoss } from './boss.js';
 import { createProps } from './props.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons, createRain } from './effects.js';
 
 export function createRenderer(canvas, engine, colours) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -25,7 +25,7 @@ export function createRenderer(canvas, engine, colours) {
   gl.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const env = createEnvironment(scene, engine.style, colours?.night);
+  const env = createEnvironment(scene, engine.style, colours?.night, engine.wet);
   // night rides: a helmet lamp that looks where the bike points
   const lamp = colours?.night ? new THREE.SpotLight(0xfff0d0, 320, 80, 0.9, 0.75, 1.4) : null;
   if (lamp) scene.add(lamp, lamp.target);
@@ -40,7 +40,7 @@ export function createRenderer(canvas, engine, colours) {
   const props = createProps(engine, trail, engine.style, colours?.night);
   scene.add(props);
 
-  const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
+  const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
   scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object, createBoss(engine));
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
@@ -61,14 +61,14 @@ export function createRenderer(canvas, engine, colours) {
     ghost.update(dt, { pos: g.pos, quat: g.quat, vel: still, speed: ghostSpeed, airborne });
   }
 
-  const air = createAir(biomeOf(engine).air);
+  const air = engine.wet ? createRain(colours?.night) : createAir(biomeOf(engine).air);
   scene.add(air.object);
   const birds = createBirds();
-  if (!colours?.night) scene.add(birds.object);
+  if (!colours?.night && !engine.wet) scene.add(birds.object);
   const lift = engine.style === 2 ? null : createLift(engine, trail); // no resort out in the canyon
   if (lift) scene.add(lift.object);
   const balloons = createBalloons();
-  if (!colours?.night && engine.style !== 1) scene.add(balloons.object); // grounded in the snowstorm
+  if (!colours?.night && !engine.wet && engine.style !== 1) scene.add(balloons.object); // grounded in bad weather
   let width = 0, height = 0, reach = 1;
   function setQuality(quality) {
     const low = quality === 'low';
