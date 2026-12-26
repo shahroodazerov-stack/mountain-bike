@@ -1,0 +1,33 @@
+import assert from 'node:assert';
+import { test } from 'node:test';
+import { newRun } from './goals.js';
+
+const data = new Map();
+globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
+const { STAGES, REGIONS, award, record, unlocked, totalStars, reputation, dailyStage } = await import('./career.js');
+
+test('goals are awarded once and unlock the next region', () => {
+  const later = STAGES[3];
+  assert.equal(unlocked(later), false);
+  const run = { ...newRun(), tricks: ['Backflip + Tabletop'], finished: true, time: 90, topSpeed: 25, score: 50000 };
+  assert.equal(award(STAGES[0], run).length, 3);
+  assert.equal(award(STAGES[0], run).length, 0);
+  assert.equal(unlocked(later), false); // 3 of 4 stars
+  award(STAGES[1], run);
+  assert.ok(totalStars() >= REGIONS[1][1]);
+  assert.equal(unlocked(later), true);
+});
+
+test('only a higher score replaces the best', () => {
+  assert.equal(record(STAGES[0], { score: 100 }), true);
+  assert.equal(record(STAGES[0], { score: 90 }), false);
+  assert.equal(reputation().points, 100);
+});
+
+test('every region has enough stars before it to unlock', () => {
+  REGIONS.forEach(([, need], r) => assert.ok(need <= r * 9));
+});
+
+test('daily track changes each day', () => {
+  assert.notEqual(dailyStage(1).key, dailyStage(2).key);
+});

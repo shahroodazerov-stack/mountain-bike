@@ -2,7 +2,7 @@
 const ACTIONS = {
   Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute', KeyN: 'music', Backspace: 'restart',
 };
-const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'up', 15: 'down' };
+const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 1: 'back' };
 
 // Gamepad rumble where the browser supports it.
 export function rumble(strength, ms) {
@@ -16,13 +16,13 @@ export function createInput(target = window) {
   let padWas = [];
   target.addEventListener('keydown', (e) => {
     const onButton = e.target.tagName === 'BUTTON';
-    if ((e.code === 'Space' && !onButton) || e.code.startsWith('Arrow')) e.preventDefault();
+    const onInput = e.target.tagName === 'INPUT'; // sliders and checkboxes keep their native keys
+    if (!onInput && ((e.code === 'Space' && !onButton) || e.code.startsWith('Arrow'))) e.preventDefault();
     keys.add(e.code);
-    if (e.repeat) return;
+    if (e.repeat || (onInput && e.code !== 'Escape')) return;
     // a focused <button> already turns Enter into a click
     if (ACTIONS[e.code] && !(e.code === 'Enter' && onButton)) queued.push(ACTIONS[e.code]);
-    if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') queued.push('up');
-    if (e.code === 'ArrowDown' || e.code === 'ArrowRight') queued.push('down');
+    if (e.code.startsWith('Arrow')) queued.push(e.code.slice(5).toLowerCase());
   });
   target.addEventListener('keyup', (e) => keys.delete(e.code));
   target.addEventListener('blur', () => keys.clear());

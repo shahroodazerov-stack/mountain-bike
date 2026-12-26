@@ -16,6 +16,29 @@ export function controlsTable(rows) {
   return table;
 }
 
+// items: [label, done]
+export function goalList(items) {
+  const list = Object.assign(document.createElement('ul'), { className: 'goals' });
+  list.append(...items.map(([label, got]) => Object.assign(document.createElement('li'), { textContent: `${got ? '★' : '☆'} ${label}` })));
+  return list;
+}
+
+export function slider(label, value, onChange) {
+  const row = Object.assign(document.createElement('label'), { textContent: label });
+  const input = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.1, value });
+  input.addEventListener('input', () => onChange(Number(input.value)));
+  row.append(input);
+  return row;
+}
+
+export function toggle(label, value, onChange) {
+  const row = Object.assign(document.createElement('label'), { textContent: label });
+  const input = Object.assign(document.createElement('input'), { type: 'checkbox', checked: value });
+  input.addEventListener('change', () => onChange(input.checked));
+  row.append(input);
+  return row;
+}
+
 export function createHud() {
   const root = document.createElement('div');
   root.id = 'hud';
@@ -23,6 +46,7 @@ export function createHud() {
     <div class="ride" hidden>
       <div class="top"><span data-k="time"></span><span class="track"><progress max="1" value="0" aria-label="Track progress"></progress><i class="ghost" title="Your best run" hidden></i></span><span data-k="score"></span></div>
       <div data-k="split" class="split"></div>
+      <div data-k="lives" class="lives"></div>
       <div class="combo" hidden><span data-k="combo"></span><i></i></div>
       <div data-k="hint" class="hint"></div>
       <meter class="charge" min="0" max="1" value="0" aria-label="Hop charge" hidden></meter>
@@ -48,42 +72,56 @@ export function createHud() {
   const pop = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' }); };
 
   return {
-    // lines: strings or elements. buttons: [label, onClick, current?], or an array of them for one row.
+    // lines: strings or elements. buttons: [label, onClick, {current, disabled, back}],
+    // an array of them for one row, or [rowHeading, ...buttons].
     menu(title, lines, buttons) {
       const h = document.createElement('h1');
       h.id = 'menu-title';
       h.textContent = title;
       const ps = lines.map((l) => (l instanceof Node ? l : Object.assign(document.createElement('p'), { textContent: l })));
-      const button = ([label, onClick, current]) => {
-        const b = Object.assign(document.createElement('button'), { textContent: label, onclick: onClick });
+      const button = ([label, onClick, { current, disabled, back } = {}]) => {
+        const b = Object.assign(document.createElement('button'), { textContent: label, onclick: onClick, disabled: !!disabled });
         if (current) b.setAttribute('aria-current', 'true');
+        if (back) b.dataset.back = '';
         return b;
       };
       const bs = buttons.map((spec) => {
-        if (!Array.isArray(spec[0])) return button(spec);
+        const headed = Array.isArray(spec[1]);
+        if (!headed && !Array.isArray(spec[0])) return button(spec);
         const row = Object.assign(document.createElement('div'), { className: 'row' });
-        row.append(...spec.map(button));
+        if (headed) row.append(Object.assign(document.createElement('h2'), { textContent: spec[0] }));
+        row.append(...spec.slice(headed ? 1 : 0).map(button));
         return row;
       });
       menu.replaceChildren(h, ...ps, ...bs);
       menu.hidden = false;
-      menu.querySelector('button')?.focus();
+      menu.scrollTop = 0;
+      menu.querySelector('button:not(:disabled), input')?.focus();
     },
     hideMenu() { menu.replaceChildren(); menu.hidden = true; },
     move(dir) {
-      const bs = [...menu.querySelectorAll('button')];
-      bs[(bs.indexOf(document.activeElement) + dir + bs.length) % bs.length]?.focus();
+      const all = [...menu.querySelectorAll('button:not(:disabled), input')];
+      all[(all.indexOf(document.activeElement) + dir + all.length) % all.length]?.focus();
+    },
+    // gamepad left/right: nudge a slider, otherwise move focus
+    nudge(dir) {
+      const el = document.activeElement;
+      if (el?.type !== 'range') return this.move(dir);
+      el.stepUp(dir);
+      el.dispatchEvent(new Event('input'));
     },
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
+    back() { menu.querySelector('[data-back]')?.click(); },
     showRide(on) { ride.hidden = !on; },
-    update(dt, { time, score, chain, pot, comboLeft, speed, progress, trick, warn, charge, split, ghost, hint }) {
+    update(dt, { time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, ghost, hint }) {
       text(el.time, fmt(time));
       text(el.score, String(score));
       combo.hidden = !chain;
       text(el.combo, `Combo x${chain}  ${pot}`);
       comboBar.style.transform = `scaleX(${comboLeft})`;
       text(el.hint, hint);
-      text(el.speed, `${Math.round(speed * 3.6)} km/h`);
+      text(el.speed, mph ? `${Math.round(speed * 2.237)} mph` : `${Math.round(speed * 3.6)} km/h`);
+      text(el.lives, lives ? '♥'.repeat(lives) : '');
       text(el.trick, trick);
       el.trick.classList.toggle('warn', warn);
       bar.value = progress;
