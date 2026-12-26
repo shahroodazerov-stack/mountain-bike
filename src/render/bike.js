@@ -156,7 +156,7 @@ function buildRider(dress, look) {
   const world = (v) => rider.localToWorld(w.copy(v));
   const dir = (x, y, z) => pole.set(x, y, z).applyQuaternion(rider.quaternion);
   // hip/neck/hands/feet are positions in the rider's (= bike's) space
-  function pose(hip, neck, hands, feet) {
+  function pose(hip, neck, hands, feet, headless) {
     if (!rig) return;
     const r = rig;
     for (const [b, q, p] of r.rest) { b.quaternion.copy(q); b.position.copy(p); }
@@ -165,6 +165,7 @@ function buildRider(dress, look) {
     r.hips.updateMatrixWorld(true);
     aim(r.hips, r.neck, world(neck));
     aim(r.neck, r.top, world(va.copy(neck).add(vb.set(0, 0.3, -0.1)))); // eyes up the trail
+    r.neck.scale.setScalar(headless ? 0.001 : 1); // helmet cam sits where the head is
     r.sides.forEach((s, i) => {
       const x = i ? 1 : -1;
       root.setFromMatrixPosition(s.arm.matrixWorld);
@@ -202,10 +203,11 @@ export function createBike(engine, ghost) {
 
   const hip = V(0, 1.08, 0.2), neck = V(0, 1.45, -0.1);
   const hands = [V(0, 0, 0), V(0, 0, 0)], feet = [V(0, 0, 0), V(0, 0, 0)];
-  const ease = { table: 0, nofoot: 0, nohand: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
+  const ease = { whip: 0, table: 0, nofoot: 0, nohand: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
   const rag = { pos: V(0, 0, 0), vel: V(0, 0, 0), axis: V(1, 0, 0), angle: 0, spin: 0, start: new THREE.Quaternion() };
   const focus = V(0, 0, 0), tmp = V(0, 0, 0), RAG_HIP = V(0, 1.08, 0.2);
-  let pedal = 0, wasAir = false, airFor = 0, t = 0;
+  let pedal = 0, wasAir = false, airFor = 0, t = 0, firstPerson = false;
+  const BARS = V(0, 1, -0.3), kick = V(0, 0, 0); // a whip turns the bike about the bars
   const hit = { at: V(0, 0, 0), speed: 0 }; // the thrown rider's last bounce
 
   // How far a wheel must move (metres, + up) to sit on the ground under it.
@@ -257,6 +259,7 @@ export function createBike(engine, ghost) {
     object,
     hit, // read and zeroed by the renderer
     focus, // what the camera should watch: the bike, or the rider mid-crash
+    setHelmetCam(on) { firstPerson = on; },
     setLook(colours) { // {jersey, frame} as hex; leave one out for the authored colour
       for (const key of ['jersey', 'frame']) {
         const c = colours?.[key] == null ? null : new THREE.Color(colours[key]);
@@ -269,6 +272,7 @@ export function createBike(engine, ghost) {
       root.quaternion.fromArray(s.quat);
       const k = 1 - Math.exp(-10 * dt);
       const to = (name, v) => { ease[name] += (v - ease[name]) * k; };
+      to('whip', s.airborne ? s.whip || 0 : 0); // -1..1, + kicks the tail to the rider's right
       to('table', s.grab === 'Tabletop' ? 1 : 0);
       to('nofoot', s.grab === 'No-Footer' ? 1 : 0);
       to('nohand', s.grab === 'No-Hander' ? 1 : 0);
@@ -304,8 +308,10 @@ export function createBike(engine, ghost) {
       b.cranks.rotation.x = CRANK_LEVEL - pedal;
       b.steer.quaternion.setFromAxisAngle(STEER_AXIS, -ease.steer * (s.airborne ? 0.5 : 0.22));
       const down = Math.min(ease.crash * 4, 1);
-      lean.rotation.z = ease.table * 1.1 + down * 1.45;
-      lean.position.y = down * 0.14;
+      // whip: tail swings out and the wheels kick up to the same side
+      lean.rotation.set(0, ease.whip * 0.95, ease.table * 1.1 + ease.whip * 0.75 + down * 1.45);
+      lean.position.copy(BARS).sub(kick.copy(BARS).applyEuler(lean.rotation)).multiplyScalar(Math.abs(ease.whip));
+      lean.position.y += down * 0.14;
       focus.copy(root.position);
 
       if (s.crashed) {
@@ -337,7 +343,7 @@ export function createBike(engine, ghost) {
         feet[i].lerp(tmp.set(side * 0.55, 0.75, 0.15), ease.nofoot);
         feet[i].lerp(tmp.set(side * 0.46, 0.14, -0.2), Math.max(ease.foot * side, 0));
       });
-      r.pose(hip, neck, hands, feet);
+      r.pose(hip, neck, hands, feet, firstPerson);
     },
   };
 }

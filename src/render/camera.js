@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
+const EYE = new THREE.Vector3(0, 1.74, 0.16); // helmet cam, in bike space
+const NOD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.42); // chin down, to see the bars
 
 export function createChaseCamera(engine) {
   const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 2000);
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
-  let t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
+  const eye = new THREE.Vector3(), gaze = new THREE.Quaternion();
+  let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
   return {
     camera,
     thump(strength) { dipV -= strength * 0.35; },
@@ -17,10 +20,11 @@ export function createChaseCamera(engine) {
       camera.position.copy(look).addScaledVector(fwd, -Math.cos(pitch) * dist).addScaledVector(UP, Math.sin(pitch) * dist);
       camera.position.y = Math.max(camera.position.y, engine.height(camera.position.x, camera.position.z) + 0.3);
       camera.lookAt(look);
+      camera.near = 0.1;
       camera.fov = 45;
       camera.updateProjectionMatrix();
     },
-    update(dt, s) {
+    update(dt, s, first = false) {
       t += dt;
       // Follow the direction of travel so flips and spins don't swing the view; heading when nearly stopped.
       if (Math.hypot(s.vel[0], s.vel[2]) > 2) fwd.fromArray(s.vel);
@@ -46,6 +50,26 @@ export function createChaseCamera(engine) {
       const h = Math.min(dt, 1 / 30); // keep the spring stable on slow frames
       dipV += (-dip * 140 - dipV * 14) * h;
       dip += dipV * h;
+      if (first) {
+        // Rides with the head, flips and spins included; a little smoothing takes the chatter out.
+        q.fromArray(s.quat);
+        eye.copy(EYE).applyQuaternion(q).add(want.fromArray(s.pos));
+        q.multiply(NOD);
+        if (helmet) gaze.slerp(q, 1 - Math.exp(-14 * dt));
+        else gaze.copy(q);
+        helmet = true;
+        started = false; // the chase camera snaps back into place afterwards
+        camera.position.copy(eye);
+        camera.position.y = Math.max(eye.y + dip + Math.sin(t * 61) * shake, engine.height(eye.x, eye.z) + 0.3);
+        camera.userData.dip = 0;
+        camera.quaternion.copy(gaze);
+        camera.fov += (72 + rush * 14 - camera.fov) * (1 - Math.exp(-3 * dt));
+        camera.near = 0.55; // clips the rider's own chest and shoulders, keeps hands and bars
+        camera.updateProjectionMatrix();
+        return;
+      }
+      helmet = false;
+      camera.near = 0.1;
       camera.position.y += dip - (camera.userData.dip ?? 0); // applied as a change, so the follow lerp doesn't pile it up
       camera.userData.dip = dip;
       camera.position.x += Math.sin(t * 47) * shake;
