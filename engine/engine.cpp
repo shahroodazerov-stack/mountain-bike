@@ -128,7 +128,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     double v = sqrt_(b.vx * b.vx + b.vz * b.vz);
     double grip = (off > 0 ? 6 : 11) * (1 - 0.35 * brake);
 
-    double turn = steer * (v > 0.1 ? clamp(grip * 1.2 / v, 0, v * 0.5 < 2.2 ? v * 0.5 : 2.2) : 0);
+    double turn = steer * clamp(grip * 1.2 / (v > 0.1 ? v : 0.1), 0, clamp(v * 0.5, 1, 2.2));
     b.yaw -= turn * dt;
 
     // tyres pull velocity toward the heading (or away from it when rolling back)
