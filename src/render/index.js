@@ -1,4 +1,6 @@
-// Renderer. Owner: graphics thread. Contract: createRenderer(canvas, engine) -> { draw(dt, state) }.
+// Renderer. Owner: graphics thread.
+// Contract: createRenderer(canvas, engine, {jersey, frame}?) -> { draw(dt, state), setLook({jersey, frame}) }.
+// Optional state: ghost {pos, quat} | null; photo {yaw, pitch, dist} | null (freezes the scene, orbits the rider).
 import * as THREE from 'three';
 import { createTerrain, cullTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
@@ -8,7 +10,7 @@ import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
 import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow } from './effects.js';
 
-export function createRenderer(canvas, engine) {
+export function createRenderer(canvas, engine, colours) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const guard = createResolutionGuard(gl);
   gl.shadowMap.enabled = true;
@@ -28,9 +30,27 @@ export function createRenderer(canvas, engine) {
   const bike = createBike(engine), dust = createDust(), streaks = createStreaks(), landing = createLandingShadow(engine);
   scene.add(bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
   gl.toneMappingExposure = 0.95;
+  bike.setLook(colours);
+
+  const ghost = createBike(engine, new THREE.MeshBasicMaterial({ color: 0x8fd6ff, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }));
+  ghost.object.visible = false;
+  scene.add(ghost.object);
+  const last = new THREE.Vector3(), here = new THREE.Vector3(), still = [0, 0, 0];
+  let ghostSpeed = 0;
+  function drawGhost(dt, g, rider) {
+    // hidden while it would sit inside the rider, as at the start line
+    ghost.object.visible = !!g && here.fromArray(g.pos).distanceTo(rider) > 1.2;
+    if (!g) return;
+    here.fromArray(g.pos);
+    if (dt > 0) ghostSpeed = Math.min(last.distanceTo(here) / dt, 30);
+    last.copy(here);
+    const airborne = g.pos[1] - engine.height(g.pos[0], g.pos[2]) > 0.9;
+    ghost.update(dt, { pos: g.pos, quat: g.quat, vel: still, speed: ghostSpeed, airborne });
+  }
 
   let width = 0, height = 0;
   return {
+    setLook: bike.setLook,
     draw(dt, s) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (guard(dt) || w !== width || h !== height) {
@@ -38,11 +58,16 @@ export function createRenderer(canvas, engine) {
         chase.camera.aspect = w / h;
         chase.camera.updateProjectionMatrix();
       }
-      bike.update(dt, s);
-      landing.update(s);
-      dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
-      chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
-      streaks.update(dt, s.speed, chase.camera);
+      if (s.photo) chase.orbit(bike.focus, s.quat, s.photo); // nothing else moves
+      else {
+        bike.update(dt, s);
+        drawGhost(dt, s.ghost, bike.focus);
+        landing.update(s);
+        dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
+        chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s); // follow the thrown rider
+        streaks.update(dt, s.speed, chase.camera);
+      }
+      streaks.object.visible = !s.photo;
       env.update(bike.focus, chase.camera);
       scenery.userData.cull(chase.camera.position);
       cullTerrain(terrain, chase.camera.position);
