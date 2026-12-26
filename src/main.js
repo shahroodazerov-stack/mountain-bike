@@ -8,7 +8,7 @@ import { createTricks, GRABS } from './game/tricks.js';
 import { createCoach } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
-import { createHud, fmt } from './game/hud.js';
+import { createHud, fmt, tally } from './game/hud.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked } from './game/career.js';
 import { settings, load, save } from './game/store.js';
@@ -44,6 +44,7 @@ function checkGoals() {
     listObjectives();
   }
   for (const label of award(stage, run)) {
+    run.won.push(label);
     hud.toast(`★ ${label}`);
     audio.beep(true);
     listObjectives();
@@ -116,7 +117,7 @@ function finish() {
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Career', screens.career], ['Main menu', toMenu]];
   if (!run.finished) {
-    hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage)], buttons);
+    hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage, run.won)], buttons);
     return;
   }
   checkGoals();
@@ -129,9 +130,9 @@ function finish() {
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(1, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''} = ${score}`,
+  hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
-    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage)], buttons);
+    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won)], buttons);
 }
 
 // the engine respawns the bike by itself a few seconds after a crash

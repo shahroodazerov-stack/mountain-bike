@@ -16,11 +16,26 @@ export function controlsTable(rows) {
   return table;
 }
 
-// items: [label, done]
+// items: [label, done, isNew]
 export function goalList(items) {
   const list = Object.assign(document.createElement('ul'), { className: 'goals' });
-  list.append(...items.map(([label, got]) => Object.assign(document.createElement('li'), { textContent: `${got ? '★' : '☆'} ${label}` })));
+  list.append(...items.map(([label, got, isNew]) => Object.assign(document.createElement('li'),
+    { textContent: `${got ? '★' : '☆'} ${label}${isNew ? ' (new)' : ''}`, className: isNew ? 'new' : '' })));
   return list;
+}
+
+// a score that counts up to its value
+export function tally(value) {
+  const node = Object.assign(document.createElement('p'), { className: 'tally', textContent: String(value) });
+  node.setAttribute('aria-label', `Score ${value}`);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return node;
+  const began = performance.now();
+  const timer = setInterval(() => {
+    const k = Math.min((performance.now() - began) / 1200, 1);
+    node.textContent = String(Math.round(value * (1 - (1 - k) ** 3)));
+    if (k === 1) clearInterval(timer);
+  }, 30);
+  return node;
 }
 
 export function slider(label, value, onChange) {

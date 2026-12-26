@@ -21,7 +21,7 @@ export const closeCalls = (n) => [`Make ${n} close calls`, (r) => r.closeCalls >
 export const wallRide = ['Ride a wooden wall', (r) => r.walls >= 1];
 
 export const newRun = () => ({
-  tricks: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false,
+  tricks: [], won: [], crashes: 0, topSpeed: 0, longestAir: 0, biggest: null, score: 0, time: 0, finished: false,
   combo: 0, cleans: 0, pumps: 0, manual: 0, gaps: 0, closeCalls: 0, walls: 0,
 });
 
