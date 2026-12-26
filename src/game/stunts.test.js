@@ -34,3 +34,15 @@ test('wall ride pays when the rider leaves it', () => {
   const e = t.update(0.1, rider(125)).find((x) => x.type === 'wall');
   assert.equal(e.points, 500);
 });
+
+test('shortcut pays once, only when most of it is ridden', () => {
+  const t = createStunts({ ...engine, obstacles: [], features: [], lines: [{ from: 200, to: 300, halfWidth: 2, x: () => 10 }] });
+  const ride = (x) => {
+    const out = [];
+    for (let s = 190; s <= 320; s += 10) out.push(...t.update(0.1, rider(s, { pos: [x, 0, -s] })));
+    return out.map((e) => e.type);
+  };
+  assert.deepEqual(ride(10), ['line']);
+  t.reset();
+  assert.deepEqual(ride(0), []);
+});

@@ -209,7 +209,7 @@ function ride(c, dt) {
     hud.toast(`${stunt.label}  +${points}`);
     if (stunt.type === 'gap') run.gaps++;
     else if (stunt.type === 'close') run.closeCalls++;
-    else run.walls++;
+    else if (stunt.type === 'wall') run.walls++;
     audio.stunt();
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);
