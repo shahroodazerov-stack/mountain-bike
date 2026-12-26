@@ -131,7 +131,14 @@ export function createScenery(engine, trail) {
     }
   }
 
-  const bark = new THREE.MeshLambertMaterial({ color: 0x55402e });
+  const barkMap = (name, colour) => {
+    const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/textures/${name}.webp`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3, 6);
+    if (colour) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const bark = new THREE.MeshLambertMaterial({ map: barkMap('bark_diff', true), normalMap: barkMap('bark_nor') });
   const trunk = new THREE.CylinderGeometry(0.45, 1, 9, 7, 1, true).translate(0, 4.2, 0);
   const needles = new THREE.MeshLambertMaterial({
     map: needleTexture(), alphaTest: 0.35, side: THREE.DoubleSide,

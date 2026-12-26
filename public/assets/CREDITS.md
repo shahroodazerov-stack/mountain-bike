@@ -10,6 +10,7 @@ Files in the table below are from [Poly Haven](https://polyhaven.com), licence [
 | textures/ground_* | https://polyhaven.com/a/forrest_ground_01 | 1k |
 | textures/dirt_* | https://polyhaven.com/a/dirt_floor | 1k |
 | textures/rock_* | https://polyhaven.com/a/rock_face | 1k |
+| textures/bark_* | https://polyhaven.com/a/pine_bark | 512 |
 | textures/plank_* | https://polyhaven.com/a/weathered_brown_planks | 1k |
 | models/rock_moss_set_01.glb | https://polyhaven.com/a/rock_moss_set_01 | 1k, simplified with gltf-transform |
 | models/fern_02.glb | https://polyhaven.com/a/fern_02 | 1k, simplified |
