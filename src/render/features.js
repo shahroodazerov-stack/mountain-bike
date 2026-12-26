@@ -1,6 +1,7 @@
 // Dresses engine.features: plank decks on wooden jumps and wall rides. The shape is already in
 // engine.height(), so each deck is a surface draped just above it.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TEX = import.meta.env.BASE_URL + 'assets/textures/';
 const LIFT = 0.06;
@@ -46,11 +47,13 @@ export function createFeatures(engine, anisotropy) {
     const x = centre(s) + d;
     return new THREE.Vector3(x, engine.height(x, -s) + LIFT, -s);
   };
+  // Pieces are collected and merged by material at the end: one draw call each instead of dozens.
+  const pieces = new Map();
   const add = (geo, mat, cast) => {
     const m = new THREE.Mesh(geo, mat);
-    m.receiveShadow = true;
     m.castShadow = cast;
-    group.add(m);
+    if (!pieces.has(mat)) pieces.set(mat, []);
+    pieces.get(mat).push(m);
     return m;
   };
 
@@ -95,9 +98,15 @@ export function createFeatures(engine, anisotropy) {
       for (const [geo, mat] of [[pole, timber], [pennant, orange]]) {
         const m = add(geo, mat, true);
         m.position.set(x, engine.height(x, -s), -s);
-        m.scale.x = side; // flags point away from the gap
+        if (mat === orange) m.scale.x = side; // flags point away from the gap
       }
     }
+  }
+  for (const [mat, list] of pieces) {
+    const merged = new THREE.Mesh(mergeGeometries(list.map((m) => { m.updateMatrix(); return m.geometry.clone().applyMatrix4(m.matrix); })), mat);
+    merged.receiveShadow = true;
+    merged.castShadow = list[0].castShadow;
+    group.add(merged);
   }
   return group;
 }
