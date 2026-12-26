@@ -19,7 +19,8 @@ const CONTROLS = controlsTable([
   ['Hop (hold, then release)', 'Space', 'A'],
   ['Grab (let go before landing)', 'J K L', 'X Y B'],
   ['Respawn', 'R', 'Back'],
-  ['Pause / mute', 'Esc M', 'Start'],
+  ['Pause', 'Esc', 'Start'],
+  ['Mute all / music', 'M N', '—'],
 ]);
 const FEEL = ['flowing', 'tight and rocky', 'steep'];
 const level = Math.max(0, LEVELS.indexOf(new URLSearchParams(location.search).get('level')));
@@ -76,6 +77,9 @@ function start() {
   hud.clear();
   hud.showRide(true);
   hud.big('3');
+  const done = load(goalKey) ?? [];
+  const next = goals.find((_, i) => !done.includes(i));
+  if (next) hud.toast(`Goal: ${next[0]}`);
   audio.beep();
 }
 
@@ -91,7 +95,7 @@ function pause() {
   const from = mode;
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [CONTROLS], [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
+  hud.menu('Paused', [...stars(), CONTROLS], [['Resume', resume], ['Restart run', start], ['Main menu', toMenu]]);
   return resume;
 }
 
@@ -176,6 +180,7 @@ function frame(now) {
 
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
+    else if (a === 'music') audio.toggleMusic();
     else if (mode === 'riding' || mode === 'countdown') {
       if (a === 'pause') resume = pause();
       else if (a === 'respawn' && mode === 'riding' && !crashed && !bail) respawn();
@@ -213,6 +218,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+addEventListener('gamepaddisconnected', () => { if (mode === 'riding' || mode === 'countdown') resume = pause(); });
 addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
