@@ -45,3 +45,8 @@ assert.deepEqual(a.state(), b.state(), 'deterministic');
 a.step(NaN, { steer: NaN });
 assert.ok(a.state().pos.every(Number.isFinite), 'bad input ignored');
 console.log('engine ok');
+
+const c = await createEngine(1);
+for (let i = 0; i < 60; i++) c.step(1 / 60, { brake: 1, steer: 1 });
+assert.ok(c.state().speed < 1 && Math.abs(c.state().quat[1]) > 0.2, 'a stopped bike can still pivot');
+console.log('pivot ok');
