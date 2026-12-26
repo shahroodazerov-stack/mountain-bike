@@ -1,0 +1,36 @@
+import assert from 'node:assert';
+import { test } from 'node:test';
+import { createStunts } from './stunts.js';
+
+const engine = {
+  length: 1000,
+  obstacles: [{ x: 1.2, z: -20, radius: 0.4 }, { x: 8, z: -30, radius: 0.4 }],
+  features: [{ type: 'gap', s: 40 }, { type: 'wall', s: 100, side: 1 }],
+  trackPoint: (t) => [0, 0, -t * 1000],
+};
+const rider = (s, more) => ({ pos: [0, 0, -s], airborne: false, speed: 15, surface: 'dirt', crashed: false, ...more });
+
+test('close call once, only near and fast', () => {
+  const t = createStunts(engine);
+  assert.deepEqual(t.update(0.1, rider(25)).map((e) => e.type), ['close']);
+  assert.deepEqual(t.update(0.1, rider(35)), []);
+  t.reset();
+  assert.deepEqual(t.update(0.1, rider(25, { speed: 5 })), []);
+});
+
+test('gap counts in the air, not on the ground', () => {
+  const t = createStunts(engine);
+  t.update(0.1, rider(35));
+  assert.deepEqual(t.update(0.1, rider(47, { airborne: true })).map((e) => e.type), ['gap']);
+  t.reset();
+  t.update(0.1, rider(35));
+  assert.deepEqual(t.update(0.1, rider(47)), []);
+});
+
+test('wall ride pays when the rider leaves it', () => {
+  const t = createStunts(engine);
+  const on = rider(100, { pos: [3, 0, -100], surface: 'wood' });
+  for (let i = 0; i < 10; i++) t.update(0.1, on);
+  const e = t.update(0.1, rider(125)).find((x) => x.type === 'wall');
+  assert.equal(e.points, 500);
+});

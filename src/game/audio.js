@@ -171,6 +171,7 @@ export function createAudio(seed = 1) {
       for (let i = 0; i < 14; i++) cowbell(now + Math.random() * 2.5, 0.05);
       for (let i = 0; i < 6; i++) tone(500 + Math.random() * 400, now + Math.random() * 2, 0.35, 0.08, 'sawtooth', 1300);
     },
+    stunt() { if (ctx) tone(1200, ctx.currentTime, 0.12, 0.15, 'triangle', 1800); },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
     land(points) {

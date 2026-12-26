@@ -65,6 +65,7 @@ export function createScreens({ hud, audio, input, stage, start }) {
     hud.menu('How to ride', [
       controls(),
       'Land tricks back to back to multiply a combo. A manual keeps it alive. A crash loses it.',
+      'Clear gaps, ride the wooden walls and pass close to trees for extra points.',
     ], [back('Back', main)]);
   }
 
