@@ -63,7 +63,8 @@ function groundMaterial(anisotropy, biome) {
   const mat = new THREE.MeshStandardMaterial({
     map: tex('ground_diff', true), normalMap: tex('ground_nor'), roughness: 0.95,
   });
-  const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) }, uSnow: { value: biome.snow } };
+  const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) },
+    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow } };
   for (const key of ['grassLo', 'grassHi', 'dirt', 'rock']) uniforms[`u_${key}`] = { value: new THREE.Vector3(...biome[key]) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -74,7 +75,7 @@ function groundMaterial(anisotropy, biome) {
         vTrail = aTrail; vCrest = aCrest; vUp = normal.y; vPos = position;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D dirtMap; uniform sampler2D rockMap;
+        uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D dirtNor; uniform sampler2D rockNor;
         uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow;
         varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -92,7 +93,8 @@ function groundMaterial(anisotropy, biome) {
         vec3 col = mix(grass, rock, steep);
         col = mix(col, dirt * u_dirt, onTrail);
         // damp patches and packed streaks running down the trail break up the dirt
-        col *= 1.0 - 0.3 * onTrail * smoothstep(0.5, 0.85, noise(vPos.xz / 3.5));
+        float damp = onTrail * smoothstep(0.5, 0.85, noise(vPos.xz / 3.5));
+        col *= 1.0 - 0.3 * damp;
         col *= 1.0 + 0.22 * onTrail * (noise(vec2(vPos.x * 3.0, vPos.z * 0.35)) - 0.5);
         col *= 1.0 - 0.25 * onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
         // pale packed lips and shaded hollows so jumps read from a distance
@@ -102,7 +104,15 @@ function groundMaterial(anisotropy, biome) {
         // drifts of snow on the flats, thin on the trail
         float snow = uSnow * smoothstep(0.42, 0.62, noise(vPos.xz / 9.0) + n * 0.3) * smoothstep(0.75, 0.92, vUp) * (1.0 - onTrail * 0.85);
         col = mix(col, vec3(0.8, 0.84, 0.92) * (0.9 + 0.1 * grass.g * 3.0), snow);
-        diffuseColor.rgb *= col;`);
+        diffuseColor.rgb *= col;`)
+      // damp patches catch the light
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, damp);')
+      // each surface has its own relief: turf, packed dirt, rock; snow lies smooth
+      .replace('#include <normal_fragment_maps>', `
+        vec3 relief = mix(mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(rockNor, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).xyz, steep),
+          texture2D(dirtNor, vec2(vPos.x, -vPos.z) / 3.0).xyz, onTrail) * 2.0 - 1.0;
+        relief.xy *= normalScale * (1.0 - 0.7 * snow);
+        normal = normalize(tbn * relief);`);
   };
   return mat;
 }
