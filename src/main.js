@@ -12,7 +12,7 @@ import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk } from './game/career.js';
 import { settings, load, save } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -78,6 +78,7 @@ function toMenu() {
 function start() {
   audio.unlock();
   engine.reset();
+  engine.setPerk(perk()?.[0] ?? null);
   tricks.reset();
   stunts.reset();
   run = newRun();
@@ -177,12 +178,12 @@ function playback(dt) {
 
 function finish() {
   mode = 'finished';
-  hud.clear();
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
-  const opened = unlocks(starsAtStart, totalStars());
+  hud.clear(); // the results list the new stars, so their toasts would only cover it
+  const opened = [unlocks(starsAtStart, totalStars()).join(' · ')].filter(Boolean); // one line, to fit
   if (!run.finished) {
     const reached = `You made it ${Math.round(engine.state().progress * 100)}% of the way down`;
     showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...opened], buttons);
