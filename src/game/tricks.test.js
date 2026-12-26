@@ -77,3 +77,12 @@ test('a manual holds the combo open and pays into it', () => {
   assert.equal(e.type, 'manual');
   assert.equal(t.pot, pot + e.points);
 });
+
+test('a sketchy landing pays less and is never clean', () => {
+  const t = createTricks();
+  jump(t, 1, () => t.update(1 / 120, { ...AIR, sketchy: 0 }, -1));
+  const e = t.update(1 / 120, { ...GROUND, sketchy: 1 }, -1, 0);
+  assert.deepEqual([e.sketchy, e.clean, e.points], [true, false, 75]);
+  jump(t, 1, () => t.update(1 / 120, { ...AIR, sketchy: 1 }, -1));
+  assert.equal(t.update(1 / 120, { ...GROUND, sketchy: 1 }, -1, 0).clean, true);
+});

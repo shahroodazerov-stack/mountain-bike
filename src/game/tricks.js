@@ -11,10 +11,10 @@ const TAU = Math.PI * 2;
 // Landed tricks go into a pot that multiplies with each chained jump. It banks
 // when the chain timer runs out and is lost on a crash.
 export function createTricks() {
-  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked, pumps, wheelie;
+  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked, pumps, sketches, wheelie;
   const clearJump = () => { air = 0; grabTime = [0, 0, 0]; pitch = 0; yaw = 0; sinceGrab = 1; };
   const clearCombo = () => { chain = 0; pot = 0; left = 0; };
-  const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; pumps = 0; wheelie = 0; };
+  const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; pumps = 0; sketches = 0; wheelie = 0; };
   reset();
 
   function parts() {
@@ -52,9 +52,11 @@ export function createTricks() {
     bail() { clearJump(); clearCombo(); wheelie = 0; },
     // grab: index into GRABS, or -1. off: landing misalignment in radians.
     // Returns null, {type:'bail'}, {type:'land',...}, {type:'manual',...} or {type:'bank',points}.
-    update(dt, { airborne, spin, flip, manual = 0, pumps: count = 0 }, grab, off = Infinity) {
+    update(dt, { airborne, spin, flip, manual = 0, pumps: count = 0, sketchy: saves = 0 }, grab, off = Infinity) {
       const pumped = count > pumps;
       pumps = count;
+      const sketchy = saves > sketches; // landed crooked and only just saved it
+      sketches = saves;
       if (airborne) {
         air += dt;
         sinceGrab += dt;
@@ -69,14 +71,14 @@ export function createTricks() {
         if (pumped) list.push(['Pump', 150]);
         const label = list.map((p) => p[0]).join(' + ') || 'Air';
         const repeat = list.length > 0 && label === lastLabel; // variety pays
-        const clean = air >= 0.6 && off < CLEAN;
+        const clean = !sketchy && air >= 0.6 && off < CLEAN;
         if (list.length) { chain = Math.min(chain + 1, MAX_CHAIN); lastLabel = label; }
         const mult = Math.max(1, list.length) * Math.max(1, list.length ? chain : 1);
         const base = list.reduce((sum, p) => sum + p[1], Math.round(air * 100));
-        const points = Math.round(base * mult * (repeat ? 0.5 : 1) * (clean ? 1.5 : 1));
+        const points = Math.round(base * mult * (repeat ? 0.5 : 1) * (clean ? 1.5 : sketchy ? 0.75 : 1));
         if (list.length) { pot += points; left = CHAIN_TIME; } else banked += points;
         clearJump();
-        return { type: 'land', label, points, mult, repeat, clean };
+        return { type: 'land', label, points, mult, repeat, clean, sketchy };
       }
       clearJump();
       if (manual > 0) { wheelie = manual; return null; } // a manual holds the combo open
