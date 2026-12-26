@@ -79,6 +79,8 @@ export function createHud() {
       el.trick.classList.toggle('warn', warn);
       bar.value = progress;
       text(el.split, split);
+      el.split.classList.toggle('ahead', split[0] === '-');
+      el.split.classList.toggle('behind', split[0] === '+');
       meter.value = charge;
       meter.hidden = !charge;
       if (toastLeft > 0 && (toastLeft -= dt) <= 0) text(el.toast, '');

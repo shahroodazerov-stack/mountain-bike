@@ -22,3 +22,5 @@
 #hud kbd { display: inline-block; min-width: 1.6em; margin-right: 4px; padding: 0 5px; border: 1px solid #fff8; border-radius: 4px; text-align: center; font: inherit; }
 #hud .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #hud .row button { min-width: 0; }
+#hud .split.ahead { color: #7dff8a; }
+#hud .split.behind { color: #ff8a70; }

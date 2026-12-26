@@ -1,6 +1,6 @@
 // Keyboard + standard-mapping gamepad. poll() returns held axes and newly pressed actions.
 const ACTIONS = {
-  Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute',
+  Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute', KeyN: 'music',
 };
 const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'up', 15: 'down' };
 
