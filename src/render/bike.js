@@ -3,9 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
+const gltfLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // models are meshopt-packed
 const WHEEL = 0.351; // tyre radius
 const AXLE = 0.55; // half wheelbase; bike forward is -Z
 const HEAD = V(0, 0.819, -0.3471); // steering pivot
@@ -61,7 +63,7 @@ function buildBike(dress, look) {
   body.add(steer, cranks);
   bike.add(body, wheelR);
   dress(bike);
-  new GLTFLoader().load(`${MODELS}bike.glb`, (gltf) => {
+  gltfLoader().load(`${MODELS}bike.glb`, (gltf) => {
     const into = (name, parent, pivot) => {
       const node = gltf.scene.getObjectByName(name);
       node.position.sub(pivot);
@@ -104,7 +106,7 @@ function aim(bone, child, target) {
 function buildRider(dress, look) {
   const rider = new THREE.Group(); // same space as the bike
   let rig = null;
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   loader.load(`${MODELS}rider.glb`, (gltf) => {
     const model = gltf.scene;
     const bones = [];
