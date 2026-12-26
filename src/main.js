@@ -242,6 +242,7 @@ function ride(c, dt) {
     hud.toast(`Combo banked  +${e.points}`);
   }
   for (const stunt of stunts.update(dt, s)) {
+    if (stunt.type === 'crowd') { audio.cheer(stunt.loud ? 0.6 : 0.25); continue; } // louder for a jump
     const points = tricks.extra(stunt.points, stunt.type !== 'close');
     hud.toast(`${stunt.label}  +${points}`);
     if (stunt.type === 'gap') run.gaps++;

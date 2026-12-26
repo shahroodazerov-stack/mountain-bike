@@ -8,6 +8,8 @@ export function createStunts(engine) {
   const marks = [
     ...engine.obstacles.map((o) => ({ s: -o.z, o })),
     ...engine.features.filter((f) => f.type === 'gap').map((f) => ({ s: f.s + 6 })), // middle of the ditch
+    // where the renderer stands spectators: every third gap or table, from the second
+    ...engine.features.filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1).map((f) => ({ s: f.s, crowd: true })),
   ].sort((a, b) => a.s - b.s);
   const walls = engine.features.filter((f) => f.type === 'wall');
   const lines = engine.lines ?? [];
@@ -17,14 +19,15 @@ export function createStunts(engine) {
 
   return {
     reset,
-    // Returns [{type: 'gap'|'close'|'wall'|'line', label, points, seconds?}]
+    // Returns [{type: 'gap'|'close'|'wall'|'line', label, points, seconds?}], or {type: 'crowd', loud} for noise only
     update(dt, { pos, airborne, speed, surface, crashed }) {
       const s = -pos[2];
       const out = [];
       for (; next < marks.length && marks[next].s <= s; next++) {
-        const { o } = marks[next];
+        const { o, crowd } = marks[next];
         if (crashed) continue;
-        if (!o) {
+        if (crowd) out.push({ type: 'crowd', loud: airborne });
+        else if (!o) {
           if (airborne) out.push({ type: 'gap', label: 'Gap cleared', points: 400 });
         } else if (speed > FAST && Math.abs(pos[0] - o.x) - o.radius - 0.25 < CLOSE) {
           out.push({ type: 'close', label: 'Close call', points: 100 });
