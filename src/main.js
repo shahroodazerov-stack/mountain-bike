@@ -28,7 +28,7 @@ const input = createInput();
 const tricks = createTricks();
 const coach = createCoach();
 const stunts = createStunts(engine);
-const audio = createAudio(stage.seed);
+const audio = createAudio(stage.seed, stage.night);
 const hud = createHud();
 const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
@@ -115,7 +115,7 @@ function fall(message) {
 function pause(from = mode) {
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], ['Photo mode', () => photoMode(from)], ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ['Restart run', start], ['Quit to menu', toMenu]]);
   return resume;
 }
 

@@ -13,7 +13,7 @@ const SONGS = [
 ];
 const ARP = [0, 7, 12, 't', 12, 7, 't', 7]; // 't' is the chord's third, an octave up
 
-export function createAudio(seed = 1) {
+export function createAudio(seed = 1, night = false) {
   const style = (seed - 1) % SONGS.length;
   const song = SONGS[style];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
@@ -75,11 +75,13 @@ export function createAudio(seed = 1) {
     if (chain >= 4 && step % 2 === 1) n(hz(root + 36), 0.06, 0.05, 'square');
   }
 
-  // birds by day, crickets on the sunset tracks
+  // birds by day, crickets on the sunset tracks, crickets and an owl at night
   function wildlife(now) {
     if (now < nextCall) return;
     nextCall = now + 1.5 + Math.random() * 4;
-    if (style === 2) {
+    if (night && Math.random() < 0.25) {
+      for (const [at, len] of [[0, 0.25], [0.45, 0.6]]) tone(390, now + at, len, 0.09, 'sine', 350);
+    } else if (night || style === 2) {
       for (let i = 0; i < 6; i++) tone(4200, now + i * 0.06, 0.03, 0.03, 'sine');
       return;
     }
