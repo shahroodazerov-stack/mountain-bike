@@ -6,7 +6,7 @@ export function createChaseCamera(engine) {
   const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 2000);
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
-  let t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0;
+  let t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
   return {
     camera,
     update(dt, s) {
@@ -39,7 +39,10 @@ export function createChaseCamera(engine) {
       camera.userData.dip = dip;
       camera.position.x += Math.sin(t * 47) * shake;
       camera.position.y += Math.sin(t * 61) * shake;
-      camera.lookAt(look.fromArray(s.pos).addScaledVector(dir, 3).addScaledVector(UP, 0.8));
+      // In the air, tilt down so the landing stays in view.
+      const lift = THREE.MathUtils.clamp(s.pos[1] - engine.height(s.pos[0], s.pos[2]), 0, 5);
+      tilt += (lift - tilt) * (snap ? 1 : 1 - Math.exp(-5 * dt));
+      camera.lookAt(look.fromArray(s.pos).addScaledVector(dir, 3).addScaledVector(UP, 0.8 - tilt * 0.55));
       // Bank a little with the bike.
       right.set(1, 0, 0).applyQuaternion(q.fromArray(s.quat));
       const bank = s.airborne || s.crashed ? 0 : THREE.MathUtils.clamp(right.y, -0.7, 0.7) * 0.22;
