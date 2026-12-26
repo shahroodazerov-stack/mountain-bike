@@ -252,3 +252,72 @@ export function createSkids(engine) {
     },
   };
 }
+
+// Snow, pollen or grit drifting in a box that travels with the camera.
+export function createAir({ count, colour, size, fall }) {
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < pos.length; i++) pos[i] = Math.random();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const uniforms = { time: { value: 0 }, eye: { value: new THREE.Vector3() }, scale: { value: 500 }, colour: { value: new THREE.Color(colour) } };
+  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms,
+    vertexShader: `uniform float time, scale; uniform vec3 eye; varying float vA;
+      void main() {
+        vec3 box = vec3(36.0, 14.0, 36.0);
+        vec3 p = position * box + vec3(sin(time * 0.7 + position.y * 40.0) * 0.6 + time * 0.5, -time * ${fall.toFixed(2)}, cos(time * 0.5 + position.x * 40.0) * 0.6);
+        p = mod(p - eye + box * 0.5, box) - box * 0.5 + eye;
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        vA = smoothstep(0.6, 2.5, -mv.z) * (1.0 - smoothstep(12.0, 18.0, -mv.z));
+        gl_PointSize = ${size.toFixed(3)} * scale / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 colour; varying float vA;
+      void main() { float d = length(gl_PointCoord - 0.5) * 2.0;
+        gl_FragColor = vec4(colour, vA * 0.8 * smoothstep(1.0, 0.3, d));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  points.frustumCulled = false;
+  return {
+    object: points,
+    update(dt, camera, viewportHeight) {
+      uniforms.time.value += dt;
+      uniforms.eye.value.copy(camera.position);
+      uniforms.scale.value = viewportHeight;
+    },
+  };
+}
+
+// A few birds wheeling high over the course: two triangles each, flapping in the vertex shader.
+export function createBirds() {
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
+    [0, 0, -0.25, 0, 0, 0.2, -1, 0, 0.1, 0, 0, 0.2, 0, 0, -0.25, 1, 0, 0.1], 3));
+  const time = { value: 0 };
+  const material = new THREE.MeshBasicMaterial({ color: 0x1b1d22, side: THREE.DoubleSide });
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uTime = time;
+    s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // wingtips beat, with spells of gliding
+      float who = float(gl_InstanceID);
+      transformed.y += abs(position.x) * sin(uTime * 7.0 + who * 2.3) * (sin(uTime * 0.9 + who) > 0.0 ? 0.55 : 0.1);`);
+  };
+  const mesh = new THREE.InstancedMesh(geo, material, 14);
+  mesh.frustumCulled = false;
+  const o = new THREE.Object3D();
+  return {
+    object: mesh,
+    update(dt, focus) {
+      time.value += dt;
+      const t = time.value;
+      for (let i = 0; i < mesh.count; i++) {
+        const a = t * (0.12 + (i % 3) * 0.02) + i * 0.7, r = 26 + (i % 5) * 7;
+        o.position.set(focus.x + 20 + Math.cos(a) * r, focus.y + 22 + (i % 4) * 4 + Math.sin(t * 0.6 + i), focus.z - 100 + Math.sin(a) * r);
+        o.rotation.set(0, -a, 0);
+        o.updateMatrix();
+        mesh.setMatrixAt(i, o.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}

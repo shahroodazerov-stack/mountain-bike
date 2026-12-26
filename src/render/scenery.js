@@ -143,8 +143,20 @@ export function createScenery(engine, trail) {
   const needles = new THREE.MeshLambertMaterial({
     map: needleTexture(), alphaTest: 0.35, side: THREE.DoubleSide,
   });
+  // Wind: tips sway, roots stay put. `height` is the model's height in its own units.
+  const wind = { value: 0 };
+  const sway = (s, height, reach) => {
+    s.uniforms.uWind = wind;
+    s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float phase = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.23;
+      float bend = clamp(position.y / ${height.toFixed(1)}, 0.0, 1.0);
+      transformed.x += sin(uWind * 1.9 + phase) * ${reach.toFixed(3)} * bend * bend;
+      transformed.z += sin(uWind * 1.3 + phase * 1.7) * ${reach.toFixed(3)} * 0.6 * bend * bend;`);
+  };
+  group.userData.wind = wind;
   // Keep the authored outward normals on back faces too.
   needles.onBeforeCompile = (s) => {
+    sway(s, 10, 0.16);
     s.uniforms.uSnow = { value: biome.snow };
     s.fragmentShader = 'uniform float uSnow;\n' + s.fragmentShader
       // soft clumps of snow caught on the branches (value noise over the card)
@@ -204,6 +216,7 @@ export function createScenery(engine, trail) {
   tuft.attributes.normal.array.forEach((_, i, n) => { n[i] = i % 3 === 1 ? 1 : 0; }); // lit like the ground
   const grass = new THREE.MeshLambertMaterial({ map: grassTexture(), alphaTest: 0.4, side: THREE.DoubleSide });
   grass.onBeforeCompile = (s) => {
+    sway(s, 0.55, 0.09);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal *= faceDirection;');
   };
