@@ -34,7 +34,7 @@ export function createRenderer(canvas, engine, colours) {
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
   scene.add(terrain);
   scene.add(createFeatures(engine, gl.capabilities.getMaxAnisotropy()));
-  const scenery = createScenery(engine, trail);
+  const scenery = createScenery(engine, trail, colours?.night);
   scene.add(scenery);
   const props = createProps(engine, trail, engine.style, colours?.night);
   scene.add(props);
