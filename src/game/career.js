@@ -60,7 +60,7 @@ export function unlocks(before, after) {
 }
 
 // Lifetime totals and records, updated once per run that reaches an end.
-export const stats = () => ({ runs: 0, finishes: 0, crashes: 0, distance: 0, gaps: 0, tricks: 0, topSpeed: 0, longestAir: 0, combo: 0, bestJump: 0, ...load('stats') });
+export const stats = () => ({ runs: 0, finishes: 0, crashes: 0, distance: 0, gaps: 0, tricks: 0, topSpeed: 0, longestAir: 0, combo: 0, bestJump: 0, book: {}, ...load('stats') });
 export function addStats(run, distance) {
   const s = stats();
   s.runs++;
@@ -69,6 +69,10 @@ export function addStats(run, distance) {
   s.distance += Math.round(distance);
   s.gaps += run.gaps;
   s.tricks += run.tricks.filter((t) => t !== 'Air').length;
+  for (const name of run.tricks.flatMap((t) => t.split(' + '))) { // times each was landed, for the trick book
+    const key = name.replace(/^\d+x /, '');
+    s.book[key] = (s.book[key] ?? 0) + Number(/^(\d+)x /.exec(name)?.[1] ?? 1);
+  }
   s.topSpeed = Math.max(s.topSpeed, run.topSpeed);
   s.longestAir = Math.max(s.longestAir, run.longestAir);
   s.combo = Math.max(s.combo, run.combo);
