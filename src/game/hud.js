@@ -44,14 +44,20 @@ export function createHud() {
   root.id = 'hud';
   root.innerHTML = `
     <div class="ride" hidden>
-      <div class="top"><span data-k="time"></span><span class="track"><progress max="1" value="0" aria-label="Track progress"></progress><i class="ghost" title="Your best run" hidden></i></span><span data-k="score"></span></div>
-      <div data-k="split" class="split"></div>
-      <div class="side"><div data-k="lives" class="lives"></div><div data-k="sponsor" class="sponsor"></div></div>
-      <div class="combo" hidden><span data-k="combo"></span><i></i></div>
-      <div data-k="hint" class="hint"></div>
+      <div class="corner left">
+        <div class="card"><span data-k="time" class="time"></span><span data-k="split" class="split"></span></div>
+        <div data-k="lives" class="lives" aria-label="Lives left"></div>
+        <div data-k="objectives" class="objectives"></div>
+      </div>
+      <span class="track"><progress max="1" value="0" aria-label="Track progress"></progress><i class="ghost" title="Your best run" hidden></i></span>
+      <div class="corner right">
+        <div class="card"><span data-k="score" class="score"></span></div>
+        <div class="combo" hidden><span data-k="combo"></span><i></i></div>
+      </div>
+      <div class="gauge"><b data-k="speed"></b><small data-k="unit"></small></div>
       <meter class="charge" min="0" max="1" value="0" aria-label="Hop charge" hidden></meter>
-      <div data-k="speed" class="speed"></div>
       <div data-k="trick" class="trick"></div>
+      <div data-k="hint" class="hint"></div>
     </div>
     <div data-k="toast" class="toast" role="status"></div>
     <div data-k="big" class="big" role="status"></div>
@@ -63,11 +69,11 @@ export function createHud() {
   const bar = root.querySelector('progress');
   const meter = root.querySelector('meter');
   const marker = root.querySelector('.ghost');
+  const gauge = root.querySelector('.gauge');
   const combo = root.querySelector('.combo');
   const comboBar = combo.querySelector('i');
   const menu = root.querySelector('.menu');
   const text = (n, v) => { if (n.textContent !== v) n.textContent = v; };
-  let toastLeft = 0;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const pop = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' }); };
 
@@ -113,16 +119,18 @@ export function createHud() {
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     back() { menu.querySelector('[data-back]')?.click(); },
     showRide(on) { ride.hidden = !on; },
-    update(dt, { time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, sponsor, ghost, hint }) {
+    update({ time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, objectives, ghost, hint }) {
       text(el.time, fmt(time));
       text(el.score, String(score));
       combo.hidden = !chain;
       text(el.combo, `Combo x${chain}  ${pot}`);
       comboBar.style.transform = `scaleX(${comboLeft})`;
       text(el.hint, hint);
-      text(el.speed, mph ? `${Math.round(speed * 2.237)} mph` : `${Math.round(speed * 3.6)} km/h`);
+      text(el.speed, String(Math.round(speed * (mph ? 2.237 : 3.6))));
+      text(el.unit, mph ? 'mph' : 'km/h');
+      gauge.style.setProperty('--v', Math.min(speed / 27, 1).toFixed(3));
       text(el.lives, lives ? '♥'.repeat(lives) : '');
-      text(el.sponsor, sponsor);
+      text(el.objectives, objectives);
       text(el.trick, trick);
       el.trick.classList.toggle('warn', warn);
       bar.value = progress;
@@ -133,10 +141,17 @@ export function createHud() {
       el.split.classList.toggle('behind', split[0] === '+');
       meter.value = charge;
       meter.hidden = !charge;
-      if (toastLeft > 0 && (toastLeft -= dt) <= 0) text(el.toast, '');
     },
-    toast(msg) { text(el.toast, msg); toastLeft = 2; pop(el.toast); },
+    // newest at the bottom, three at most, each fades by itself
+    toast(msg) {
+      const line = Object.assign(document.createElement('div'), { textContent: msg });
+      el.toast.append(line);
+      while (el.toast.children.length > 3) el.toast.firstChild.remove();
+      const from = still.matches ? 'none' : 'translateY(14px) scale(1.15)';
+      line.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: 'none', offset: 0.08 },
+        { opacity: 1, offset: 0.85 }, { opacity: 0 }], 2600).onfinish = () => line.remove();
+    },
     big(msg) { text(el.big, msg); pop(el.big); },
-    clear() { toastLeft = 0; text(el.toast, ''); text(el.big, ''); },
+    clear() { el.toast.replaceChildren(); text(el.big, ''); },
   };
 }
