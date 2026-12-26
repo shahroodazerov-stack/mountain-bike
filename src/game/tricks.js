@@ -6,7 +6,7 @@ const TAU = Math.PI * 2;
 // flip and spin are the engine's radians turned this jump; flip > 0 is nose up
 
 export function createTricks() {
-  let air, grabTime, pitch, yaw, sinceGrab, streak = 0, score = 0;
+  let air, grabTime, pitch, yaw, sinceGrab, lastLabel, streak = 0, score = 0;
   const clearJump = () => { air = 0; grabTime = [0, 0, 0]; pitch = 0; yaw = 0; sinceGrab = 1; };
   clearJump();
 
@@ -24,7 +24,7 @@ export function createTricks() {
     get score() { return score; },
     get streak() { return streak; },
     get label() { return parts().map((p) => p[0]).join(' + '); },
-    reset() { clearJump(); streak = 0; score = 0; },
+    reset() { clearJump(); lastLabel = ''; streak = 0; score = 0; },
     bail() { clearJump(); streak = 0; },
     // grab: index into GRABS, or -1. Returns null, {type:'bail'} or {type:'land',...}.
     update(dt, { airborne, spin, flip }, grab) {
@@ -43,11 +43,13 @@ export function createTricks() {
       for (const [, p] of list) points += p;
       if (list.length) streak = Math.min(streak + 1, 5);
       const mult = Math.max(1, list.length) * Math.max(1, streak);
-      points *= mult;
-      score += points;
       const label = list.map((p) => p[0]).join(' + ') || 'Air';
+      const repeat = list.length > 0 && label === lastLabel; // variety pays: same trick twice is half
+      points = Math.round(points * mult * (repeat ? 0.5 : 1));
+      lastLabel = label;
+      score += points;
       clearJump();
-      return { type: 'land', label, points, mult };
+      return { type: 'land', label, points, mult, repeat };
     },
   };
 }
