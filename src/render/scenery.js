@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const MODELS = import.meta.env.BASE_URL + 'assets/models/';
+const SEGMENT = 80; // metres of course per instanced batch, so off-screen scenery is culled
+
+// Seeded so the forest looks the same every run.
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+function needleTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.lineCap = 'round';
+  const needle = (x, y, dx, dy, colour, w) => {
+    g.strokeStyle = colour; g.lineWidth = w;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + dx, y + dy); g.stroke();
+  };
+  needle(128, 0, 0, 240, '#4a3524', 7);
+  for (let i = 0; i < 900; i++) {
+    const t = rnd(), y = t * 240, spread = 14 + 100 * Math.sin(Math.PI * Math.min(t * 0.85 + 0.12, 1));
+    const side = rnd() < 0.5 ? -1 : 1, x = 128 + side * rnd() * spread * 0.75;
+    needle(x, y, side * (8 + rnd() * 18), 10 + rnd() * 16, `hsl(${100 + rnd() * 35} 30% ${11 + rnd() * 18}%)`, 3.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// A conifer 10 m tall with a trunk of radius 1 (instances scale x/z of the trunk separately).
+function foliageGeometry(tiers, cards) {
+  const parts = [];
+  for (let k = 0; k < tiers; k++) {
+    const t = k / (tiers - 1);
+    const y = 2.2 + t * 7.4, len = 2.9 * (1 - t) + 0.7;
+    for (let j = 0; j < cards; j++) {
+      const card = new THREE.PlaneGeometry(len * 0.95, len).rotateX(-Math.PI / 2).translate(0, 0, len / 2);
+      card.rotateX(0.35 + rnd() * 0.2).rotateY(((j + rnd() * 0.5) / cards) * Math.PI * 2 + k * 2.4).translate(0, y, 0);
+      // Normals point out and up so the crown shades like a volume, not like flat cards.
+      const p = card.attributes.position, n = card.attributes.normal, v = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) {
+        v.set(p.getX(i), 1.2, p.getZ(i)).normalize();
+        n.setXYZ(i, v.x, v.y, v.z);
+      }
+      parts.push(card);
+    }
+  }
+  const top = new THREE.PlaneGeometry(0.7, 1.3).translate(0, 9.9, 0);
+  parts.push(top, top.clone().rotateY(Math.PI / 2));
+  return mergeGeometries(parts);
+}
+
+// Instance `items` (objects with x, z) in per-segment batches.
+function batches(group, items, geometry, material, place, shadow) {
+  const bySegment = new Map();
+  for (const it of items) {
+    const k = Math.floor(it.z / SEGMENT);
+    if (!bySegment.has(k)) bySegment.set(k, []);
+    bySegment.get(k).push(it);
+  }
+  const o = new THREE.Object3D();
+  for (const list of bySegment.values()) {
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    list.forEach((it, i) => {
+      o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+      place(o, it, i);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.computeBoundingSphere();
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+}
+
+// The meshes of a GLB, each recentred to sit on y=0 with footprint radius 1.
+async function loadVariants(name) {
+  const gltf = await new GLTFLoader().loadAsync(`${MODELS}${name}.glb`);
+  const out = [];
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((m) => {
+    if (!m.isMesh) return;
+    const geo = m.geometry.clone().applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()));
+    geo.computeBoundingBox();
+    const b = geo.boundingBox, c = b.getCenter(new THREE.Vector3());
+    const r = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+    geo.translate(-c.x, -b.min.y, -c.z).scale(1 / r, 1 / r, 1 / r);
+    out.push({ geo, mat: m.material, tall: (b.max.y - b.min.y) / r });
+  });
+  return out;
+}
+
+export function createScenery(engine, trail) {
+  const group = new THREE.Group();
+  const ground = (x, z) => engine.height(x, z);
+
+  // Collidable trees and rocks come from the engine; decorative forest only starts beyond the crash limit (45 m).
+  const trees = engine.obstacles.filter((o) => o.type === 'tree');
+  const rocks = engine.obstacles.filter((o) => o.type === 'rock');
+  const decor = [];
+  for (let z = 30; z > -engine.length - 90; z -= 3.2) {
+    for (const side of [-1, 1]) {
+      decor.push({ x: trail.centre(z) + side * (47 + rnd() * 24), z: z + rnd() * 3, radius: 0.3 });
+    }
+  }
+
+  const bark = new THREE.MeshLambertMaterial({ color: 0x55402e });
+  const trunk = new THREE.CylinderGeometry(0.45, 1, 9, 7, 1, true).translate(0, 4.2, 0);
+  const needles = new THREE.MeshLambertMaterial({
+    map: needleTexture(), alphaTest: 0.35, side: THREE.DoubleSide,
+  });
+  // Keep the authored outward normals on back faces too.
+  needles.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal *= faceDirection;');
+  };
+  const tree = (o, it) => {
+    o.position.set(it.x, ground(it.x, it.z) - 0.2, it.z);
+    o.rotation.y = it.x * 13.7;
+  };
+  const size = (it) => 0.8 + ((Math.abs(it.x * 7.3 + it.z * 3.1) % 1)) * 0.55;
+  const crown = (o, it) => { tree(o, it); o.scale.setScalar(size(it)); };
+  const stem = (o, it) => { tree(o, it); o.scale.set(it.radius * 0.8, size(it), it.radius * 0.8); };
+  const all = trees.concat(decor);
+  batches(group, all, trunk, bark, stem, true);
+  batches(group, trees, foliageGeometry(9, 6), needles, crown, true);
+  batches(group, decor, foliageGeometry(5, 5), needles, crown, false);
+
+  // Undergrowth: soft plants anywhere off the trail.
+  const plants = (count, minOff, spread) => Array.from({ length: count }, () => {
+    const z = 20 - rnd() * (engine.length + 60);
+    const x = trail.centre(z) + (rnd() < 0.5 ? -1 : 1) * (minOff + rnd() ** 2 * spread);
+    return { x, z, s: rnd() };
+  }).filter((p) => trail.distance(p.x, p.z) > minOff - 0.5);
+
+  const scatter = (list, variants, scale) => variants.forEach((v, k) => {
+    v.mat.side = THREE.DoubleSide;
+    batches(group, list.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
+      o.position.set(it.x, ground(it.x, it.z) - 0.03, it.z);
+      o.rotation.y = it.s * 40;
+      o.scale.setScalar(scale(it));
+    }, false);
+  });
+  loadVariants('fern_02').then((v) => scatter(plants(2600, 6, 30), v, (p) => 0.45 + p.s * 0.45));
+  loadVariants('shrub_03').then((v) => scatter(plants(1100, 6.5, 34), v, (p) => 0.3 + p.s * 0.35));
+
+  loadVariants('rock_moss_set_01').then((variants) => variants.forEach((v, k) => {
+    batches(group, rocks.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
+      // Footprint = collision radius, top about one radius above ground (matches the engine).
+      o.position.set(it.x, ground(it.x, it.z) - it.radius * 0.15, it.z);
+      o.rotation.y = it.x * 5;
+      o.scale.set(it.radius * 1.1, (it.radius * 1.15) / v.tall, it.radius * 1.1);
+    }, true);
+  }));
+  return group;
+}
