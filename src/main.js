@@ -10,7 +10,7 @@ import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks } from './game/career.js';
 import { settings, load, save } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -31,6 +31,7 @@ const hud = createHud();
 const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
+let starsAtStart = 0;
 let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
@@ -69,6 +70,7 @@ function start() {
   tricks.reset();
   stunts.reset();
   run = newRun();
+  starsAtStart = totalStars();
   splits = [];
   split = '';
   trace = []; // this run, raced against next time
@@ -139,11 +141,12 @@ function finish() {
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Career', screens.career], ['Main menu', toMenu]];
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
+  if (run.finished) checkGoals(); // finish-line goals
+  const opened = unlocks(starsAtStart, totalStars());
   if (!run.finished) {
-    hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage, run.won)], buttons);
+    hud.menu('Run over', [`You made it ${Math.round(engine.state().progress * 100)}% of the way down`, screens.goals(stage, run.won), ...opened], buttons);
     return;
   }
-  checkGoals();
   const speedy = Math.max(0, Math.round((PAR - time) * 300));
   const extra = bonusWon ? BONUS_POINTS : 0;
   const score = tricks.score + speedy + extra;
@@ -155,7 +158,7 @@ function finish() {
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
   hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
-    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won)], buttons);
+    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
 }
 
 // the engine respawns the bike by itself a few seconds after a crash
