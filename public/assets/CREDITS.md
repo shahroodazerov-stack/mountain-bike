@@ -25,6 +25,12 @@ Licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded th
 | models/rider.glb | ["[Sarah] Female Character" by Voogiefab](https://sketchfab.com/3d-models/6c71840197aa4c418126c40d87e2e622) | textures resized to WebP; posed in code |
 | models/helmet.glb | ["Full Face MTB Helmet" by chett33](https://sketchfab.com/3d-models/2b0bb690bbca4453b6d385e4ee0f3294) | simplified, textures resized |
 | models/cliff.glb | ["Granite Cliff" by nathanmlange](https://sketchfab.com/3d-models/c6283febc8a845eeb9c0ef439fd03729) | simplified, textures resized |
+| models/cactus.glb | ["Cactus 2 (saguaro)" by evolveduk](https://sketchfab.com/3d-models/e7ba6d448e2c44ce89c716fa71cbb716) | simplified, textures resized |
+| models/deadtree.glb | ["Old Dead Tree" by Harry_L](https://sketchfab.com/3d-models/8c680561463a4e909fd24b4cc8bc7e48) | simplified, textures resized |
+| models/stump.glb | ["Boubín Stump" by 3dhdscan](https://sketchfab.com/3d-models/b968b5dc462148989cb87b072885da85) | simplified, textures resized |
+| models/tent.glb | ["Tent" by Tactical_Beard](https://sketchfab.com/3d-models/9006af5d7af4491dbb573fdddaf8b30b) | simplified, textures resized |
+| models/hay.glb | ["Hay Bale" by ThomasWhalley](https://sketchfab.com/3d-models/16f3d0337ad54e92b186d8a6e8494699) | simplified, textures resized |
+| models/fence.glb | ["Wood fence" by mutanretox](https://sketchfab.com/3d-models/f647738f3a474a67b23f5534ea9f2092) | simplified, textures resized |
 | textures/pine_branch.png | ["Pine Tree" by onkelg](https://sketchfab.com/3d-models/85770f3c938b400090b4eee95f592279) | branches rendered to a flat texture |
 
 Terrain, tree shapes and effects are generated in code (src/render/).

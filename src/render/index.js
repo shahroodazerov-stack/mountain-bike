@@ -9,6 +9,7 @@ import { createScenery } from './scenery.js';
 import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
 import { biomeOf } from './biome.js';
+import { createProps } from './props.js';
 import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids } from './effects.js';
 
 export function createRenderer(canvas, engine, colours) {
@@ -27,6 +28,8 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(createFeatures(engine, gl.capabilities.getMaxAnisotropy()));
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
+  const props = createProps(engine, trail, engine.style);
+  scene.add(props);
 
   const bike = createBike(engine), dust = createDust(biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
   scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
@@ -72,6 +75,7 @@ export function createRenderer(canvas, engine, colours) {
       streaks.object.visible = !s.photo;
       env.update(bike.focus, chase.camera);
       scenery.userData.cull(chase.camera.position);
+      props.userData.cull(chase.camera.position);
       cullTerrain(terrain, chase.camera.position);
       gl.render(scene, chase.camera);
     },
