@@ -4,6 +4,8 @@ import { createTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
 import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
+import { createBike } from './bike.js';
+import { createDust, createGates } from './effects.js';
 
 export function createRenderer(canvas, engine) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -19,10 +21,9 @@ export function createRenderer(canvas, engine) {
   scene.add(createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy()));
   scene.add(createScenery(engine, trail));
 
-  const bike = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.2, 1.6).translate(0, 0.6, 0),
-    new THREE.MeshStandardMaterial({ color: 0xdd5522 }));
-  bike.castShadow = true;
-  scene.add(bike);
+  const bike = createBike(), dust = createDust();
+  scene.add(bike.object, dust.object, createGates(engine));
+  gl.toneMappingExposure = 0.95;
 
   let width = 0, height = 0;
   return {
@@ -33,10 +34,10 @@ export function createRenderer(canvas, engine) {
         chase.camera.aspect = w / h;
         chase.camera.updateProjectionMatrix();
       }
-      bike.position.fromArray(s.pos);
-      bike.quaternion.fromArray(s.quat);
+      bike.update(dt, s);
+      dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
       chase.update(dt, s);
-      env.update(bike.position, chase.camera);
+      env.update(bike.object.position, chase.camera);
       gl.render(scene, chase.camera);
     },
   };
