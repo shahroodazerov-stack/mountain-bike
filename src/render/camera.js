@@ -9,6 +9,7 @@ export function createChaseCamera(engine) {
   let t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
   return {
     camera,
+    thump(strength) { dipV -= strength * 0.35; },
     // Photo mode: look at `target` from yaw (around the rider, 0 = behind), pitch (up) and dist.
     orbit(target, quat, { yaw = 0, pitch = 0.2, dist = 4 }) {
       fwd.set(0, 0, -1).applyQuaternion(q.fromArray(quat)).setY(0).normalize().applyAxisAngle(UP, yaw);

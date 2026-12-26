@@ -36,6 +36,10 @@ export function createDust(dirt = 0x9a7b5c) {
   };
   return {
     object: points,
+    burst(where, n) { // crash impacts
+      at.copy(where);
+      emit(n, 6, 2.6, [0, 0, 0]);
+    },
     update(dt, s, viewportHeight) {
       material.uniforms.scale.value = viewportHeight;
       at.set(0, 0.08, 0.6).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });

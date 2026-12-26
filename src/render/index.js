@@ -85,6 +85,11 @@ export function createRenderer(canvas, engine, colours) {
       if (s.photo) chase.orbit(bike.focus, s.quat, s.photo); // nothing else moves
       else {
         bike.update(dt, s);
+        if (bike.hit.speed) {
+          dust.burst(bike.hit.at, Math.min(90, bike.hit.speed * 14));
+          chase.thump(Math.min(bike.hit.speed, 7));
+          bike.hit.speed = 0;
+        }
         drawGhost(dt, s.ghost, bike.focus);
         landing.update(s);
         skids.update(s);

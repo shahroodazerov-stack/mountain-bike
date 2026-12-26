@@ -206,6 +206,7 @@ export function createBike(engine, ghost) {
   const rag = { pos: V(0, 0, 0), vel: V(0, 0, 0), axis: V(1, 0, 0), angle: 0, spin: 0, start: new THREE.Quaternion() };
   const focus = V(0, 0, 0), tmp = V(0, 0, 0), RAG_HIP = V(0, 1.08, 0.2);
   let pedal = 0, wasAir = false, airFor = 0, t = 0;
+  const hit = { at: V(0, 0, 0), speed: 0 }; // the thrown rider's last bounce
 
   // How far a wheel must move (metres, + up) to sit on the ground under it.
   const travel = (z) => {
@@ -228,6 +229,7 @@ export function createBike(engine, ghost) {
     const floor = engine.height(rag.pos.x, rag.pos.z) + 0.22;
     if (rag.pos.y <= floor) {
       rag.pos.y = floor;
+      if (rag.vel.y < -2) { hit.at.copy(rag.pos).y -= 0.2; hit.speed = -rag.vel.y; }
       rag.vel.y = Math.abs(rag.vel.y) > 2 ? -rag.vel.y * 0.25 : 0;
       const drag = Math.exp(-3.5 * dt);
       rag.vel.x *= drag;
@@ -253,6 +255,7 @@ export function createBike(engine, ghost) {
 
   return {
     object,
+    hit, // read and zeroed by the renderer
     focus, // what the camera should watch: the bike, or the rider mid-crash
     setLook(colours) { // {jersey, frame} as hex; leave one out for the authored colour
       for (const key of ['jersey', 'frame']) {
