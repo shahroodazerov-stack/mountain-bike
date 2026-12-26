@@ -4,6 +4,7 @@ import { createTerrain, cullTerrain, trailIndex } from './terrain.js';
 import { createEnvironment } from './environment.js';
 import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
+import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
 import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow } from './effects.js';
 
@@ -20,6 +21,7 @@ export function createRenderer(canvas, engine) {
   const trail = trailIndex(engine);
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
   scene.add(terrain);
+  scene.add(createFeatures(engine, gl.capabilities.getMaxAnisotropy()));
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
 

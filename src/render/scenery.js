@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { deckTest } from './features.js';
 
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
 const SEGMENT = 80; // metres of course per instanced batch, so off-screen scenery is culled
@@ -127,6 +128,7 @@ async function loadVariants(name) {
 
 export function createScenery(engine, trail) {
   const group = new THREE.Group();
+  const onDeck = deckTest(engine);
   const ground = (x, z) => engine.height(x, z);
 
   // Collidable trees and rocks come from the engine; decorative forest only starts beyond the crash limit (45 m).
@@ -174,7 +176,7 @@ export function createScenery(engine, trail) {
     const z = 20 - rnd() * (engine.length + 60);
     const x = trail.centre(z) + (rnd() < 0.5 ? -1 : 1) * (minOff + rnd() ** 2 * spread);
     return { x, z, s: rnd() };
-  }).filter((p) => trail.distance(p.x, p.z) > minOff - 0.5);
+  }).filter((p) => trail.distance(p.x, p.z) > minOff - 0.5 && !onDeck(p.x, p.z));
 
   const card = new THREE.PlaneGeometry(1, 0.6).translate(0, 0.28, 0);
   const tuft = mergeGeometries([card, card.clone().rotateY(Math.PI / 3), card.clone().rotateY(-Math.PI / 3)]);
@@ -194,7 +196,7 @@ export function createScenery(engine, trail) {
   const grit = Array.from({ length: 16000 }, () => {
     const z = 20 - rnd() * (engine.length + 60);
     return { x: trail.centre(z) + (rnd() * 2 - 1) * engine.trackHalfWidth, z, s: rnd() };
-  });
+  }).filter((p) => !onDeck(p.x, p.z));
   batches(group, grit, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: 0x8a7862, flatShading: true }),
     (o, it) => {
       o.position.set(it.x, ground(it.x, it.z), it.z);
