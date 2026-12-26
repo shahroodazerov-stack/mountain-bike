@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { deckTest } from './features.js';
-import { biomeOf } from './biome.js';
+import { waterfall } from './water.js';
+import { biomeOf, BIOMES } from './biome.js';
 
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
 const SEGMENT = 80; // metres of course per instanced batch, so off-screen scenery is culled
@@ -154,7 +155,7 @@ async function loadVariants(name) {
   return out;
 }
 
-export function createScenery(engine, trail) {
+export function createScenery(engine, trail, night = false) {
   const group = new THREE.Group();
   const onDeck = deckTest(engine);
   const biome = biomeOf(engine);
@@ -171,6 +172,17 @@ export function createScenery(engine, trail) {
       if (rnd() < biome.forest) decor.push(tree);
     }
   }
+
+  // Crags among the far forest, beyond the crash limit, sunk into the slope.
+  // Away from the canyon, every third one pours a waterfall, on the side the chairlift leaves open.
+  const crags = [];
+  for (let z = -20; z > -engine.length - 90; z -= biome.cragEvery) {
+    const falls = biome !== BIOMES[2] && crags.length % 3 === 1;
+    const side = falls || rnd() < 0.5 ? -1 : 1, cz = z - rnd() * 30;
+    crags.push({ x: trail.centre(cz) + side * (falls ? 46 : 52 + rnd() * 10), z: cz, s: falls ? 1 : rnd(), side, falls });
+  }
+  // no trees standing in front of the water
+  const open = (t) => !crags.some((c) => c.falls && t.x < trail.centre(t.z) && Math.abs(t.z - c.z) < 15);
 
   const barkMap = (name, colour) => {
     const t = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}assets/textures/${name}.webp`);
@@ -245,22 +257,23 @@ export function createScenery(engine, trail) {
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < 3.5) discard;');
   };
   if (birches.length) batches(group, birches, birchGeometry(), leaves, crown, true, 430);
-  batches(group, decor.filter((it) => !isBirch(it)), foliageGeometry(5, 5), needles, crown, false, 430, green);
+  batches(group, decor.filter((it) => !isBirch(it) && open(it)), foliageGeometry(5, 5), needles, crown, false, 430, green);
 
-  // Crags among the far forest, beyond the crash limit, sunk into the slope.
-  const crags = [];
-  for (let z = -20; z > -engine.length - 90; z -= biome.cragEvery) {
-    const side = rnd() < 0.5 ? -1 : 1, cz = z - rnd() * 30;
-    crags.push({ x: trail.centre(cz) + side * (52 + rnd() * 10), z: cz, s: rnd() });
-  }
   loadVariants('cliff').then(([{ geo, mat }]) => {
-    batches(group, crags, geo, tinted(mat, biome.crag), (o, it) => {
+    const stand = (o, it) => {
       const r = 7 + it.s * 7;
       o.position.set(it.x, ground(it.x, it.z) - r * 0.25, it.z);
       o.rotation.y = it.s * 40;
       o.rotation.z = (it.s - 0.5) * 0.35;
-      o.scale.set(r, r * (0.6 + it.s * 0.6), r);
-    }, false);
+      o.scale.set(r, r * (it.falls ? 1.5 : 0.6 + it.s * 0.6), r); // waterfall crags tower
+    };
+    batches(group, crags, geo, tinted(mat, biome.crag), stand, false);
+    for (const it of crags.filter((c) => c.falls)) {
+      const rock = new THREE.Mesh(geo, mat);
+      stand(rock, it);
+      rock.updateMatrixWorld();
+      for (const m of waterfall(rock, ground, wind, night)) group.add(m);
+    }
   });
 
   // Undergrowth: grass tufts and soft plants off the trail.
