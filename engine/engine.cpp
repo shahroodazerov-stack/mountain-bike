@@ -41,6 +41,8 @@ constexpr Style STYLES[3] = {{0.19, 0.85, 0.8, 0.7, 0.12, 2.5},
                              {0.21, 1.25, 0.7, 0.6, 0.45, 1.8},
                              {0.24, 1.0, 1.1, 0.9, 0.2, 2.2}};
 Style st = STYLES[0];
+double bossAt;  // s of the boss jump, 0 when the course has none
+int wet, perk;  // perk: 1 tyres (grip), 2 armour (harder to crash), 3 spin (faster air rotation)
 enum { KICKER, TABLE, GAP };
 struct Jump { double s, h; int type; } jumps[JUMPS];
 struct Drop { double s, h; } drops[DROPS];
@@ -76,9 +78,20 @@ double onWall(const Wall& w, double s, double d, double& window) {
 double obs[MAX_OBS * 4];  // x, z, radius, type (0 tree, 1 rock)
 int nobs;
 
-double centre(double s) {
+double winding(double s) {
   double in = smooth(0, 60, s);
   return in * st.twist * (22 * sin(s / 70 + ph1) + 9 * sin(s / 27 + ph2));
+}
+double centre(double s) {
+  double c = winding(s);
+  if (bossAt > 0) {  // the boss flies straight: ease the trail onto its own tangent there
+    double k = smooth(bossAt - 90, bossAt - 20, s) * (1 - smooth(bossAt + 45, bossAt + 100, s));
+    if (k > 0) {
+      double at = bossAt + 10, tangent = winding(at) + (winding(at + 1) - winding(at - 1)) / 2 * (s - at);
+      c += (tangent - c) * k;
+    }
+  }
+  return c;
 }
 double centreCurve(double s) {  // second derivative, drives banking
   return (centre(s + 2) - 2 * centre(s) + centre(s - 2)) / 4;
@@ -88,13 +101,14 @@ double features(double s) {  // jumps and rollers on the trail
   for (int i = 0; i < njumps; i++) {
     const Jump& j = jumps[i];
     double u = s - j.s;
-    if (u < -8 || u > 14) continue;
+    double pit = bossAt > 0 && j.s == bossAt ? 20 : 12;  // far end of the ditch
+    if (u < -8 || u > pit + 2) continue;
     if (u < 0) h += j.h * (u + 8) * (u + 8) / 64;
     else if (j.type == TABLE) h += j.h * (1 - smooth(5, 13, u));
     else {
       if (u < 1.5) h += j.h * (1 - u / 1.5);
       // a ditch to clear; the far side is shallow enough to pedal out of
-      if (j.type == GAP) h -= 1.4 * smooth(1.5, 2.8, u) * (1 - smooth(6, 12, u));
+      if (j.type == GAP) h -= 1.4 * smooth(1.5, 2.8, u) * (1 - smooth(pit / 2, pit, u));
     }
   }
   // two roller sections
@@ -107,6 +121,7 @@ double heightAt(double x, double z) {
   double h = -st.slope * s - 4 * sin(s / 60 + ph3) + 4 * sin(ph3);
   for (int i = 0; i < ndrops; i++) h -= drops[i].h * smooth(drops[i].s, drops[i].s + 1.2, s);  // rock ledges
   h -= clamp(centreCurve(s) * 16, -0.28, 0.28) * clamp(d, -7, 7);  // berms
+  if (bossAt > 0) h -= 4 * smooth(bossAt + 12, bossAt + 55, s);  // steep landing, so the big air is survivable
   for (int i = 0; i < nwalls; i++) {
     double window, up = onWall(walls[i], s, d, window);
     double rise = 0.12 * up * up;
@@ -174,7 +189,10 @@ void place(double s) {
 void recover() {
   double s = clamp(-b.z, 0, courseLength - 5);
   for (const Jump& j : jumps)  // unused slots are far behind the start
-    if (j.type == GAP && s > j.s - 2 && s < j.s + 13) s = j.s + 13;
+    {
+    double past = j.s + (bossAt > 0 && j.s == bossAt ? 21 : 13);
+    if (j.type == GAP && s > j.s - 2 && s < past) s = past;
+  }
   int pumps = b.pumps, sketchies = b.sketchies;
   place(s);
   b.pumps = pumps;
@@ -224,6 +242,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     double fx = -sin(b.yaw), fz = -cos(b.yaw);
     double v = sqrt_(b.vx * b.vx + b.vz * b.vz);
     double grip = (rough > 0 ? 6 : 11) * (1 - 0.35 * brake);
+    if (wet) grip *= surfaceAt(-b.z, b.x - centre(-b.z)) == 2 ? 0.6 : 0.75;
+    if (perk == 1) grip *= 1.2;
 
     // ease in so key taps are not twitchy, let go faster than turn in
     double rate = fabs_(steer) > fabs_(b.steer) ? 9 : 16;
@@ -243,7 +263,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       double accel = 0;
       if (along >= -0.5 && throttle > 0 && v < 13) accel += throttle * 4.5 * (1 - v / 13);
       double air = lean > 0 ? 0.004 - 0.0018 * lean : 0.004;  // weight forward tucks
-      double drag = air * v * v + (rough > 0 ? 1.8 : 0.12) + brake * 9 + fabs_(err) * 3;
+      double drag = air * v * v + (rough > 0 ? 1.8 : 0.12) + brake * (wet ? 6.5 : 9) + fabs_(err) * 3;
       double nv = v + (accel - drag) * dt;
       if (nv < 0) nv = 0;
       b.vx = -sin(dir) * nv;
@@ -305,7 +325,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     // same for lean, so tucking off a lip does not flip
     if (lean == 0) b.leanHeld = 0;
     if (b.leanHeld) lean = 0;
-    double dyaw = -steer * 5.5 * dt, dp = -lean * 4.2 * dt;
+    double quick = perk == 3 ? 1.25 : 1;
+    double dyaw = -steer * 5.5 * quick * dt, dp = -lean * 4.2 * quick * dt;
     b.yaw += dyaw;
     b.airYaw += dyaw;
     b.pitch += dp;
@@ -332,7 +353,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       b.y = ground;
       b.vy = gx * b.vx + gz * b.vz;
       b.air = 0;
-      if (b.airTime > 0.2 && (impact > 12 || pitchErr > 0.75 || yawErr > 0.9)) crash();
+      double tough = perk == 2 ? 1.25 : 1;
+      if (b.airTime > 0.2 && (impact > 12 * tough || pitchErr > 0.75 * tough || yawErr > 0.9 * tough)) crash();
       else {
         double keep = 1 - 0.15 * clamp(pitchErr + yawErr, 0, 1);
         // tap jump just before a tidy touchdown to pump out of it
@@ -364,7 +386,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     b.x = o[0] + dx / d * r;
     b.z = o[1] + dz / d * r;
     double into = -(b.vx * dx + b.vz * dz) / d;
-    if (into > 4) crash();
+    if (into > (perk == 2 ? 6 : 4)) crash();
     if (into > 0) {
       b.vx += dx / d * into;
       b.vz += dz / d * into;
@@ -383,7 +405,8 @@ void addObstacle(double s, double side, double r, int type) {
 }
 }  // namespace
 
-EXPORT("init") void init(unsigned seed, int style, double length) {
+EXPORT("setPerk") void setPerk(int p) { perk = p; }
+EXPORT("init") void init(unsigned seed, int style, double length, int boss, int rain) {
   rng = seed * 2654435761u + 1;
   if (!rng) rng = 1;
   for (int i = 0; i < 8; i++) rnd();
@@ -392,11 +415,17 @@ EXPORT("init") void init(unsigned seed, int style, double length) {
   ph1 = rnd() * 2 * PI;
   ph2 = rnd() * 2 * PI;
   ph3 = rnd() * 2 * PI;
+  wet = rain;
+  bossAt = boss ? courseLength - 90 : 0;
   njumps = (int)((courseLength - 100) / 70);
   for (auto& j : jumps) j = {-1000, 0, TABLE};
   for (int i = 0; i < njumps; i++)
     jumps[i] = {90 + i * 70 + rnd() * 25, st.jumpMin + rnd() * st.jumpVar, (int)(rnd() * 3)};
   jumps[0].type = TABLE;  // a friendly first one
+  if (bossAt > 0) {  // the last jump becomes a huge gap, with a clear run-up
+    while (njumps > 1 && jumps[njumps - 1].s > bossAt - 45) jumps[--njumps] = {-1000, 0, TABLE};
+    jumps[njumps++] = {bossAt, 2.4, GAP};
+  }
   ndrops = 0;
   for (int j = 2; j + 1 < njumps && ndrops < DROPS; j += 5) {  // ledges halfway between two jumps
     drops[ndrops++] = {(jumps[j].s + jumps[j + 1].s) / 2, 0.9 + rnd() * 0.7};
@@ -406,7 +435,7 @@ EXPORT("init") void init(unsigned seed, int style, double length) {
   nwalls = 0;
   for (int i = 0; i < (int)(courseLength / 500) && i < WALLS; i++) {
     double best = 0, at = 0;
-    for (double s = 160; s < courseLength - 80; s += 5) {
+    for (double s = 160; s < courseLength - (boss ? 200 : 80); s += 5) {
       bool near = false;
       for (int k = 0; k < nwalls; k++) near |= fabs_(walls[k].s - s) < 220;
       if (!near && fabs_(centreCurve(s)) > best) best = fabs_(centreCurve(s)), at = s;
@@ -417,7 +446,7 @@ EXPORT("init") void init(unsigned seed, int style, double length) {
   nlines = 0;
   for (int i = 0; i < (int)(courseLength / 500) && i < LINES; i++) {
     double best = 6, at = 0;
-    for (double s = 150; s < courseLength - LINE_LEN - 60; s += 5) {
+    for (double s = 150; s < courseLength - LINE_LEN - (boss ? 190 : 60); s += 5) {
       bool near = false;
       for (int k = 0; k < nlines; k++) near |= fabs_(lines[k].from - s) < 220;
       double bow = fabs_(centre(s + LINE_LEN / 2) - (centre(s) + centre(s + LINE_LEN)) / 2);
