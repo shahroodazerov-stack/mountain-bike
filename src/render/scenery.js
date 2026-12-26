@@ -77,6 +77,40 @@ function foliageGeometry(tiers, cards) {
   return mergeGeometries(parts);
 }
 
+// Leaves for the birch crowns.
+function leafTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 420; i++) {
+    const a = rnd() * 7, r = Math.sqrt(rnd()) * 118;
+    g.fillStyle = `hsl(${62 + rnd() * 30} 55% ${22 + rnd() * 30}%)`;
+    g.beginPath();
+    g.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 9, 5.5, rnd() * 3.2, 0, 7);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// A birch crown about 10 m tall: leaf cards scattered through an egg shape, lit as one volume.
+function birchGeometry() {
+  const parts = [], v = new THREE.Vector3();
+  for (let k = 0; k < 46; k++) {
+    do v.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); while (v.lengthSq() > 1);
+    const x = v.x * 2.4, y = 7 + v.y * 3.1, z = v.z * 2.4;
+    const card = new THREE.PlaneGeometry(1.7, 1.7).rotateX((rnd() - 0.5) * 1.6).rotateY(rnd() * 7).translate(x, y, z);
+    const n = card.attributes.normal;
+    v.set(x, (y - 7) * 0.8 + 1, z).normalize();
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, v.x, v.y, v.z);
+    const shade = 0.6 + 0.55 * Math.min(Math.hypot(x, (y - 7) * 0.8, z) / 2.6, 1) + (y - 7) * 0.06;
+    card.setAttribute('color', new THREE.Float32BufferAttribute(new Array(card.attributes.position.count * 3).fill(shade), 3));
+    parts.push(card);
+  }
+  return mergeGeometries(parts);
+}
+
 // Instance `items` (objects with x, z) in per-segment batches.
 function batches(group, items, geometry, material, place, shadow, range = 430, tint) {
   const bySegment = new Map();
@@ -189,7 +223,12 @@ export function createScenery(engine, trail) {
   };
   const stem = (o, it) => { tree(o, it); o.scale.set(it.radius * 0.8, size(it), it.radius * 0.8); };
   const all = trees.concat(decor);
-  batches(group, all, trunk, bark, stem, true);
+  // In the larch valley every sixth tree is a birch.
+  const isBirch = (it) => biome.birch > 0 && Math.abs(Math.sin(it.x * 41.3 + it.z * 17.7) * 43758.5) % 1 < biome.birch;
+  const birches = all.filter(isBirch);
+  const pale = new THREE.MeshLambertMaterial({ color: 0xd9d5c8 });
+  batches(group, all.filter((it) => !isBirch(it)), trunk, bark, stem, true);
+  batches(group, birches, new THREE.CylinderGeometry(0.22, 0.6, 7.5, 7, 1, true).translate(0, 3.6, 0), pale, stem, true);
   // No two trees quite the same green, and the odd one turning gold.
   const shade = new THREE.Color();
   const green = (it) => {
@@ -197,8 +236,16 @@ export function createScenery(engine, trail) {
     const [r, g, b] = biome.needle;
     return h > 1 - biome.gold ? shade.setRGB(2.6, 1.5, 0.45) : shade.setRGB((0.75 + h * 0.6) * r, (0.8 + h * 0.35) * g, 0.8 * b);
   };
-  batches(group, trees, foliageGeometry(11, 6), needles, crown, true, 430, green);
-  batches(group, decor, foliageGeometry(5, 5), needles, crown, false, 430, green);
+  batches(group, trees.filter((it) => !isBirch(it)), foliageGeometry(11, 6), needles, crown, true, 430, green);
+  const leaves = new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true });
+  leaves.onBeforeCompile = (s) => {
+    sway(s, 10, 0.22);
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < 3.5) discard;');
+  };
+  if (birches.length) batches(group, birches, birchGeometry(), leaves, crown, true, 430);
+  batches(group, decor.filter((it) => !isBirch(it)), foliageGeometry(5, 5), needles, crown, false, 430, green);
 
   // Crags among the far forest, beyond the crash limit, sunk into the slope.
   const crags = [];
