@@ -35,7 +35,7 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(createFeatures(engine, gl.capabilities.getMaxAnisotropy()));
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
-  const props = createProps(engine, trail, engine.style);
+  const props = createProps(engine, trail, engine.style, colours?.night);
   scene.add(props);
 
   const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
