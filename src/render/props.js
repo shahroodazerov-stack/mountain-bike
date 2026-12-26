@@ -109,6 +109,9 @@ export function createProps(engine, trail, biomeIndex, night = false) {
   const fans = ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 22 }, (_, i) => fan(s - 10 + (i % 11) * 2, side, i < 11 ? 4 : 5.2))));
   (engine.features ?? []).filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1)
     .forEach((f, i) => { for (let j = 0; j < 7; j++) fans.push(fan(f.s - 4 + j * 1.3, i % 2 ? 1 : -1, 2.2 + (j % 2))); });
+  // the whole mountain turns out for the boss jump: two packed rows from run-up to landing
+  const boss = (engine.features ?? []).find((f) => f.boss);
+  if (boss) for (let s = boss.s - 22; s < boss.s + 36; s += 2.8) for (const side of [-1, 1]) fans.push(fan(s, side, 2.4), fan(s + 0.7, side, 3.6));
   // nobody stands on a shortcut or on top of a wooden ramp
   const onDeck = deckTest(engine);
   place('spectator', fans.filter((p) => trail.distance(p.x, p.z) > 5.5 && !onDeck(p.x, p.z)), { sink: 0, range: 110, dress: crowd, colour: () => shirts[Math.floor(rnd() * shirts.length)], split: true,

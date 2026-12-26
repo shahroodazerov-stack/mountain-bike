@@ -70,9 +70,12 @@ export function createDust(dirt = 0x9a7b5c) {
 // Start and finish arches, posts well clear of the trail.
 export function createGates(engine) {
   const group = new THREE.Group();
+  const boss = (engine.features ?? []).find((f) => f.boss);
   const half = engine.trackHalfWidth + 1.4;
   const post = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.5 });
-  for (const [t, label] of [[0.006, 'RIDGEFALL'], [1, 'FINISH']]) {
+  const gates = [[0.006, 'RIDGEFALL'], [1, 'FINISH']];
+  if (boss) gates.push([(boss.s - 30) / engine.length, 'BOSS JUMP', '#15161a', '#ffd21a']);
+  for (const [t, label, back = '#e8481c', ink = '#fff'] of gates) {
     const [x, , z] = engine.trackPoint(t);
     const ys = [-half, half].map((dx) => engine.height(x + dx, z));
     const top = Math.max(...ys) + 4.6;
@@ -85,8 +88,8 @@ export function createGates(engine) {
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 96;
     const g = c.getContext('2d');
-    g.fillStyle = '#e8481c'; g.fillRect(0, 0, 1024, 96);
-    g.fillStyle = '#fff'; g.font = 'italic 900 64px system-ui, sans-serif';
+    g.fillStyle = back; g.fillRect(0, 0, 1024, 96);
+    g.fillStyle = ink; g.font = 'italic 900 64px system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(label, 512, 52);
     const map = new THREE.CanvasTexture(c);
