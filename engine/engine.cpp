@@ -33,13 +33,19 @@ double rnd() {  // xorshift32, 0..1
 
 // ---- world. s = distance down the course = -z ----
 double ph1, ph2, ph3;
+// each seed rides as one of three characters: flowing, tight and rocky, steep with big air
+struct Style { double slope, twist, jumpMin, jumpVar, rocks, treeStep; };
+constexpr Style STYLES[3] = {{0.19, 0.85, 0.8, 0.7, 0.12, 2.5},
+                             {0.21, 1.25, 0.7, 0.6, 0.45, 1.8},
+                             {0.24, 1.0, 1.1, 0.9, 0.2, 2.2}};
+Style st = STYLES[0];
 struct Jump { double s, h; int table; } jumps[JUMPS];
 double obs[MAX_OBS * 4];  // x, z, radius, type (0 tree, 1 rock)
 int nobs;
 
 double centre(double s) {
   double in = smooth(0, 60, s);
-  return in * (22 * sin(s / 70 + ph1) + 9 * sin(s / 27 + ph2));
+  return in * st.twist * (22 * sin(s / 70 + ph1) + 9 * sin(s / 27 + ph2));
 }
 double centreCurve(double s) {  // second derivative, drives banking
   return (centre(s + 2) - 2 * centre(s) + centre(s - 2)) / 4;
@@ -60,7 +66,7 @@ double features(double s) {  // jumps and rollers on the trail
 }
 double heightAt(double x, double z) {
   double s = -z, d = x - centre(s);
-  double h = -0.2 * s - 4 * sin(s / 60 + ph3) + 4 * sin(ph3);
+  double h = -st.slope * s - 4 * sin(s / 60 + ph3) + 4 * sin(ph3);
   h -= clamp(centreCurve(s) * 16, -0.28, 0.28) * clamp(d, -7, 7);  // berms
   double e = fabs_(d) - HALF_W;
   h += features(s) * (1 - smooth(-1, 1, e));
@@ -75,6 +81,7 @@ double heightAt(double x, double z) {
 struct Bike {
   double x, y, z, vx, vy, vz, yaw, pitch, roll, charge, airTime, airYaw, airPitch, crashTime;
   int air, crashed, finished, jumpHeld, steerHeld;
+  double steer;  // eased stick position used on the ground
 } b;
 double out[20];
 
@@ -128,7 +135,10 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     double v = sqrt_(b.vx * b.vx + b.vz * b.vz);
     double grip = (off > 0 ? 6 : 11) * (1 - 0.35 * brake);
 
-    double turn = steer * clamp(grip * 1.2 / (v > 0.1 ? v : 0.1), 0, clamp(v * 0.5, 1, 2.2));
+    // ease in so key taps are not twitchy, let go faster than turn in
+    double rate = fabs_(steer) > fabs_(b.steer) ? 9 : 16;
+    b.steer += (steer - b.steer) * clamp(rate * dt, 0, 1);
+    double turn = b.steer * clamp(grip * 1.2 / (v > 0.1 ? v : 0.1), 0, clamp(v * 0.5, 1, 2.2));
     b.yaw -= turn * dt;
 
     // tyres pull velocity toward the heading (or away from it when rolling back)
@@ -179,6 +189,11 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     b.z = nz;
   } else {
     b.airTime += dt;
+    // released a moment after the lip: still counts as a hop
+    if (!jump && b.jumpHeld && b.airTime < 0.15 && !b.crashed) {
+      b.vy += 2 + 2 * b.charge;
+      b.charge = 0;
+    }
     b.vy -= (G + 0.002 * b.vy * fabs_(b.vy)) * dt;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
@@ -255,16 +270,17 @@ EXPORT("init") void init(unsigned seed) {
   rng = seed * 2654435761u + 1;
   if (!rng) rng = 1;
   for (int i = 0; i < 8; i++) rnd();
+  st = STYLES[(seed - 1) % 3];
   ph1 = rnd() * 2 * PI;
   ph2 = rnd() * 2 * PI;
   ph3 = rnd() * 2 * PI;
   for (int i = 0; i < JUMPS; i++)
-    jumps[i] = {90 + i * 70 + rnd() * 25, 0.8 + rnd() * 0.8, rnd() < 0.5};
+    jumps[i] = {90 + i * 70 + rnd() * 25, st.jumpMin + rnd() * st.jumpVar, rnd() < 0.5};
   nobs = 0;
-  for (double s = -20; s < LENGTH + 80; s += 2.2) {
+  for (double s = -20; s < LENGTH + 80; s += st.treeStep) {
     double side = rnd() < 0.5 ? -1 : 1;
     addObstacle(s, side * (HALF_W + 3 + rnd() * 28), 0.3 + rnd() * 0.25, 0);
-    if (rnd() < 0.18) addObstacle(s + 1, -side * (HALF_W + 0.6 + rnd() * 3), 0.4 + rnd() * 0.5, 1);
+    if (rnd() < st.rocks) addObstacle(s + 1, -side * (HALF_W + 0.6 + rnd() * 3), 0.4 + rnd() * 0.5, 1);
   }
   place(0);
 }
