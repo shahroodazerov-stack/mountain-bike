@@ -1,5 +1,5 @@
 // Renderer. Owner: graphics thread.
-// Contract: createRenderer(canvas, engine, {jersey, frame, quality}?) -> { draw(dt, state), setLook({jersey, frame}),
+// Contract: createRenderer(canvas, engine, {jersey, frame, quality, night}?) -> { draw(dt, state), setLook({jersey, frame}),
 // setQuality('high' | 'low') }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
 // Optional state: ghost {pos, quat} | null
 //   photo {yaw, pitch, dist} | null: freezes the scene and orbits the rider
@@ -23,7 +23,11 @@ export function createRenderer(canvas, engine, colours) {
   gl.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const env = createEnvironment(scene, engine.style);
+  const env = createEnvironment(scene, engine.style, colours?.night);
+  // night rides: a helmet lamp that looks where the bike points
+  const lamp = colours?.night ? new THREE.SpotLight(0xfff0d0, 320, 80, 0.7, 0.7, 1.4) : null;
+  if (lamp) scene.add(lamp, lamp.target);
+  const ahead = new THREE.Vector3(), heading = new THREE.Quaternion();
   const chase = createChaseCamera(engine);
   const trail = trailIndex(engine);
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
@@ -34,7 +38,7 @@ export function createRenderer(canvas, engine, colours) {
   const props = createProps(engine, trail, engine.style);
   scene.add(props);
 
-  const bike = createBike(engine), dust = createDust(biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
+  const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
   scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object);
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
@@ -87,6 +91,11 @@ export function createRenderer(canvas, engine, colours) {
       }
       streaks.object.visible = !s.photo && !s.view;
       env.update(bike.focus, chase.camera);
+      if (lamp) {
+        ahead.set(0, 0, -1).applyQuaternion(heading.fromArray(s.quat)).setY(0).normalize();
+        lamp.position.copy(bike.focus).addScaledVector(ahead, 0.25).y += 1.9;
+        lamp.target.position.copy(bike.focus).addScaledVector(ahead, 11);
+      }
       scenery.userData.cull(chase.camera.position, reach);
       props.userData.cull(chase.camera.position, reach);
       cullTerrain(terrain, chase.camera.position);

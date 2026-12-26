@@ -8,6 +8,21 @@ const LOOKS = [
   { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326 },
 ];
 
+const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a };
+
+function stars() {
+  const pos = new Float32Array(1800 * 3);
+  for (let i = 0; i < 1800; i++) {
+    const a = hash(i, 1) * Math.PI * 2, up = 0.08 + hash(i, 2) * 0.92, r = Math.sqrt(1 - up * up);
+    pos.set([Math.cos(a) * r * 1500, up * 1500, Math.sin(a) * r * 1500], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: false, fog: false }));
+  points.frustumCulled = false;
+  return points;
+}
+
 // Direction of the brightest texel of an equirectangular HDR, so shadows agree with the sky.
 function findSun({ data, width, height }, out) {
   let best = 0, at = 0;
@@ -86,8 +101,8 @@ function mountains(look) {
 }
 
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
-export function createEnvironment(scene, style = 0) {
-  const look = LOOKS[style] ?? LOOKS[0];
+export function createEnvironment(scene, style = 0, night = false) {
+  const look = night ? NIGHT : LOOKS[style] ?? LOOKS[0];
   scene.background = new THREE.Color(look.haze);
   scene.fog = new THREE.Fog(look.haze, look.near, look.far);
   const sun = new THREE.DirectionalLight(look.sun, look.power);
@@ -97,10 +112,12 @@ export function createEnvironment(scene, style = 0) {
   Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 250 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
-  const fill = new THREE.HemisphereLight(0xcfe4ff, 0x4a4030, 0.5);
+  const fill = new THREE.HemisphereLight(night ? 0x3a5080 : 0xcfe4ff, night ? 0x1a1a20 : 0x4a4030, night ? 1.6 : 0.5);
   scene.add(sun, sun.target, fill);
 
-  new HDRLoader().setDataType(THREE.FloatType).load(`${import.meta.env.BASE_URL}assets/sky/${look.sky}.hdr`, (hdr) => {
+  const sky = night ? stars() : null;
+  if (night) scene.add(sky);
+  else new HDRLoader().setDataType(THREE.FloatType).load(`${import.meta.env.BASE_URL}assets/sky/${look.sky}.hdr`, (hdr) => {
     findSun(hdr.image, sunDir);
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = scene.environment = hdr;
@@ -117,6 +134,7 @@ export function createEnvironment(scene, style = 0) {
       sun.target.position.copy(focus);
       sun.position.copy(focus).addScaledVector(sunDir, 120);
       ridges.position.copy(camera.position);
+      sky?.position.copy(camera.position);
     },
   };
 }
