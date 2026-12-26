@@ -91,3 +91,52 @@ export function createGates(engine) {
   }
   return group;
 }
+
+// Wind streaks rushing past the camera at speed. Lives in camera space.
+export function createStreaks() {
+  const COUNT = 60;
+  const data = Array.from({ length: COUNT }, () => ({ a: Math.random() * Math.PI * 2, r: 0.55 + Math.random() * 0.6, z: Math.random() }));
+  const pos = new Float32Array(COUNT * 6);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  const material = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, fog: false });
+  const lines = new THREE.LineSegments(geo, material);
+  lines.frustumCulled = false;
+  return {
+    object: lines,
+    update(dt, speed, camera) {
+      const k = THREE.MathUtils.smoothstep(speed, 7, 17);
+      material.opacity = k * 0.25;
+      lines.visible = k > 0;
+      lines.position.copy(camera.position);
+      lines.quaternion.copy(camera.quaternion);
+      const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      data.forEach((d, i) => {
+        d.z += dt * speed * 0.12;
+        if (d.z > 1) { d.z -= 1; d.a = Math.random() * Math.PI * 2; }
+        const depth = 3, spread = half * depth * d.r * (0.7 + d.z * 0.6);
+        const x = Math.cos(d.a) * spread * camera.aspect, y = Math.sin(d.a) * spread;
+        pos.set([x, y, -depth, x * (1 + 0.09 * k), y * (1 + 0.09 * k), -depth], i * 6);
+      });
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
+
+// Frame-rate guard: drop render resolution when frames run long, so slow GPUs stay smooth.
+export function createResolutionGuard(gl) {
+  let ceiling = Math.min(devicePixelRatio, 1.5), ratio = ceiling, time = 0, frames = 0;
+  gl.setPixelRatio(ratio);
+  return (dt) => {
+    time += dt;
+    if (++frames < 60) return false;
+    const avg = time / frames;
+    time = frames = 0;
+    let next = ratio;
+    if (avg > 0.021) ceiling = next = Math.max(0.6, ratio - 0.15);
+    else if (avg < 0.0175) next = Math.min(ceiling, ratio + 0.1);
+    if (next === ratio) return false;
+    gl.setPixelRatio(ratio = next);
+    return true; // caller resizes the drawing buffer
+  };
+}

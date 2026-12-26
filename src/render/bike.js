@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -171,9 +172,25 @@ function buildRider() {
   return { rider, pose };
 }
 
+// One draw call per material per moving group instead of one per part (each is drawn twice: view + shadow).
+function mergeStatic(group, keep = []) {
+  const byMaterial = new Map();
+  for (const m of [...group.children]) {
+    if (!m.isMesh || keep.includes(m)) continue;
+    m.updateMatrix();
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix);
+    if (!byMaterial.has(m.material)) byMaterial.set(m.material, []);
+    byMaterial.get(m.material).push(geo);
+    group.remove(m);
+  }
+  for (const [material, list] of byMaterial) add(group, mergeGeometries(list), material);
+}
+
 export function createBike() {
   const root = new THREE.Group(); // follows the engine: pos + quat
   const b = buildBike(), r = buildRider();
+  [b.bike, b.steer.children[0], ...b.wheels].forEach((g) => mergeStatic(g));
+  mergeStatic(b.cranks, b.pedals);
   const lean = new THREE.Group(); // bike only, for tabletops and crashes
   lean.add(b.bike);
   root.add(lean, r.rider);

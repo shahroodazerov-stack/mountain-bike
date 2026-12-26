@@ -5,11 +5,11 @@ import { createEnvironment } from './environment.js';
 import { createChaseCamera } from './camera.js';
 import { createScenery } from './scenery.js';
 import { createBike } from './bike.js';
-import { createDust, createGates } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard } from './effects.js';
 
 export function createRenderer(canvas, engine) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const guard = createResolutionGuard(gl);
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
   gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -23,15 +23,15 @@ export function createRenderer(canvas, engine) {
   const scenery = createScenery(engine, trail);
   scene.add(scenery);
 
-  const bike = createBike(), dust = createDust();
-  scene.add(bike.object, dust.object, createGates(engine));
+  const bike = createBike(), dust = createDust(), streaks = createStreaks();
+  scene.add(bike.object, dust.object, streaks.object, createGates(engine));
   gl.toneMappingExposure = 0.95;
 
   let width = 0, height = 0;
   return {
     draw(dt, s) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      if (w !== width || h !== height) {
+      if (guard(dt) || w !== width || h !== height) {
         gl.setSize(width = w, height = h, false);
         chase.camera.aspect = w / h;
         chase.camera.updateProjectionMatrix();
@@ -39,6 +39,7 @@ export function createRenderer(canvas, engine) {
       bike.update(dt, s);
       dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
       chase.update(dt, s);
+      streaks.update(dt, s.speed, chase.camera);
       env.update(bike.object.position, chase.camera);
       scenery.userData.cull(chase.camera.position);
       for (const m of terrain.children) {
