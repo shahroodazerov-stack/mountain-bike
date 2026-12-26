@@ -81,5 +81,23 @@ export function createFeatures(engine, anisotropy) {
       }
     }
   }
+
+  // A pair of orange flags marks the way into each shortcut.
+  const pole = new THREE.CylinderGeometry(0.04, 0.05, 2, 6).translate(0, 1, 0);
+  const pennant = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 2, 0, 0, 1.45, 0, 0.75, 1.72, 0], 3));
+  pennant.computeVertexNormals();
+  const orange = new THREE.MeshLambertMaterial({ color: 0xff6a1a, emissive: 0x7a2800, side: THREE.DoubleSide });
+  for (const line of engine.lines ?? []) {
+    let s = line.from; // first point where the shortcut has left the track
+    while (s < line.to && Math.abs(line.x(s) - centre(s)) < engine.trackHalfWidth + 1) s += 1;
+    for (const side of [-1, 1]) {
+      const x = line.x(s) + side * (line.halfWidth + 0.3);
+      for (const [geo, mat] of [[pole, timber], [pennant, orange]]) {
+        const m = add(geo, mat, true);
+        m.position.set(x, engine.height(x, -s), -s);
+        m.scale.x = side; // flags point away from the gap
+      }
+    }
+  }
   return group;
 }

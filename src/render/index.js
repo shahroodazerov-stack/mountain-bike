@@ -13,7 +13,7 @@ import { createFeatures } from './features.js';
 import { createBike } from './bike.js';
 import { biomeOf } from './biome.js';
 import { createProps } from './props.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds } from './effects.js';
 
 export function createRenderer(canvas, engine, colours) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -59,6 +59,10 @@ export function createRenderer(canvas, engine, colours) {
     ghost.update(dt, { pos: g.pos, quat: g.quat, vel: still, speed: ghostSpeed, airborne });
   }
 
+  const air = createAir(biomeOf(engine).air);
+  scene.add(air.object);
+  const birds = createBirds();
+  if (!colours?.night) scene.add(birds.object);
   let width = 0, height = 0, reach = 1;
   function setQuality(quality) {
     const low = quality === 'low';
@@ -91,6 +95,11 @@ export function createRenderer(canvas, engine, colours) {
       }
       streaks.object.visible = !s.photo && !s.view;
       env.update(bike.focus, chase.camera);
+      if (!s.photo) {
+        air.update(dt, chase.camera, height * gl.getPixelRatio() * 0.8);
+        birds.update(dt, bike.focus);
+        scenery.userData.wind.value += dt;
+      }
       if (lamp) {
         ahead.set(0, 0, -1).applyQuaternion(heading.fromArray(s.quat)).setY(0).normalize();
         lamp.position.copy(bike.focus).addScaledVector(ahead, 0.25).y += 1.9;
