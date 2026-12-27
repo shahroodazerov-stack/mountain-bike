@@ -15,13 +15,15 @@ const SONGS = [
     lead: [[24, 31, 36, 31, 25, 32, 37, null], [36, null, 34, 32, 31, null, 25, 24]] },
 ];
 const ARP = [0, 7, 12, 't', 12, 7, 't', 7]; // 't' is the chord's third, an octave up
+const LEVEL = 0.65; // master; the limiter behind it adds a few dB and catches pile-ups
+const MUSIC = 1.6; // the tune sits under the wind and tyres without this
 
 export function createAudio(seed = 1, night = false, wet = false, region = -1) {
   const style = (seed - 1) % 3;
   const song = SONGS[region] ?? SONGS[style];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
   const keep = (k, v) => { try { localStorage.setItem(`ridgefall.${k}`, v ? '1' : '0'); } catch { /* storage blocked: setting lasts this visit */ } };
-  let ctx, master, music, sfx, wind, rumble, swish, skid, noiseBuf, nextNote = 0, note = 0, tap;
+  let ctx, master, limit, bus, music, sfx, wind, rumble, swish, skid, noiseBuf, nextNote = 0, note = 0, tap;
   let muted = saved('muted'), musicOff = saved('musicOff');
   let nextTick = 0, nextCall = 0, nextPlank = 0, fall = null, wasGrab = false; // fall: velocity while airborne
 
@@ -112,19 +114,21 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
     // the game's sound as audio tracks, for recording; none before the first user gesture
     tracks() {
       if (!ctx) return [];
-      if (!tap) master.connect((tap = ctx.createMediaStreamDestination()));
+      if (!tap) limit.connect((tap = ctx.createMediaStreamDestination()));
       return tap.stream.getAudioTracks();
     },
     // must be called from a user gesture at least once
     unlock() {
       if (!ctx) {
         ctx = new AudioContext();
-        master = new GainNode(ctx, { gain: muted ? 0 : 0.5 });
-        master.connect(ctx.destination);
+        master = new GainNode(ctx, { gain: muted ? 0 : LEVEL });
+        limit = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 0, ratio: 20, attack: 0.003, release: 0.25 });
+        master.connect(limit).connect(ctx.destination);
         sfx = new GainNode(ctx);
         music = new GainNode(ctx);
+        bus = new GainNode(ctx, { gain: MUSIC }); // ducked by crashes; `music` is the player's volume
         sfx.connect(master);
-        music.connect(master);
+        music.connect(bus).connect(master);
         volume();
         noiseBuf = new AudioBuffer({ length: ctx.sampleRate, sampleRate: ctx.sampleRate });
         const d = noiseBuf.getChannelData(0);
@@ -145,7 +149,7 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
     toggleMute() {
       muted = !muted;
       keep('muted', muted);
-      if (master) master.gain.value = muted ? 0 : 0.5;
+      if (master) master.gain.value = muted ? 0 : LEVEL;
     },
     toggleMusic() {
       musicOff = !musicOff;
@@ -160,9 +164,9 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
       wind.filter.frequency.setTargetAtTime(300 + 1500 * v, now, 0.1);
       // tyres: a low roar on dirt, a duller one with a hiss on grass, hollow knocks over planks
       const grass = surface === 'grass';
-      rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * (grass ? 1.3 : 0.9), now, 0.04);
+      rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * (grass ? 1 : 0.9), now, 0.04);
       rumble.filter.frequency.setTargetAtTime(surface === 'wood' ? 220 : grass ? 320 : 120, now, 0.05);
-      swish.amp.gain.setTargetAtTime(grass && !airborne ? v * 0.3 : 0, now, 0.05);
+      swish.amp.gain.setTargetAtTime(grass && !airborne ? v * 0.2 : 0, now, 0.05);
       if (riding && !airborne && surface === 'wood' && speed > 1 && now >= nextPlank) {
         tone(190, now, 0.06, 0.12 + 0.25 * v, 'triangle', 110);
         nextPlank = now + Math.max(0.06, 0.9 / speed);
@@ -216,6 +220,9 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
     },
     crash() {
       if (!ctx) return;
+      // the music steps back for the hit, then returns
+      bus.gain.setTargetAtTime(MUSIC * 0.25, ctx.currentTime, 0.02);
+      bus.gain.setTargetAtTime(MUSIC, ctx.currentTime + 0.9, 0.5);
       burst(900, 0.8, 1.2);
       tone(90, ctx.currentTime, 0.4, 0.7, 'sine', 35); // body thud
       burst(3000, 0.3, 0.25, 'bandpass', ctx.currentTime + 0.12); // gravel skitter
