@@ -34,7 +34,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       [`Drop in: ${stage.name}`, start],
       ['Career', career],
       [[`Daily track ${starLine(daily)}`, () => go('daily')], ['Free ride', () => freeRide()]],
-      ['How to ride', howTo],
+      [['How to ride', howTo], ['Practice', () => go('practice')]],
       [['Rider style', () => style()], ['Rider record', record]],
       [['Settings', () => options()], ['Credits', credits]],
     ]);
@@ -93,13 +93,14 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
   function briefing(focus) {
     const b = best(stage);
     const free = stage.id === 'free';
-    const place = free ? 'Free ride' : stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
+    const practice = stage.id === 'practice';
+    const place = free ? 'Free ride' : practice ? 'Flips, spins, grabs, whip, pumps and wall rides' : stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
       `${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}`,
       ...(stage.boss ? ['⚑ Ends on the boss jump: keep your speed up'] : []),
       ...(stage.wet ? ['☂ Rain: less grip, brake earlier'] : []),
-      ...(free ? [] : [goals(stage)]),
-      b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
+      ...(free || practice ? [] : [goals(stage)]),
+      ...(practice ? [] : [b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet']),
       ...medalLine(),
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
     ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copyLink]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? main : career)]);

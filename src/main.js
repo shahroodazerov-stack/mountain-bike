@@ -6,13 +6,13 @@ import { createInput, rumble } from './game/input.js';
 import { newRun, sponsor, clock, BONUS_POINTS } from './game/goals.js';
 import { sample, replay } from './game/ghost.js';
 import { createTricks, GRABS } from './game/tricks.js';
-import { createCoach } from './game/coach.js';
+import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, freeStage } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, freeStage, PRACTICE } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -20,7 +20,7 @@ const STEP = 1 / 120;
 const params = new URLSearchParams(location.search);
 const wanted = params.get('stage');
 const free = freeStage(params.get('free') ?? '');
-const stage = free ?? (wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0]);
+const stage = free ?? (wanted === 'daily' ? dailyStage() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === wanted) ?? STAGES[0]);
 // on the public page a new player should see what is happening, not a black screen
 const boot = Object.assign(document.createElement('p'), { textContent: 'Loading Ridgefall…', role: 'status' });
 boot.style.cssText = 'position:fixed;inset:45% 10% auto;margin:0;color:#fff;font:18px system-ui,sans-serif;text-align:center';
@@ -47,6 +47,11 @@ const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch:
 const input = createInput();
 const tricks = createTricks();
 const coach = createCoach();
+const lessons = stage === PRACTICE ? createLessons() : null;
+const passed = (e) => {
+  const name = lessons?.event(e);
+  if (name) { hud.toast(`✓ ${name}`); audio.beep(true); }
+};
 const stunts = createStunts(engine);
 const audio = createAudio(stage.seed, stage.night, stage.wet);
 const hud = createHud();
@@ -107,7 +112,7 @@ function start() {
   trace = []; // this run, raced against next time
   ghost = load(`ghost.${stage.key}`, []);
   bonus = sponsor();
-  bonusWon = false;
+  bonusWon = !!lessons; // no sponsor on the practice track
   lives = stage.lives;
   time = 0; lost = 0; crashed = false; bail = 0;
   countdown = mode === 'menu' ? 3 : 1.5; // a retry gets back to riding sooner
@@ -146,7 +151,7 @@ function pause(from = mode) {
   controls.classList.add('extra');
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), controls], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage), controls], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ...(lessons && !lessons.done ? [['Skip lesson', () => { lessons.skip(); resume(); }]] : []), ['Restart run', start], ['Quit to menu', toMenu]]);
   return resume;
 }
 
@@ -205,6 +210,11 @@ function finish() {
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
   hud.clear(); // the results list the new stars, so their toasts would only cover it
+  if (lessons) { // nothing is scored or saved here
+    showResults = () => hud.menu('Practice', [lessons.done ? 'All lessons done' : 'Ride again to carry on with the lessons'], buttons.filter(([label]) => label !== 'Career'));
+    showResults();
+    return;
+  }
   const opened = [unlocks(starsAtStart, totalStars()).join(' · ')].filter(Boolean); // one line, to fit
   if (!run.finished) {
     const reached = `You made it ${Math.round(engine.state().progress * 100)}% of the way down`;
@@ -279,6 +289,7 @@ function ride(c, dt) {
     rumble(e.sketchy ? 1 : e.clean ? 0.7 : 0.4, e.sketchy ? 300 : 120);
     if (e.points > 100 || e.sketchy) hud.toast(`${e.clean ? 'Clean! ' : e.sketchy ? 'Sketchy! ' : ''}${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
     run.tricks.push(e.label);
+    passed(e);
     if (e.clean) run.cleans++;
     if (e.points > (run.biggest?.points ?? 0)) run.biggest = e;
     if (e.label.includes('Pump')) audio.pump();
@@ -297,6 +308,7 @@ function ride(c, dt) {
     else if (stunt.type === 'wall') run.walls++;
     else if (stunt.type === 'boss') run.boss = true;
     audio.stunt();
+    passed(stunt);
   }
   run.topSpeed = Math.max(run.topSpeed, s.speed);
   run.score = tricks.score;
@@ -392,7 +404,8 @@ function frame(now) {
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : s.manual > 0.3 ? `Manual ${s.manual.toFixed(1)} s` : '';
-    const hint = mode === 'riding' && settings.hints ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
+    const hint = mode !== 'riding' ? '' : lessons ? lessons.hint(c.pad)
+      : settings.hints ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
     hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
