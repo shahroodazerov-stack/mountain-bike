@@ -16,6 +16,7 @@ export function createInput(target = window) {
   const keys = new Set();
   let queued = [];
   let padWas = [];
+  let backAt = 0; // when the pad's Back button went down
   let capture = null; // waiting for a key to bind
   target.addEventListener('keydown', (e) => {
     if (capture) {
@@ -59,6 +60,10 @@ export function createInput(target = window) {
       }
       for (const [i, name] of Object.entries(PAD_ACTIONS)) if (b[i] > 0.5 && !(padWas[i] > 0.5)) queued.push(name);
       padWas = b;
+      // holding Back restarts the run, as Backspace does
+      if (!(b[8] > 0.5)) backAt = 0;
+      else if (!backAt) backAt = performance.now();
+      else if (performance.now() - backAt > 700) { queued.push('restart'); backAt = Infinity; }
       const out = {
         steer: clamp((down('right') || arrow('ArrowRight') ? 1 : 0) - (down('left') || arrow('ArrowLeft') ? 1 : 0) + dead(pad?.axes[0] ?? 0)),
         lean: clamp((down('tuck') ? 1 : 0) - (down('manual') ? 1 : 0) - dead(pad?.axes[1] ?? 0)), // +1 = weight forward

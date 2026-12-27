@@ -16,7 +16,7 @@ const controls = () => controlsTable([
   ['Grab or whip (let go before landing)', key('grab1', 'grab2', 'grab3', 'grab4'), 'X Y B RB'],
   ['Helmet camera on and off', key('camera'), 'LB'],
   ['Respawn', 'R', 'Back'],
-  ['Restart run', 'Backspace', '—'],
+  ['Restart run', 'Backspace', 'Hold Back'],
   ['Pause', 'Esc', 'Start'],
   ['Mute all / music', 'M N', '—'],
 ]);
