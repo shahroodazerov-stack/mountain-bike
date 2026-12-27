@@ -6,6 +6,7 @@ import { ACHIEVEMENTS, earned } from './achievements.js';
 import { controlsTable, goalList, slider, toggle, speedText, copies, note, statList } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import * as tour from './tour.js';
+import { CREWS, REWARDS, crew, progress, rank as crewRank } from './crews.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
 const key = (...ids) => ids.map((id) => keyName(bound(id))).filter(Boolean).join(' ');
@@ -51,7 +52,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     const days = streak();
     const onTour = stage.id === 'tour'; // a tour leg is ridden only through the tour screen
     const tourButton = [tour.active() ? 'Continue tour' : 'Tour', () => tourScreen()];
-    hud.menu('Ridgefall', [`${rank} · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}`], [
+    hud.menu('Ridgefall', [`${rank} · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}${crew() ? ` · ${crew().name}` : ''}`], [
       // a shared link can point at a stage this rider has not opened yet
       onTour ? tourButton : unlocked(stage) ? [`Drop in: ${stage.name}`, start] : [`Drop in: ${STAGES[0].name}`, () => go(STAGES[0].id)],
       ['Career', career],
@@ -233,10 +234,13 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   function style(focus = 0) {
     const stars = totalStars();
     let n = 0;
-    const row = (part, heading) => [heading, ...PAINT[part].map(([name, hex, need, crown]) => {
+    // another crew's colours stay out of the list until earned, so it fits the window
+    const shown = ([, , , , from]) => !from || crew()?.id === from[0] || crewRank(from[0]) >= from[1];
+    const row = (part, heading) => [heading, ...PAINT[part].filter(shown).map(([name, hex, need, crown, from]) => {
       const i = n++;
-      const open = stars >= need && (!crown || champion());
-      return [open ? name : `${name} · ${crown ? 'finish The Ridgefall' : `★${need}`}`, () => {
+      const open = stars >= need && (!crown || champion()) && (!from || crewRank(from[0]) >= from[1]);
+      const how = from ? `crew ${'★'.repeat(from[1])}` : crown ? 'finish The Ridgefall' : `★${need}`;
+      return [open ? name : `${name} · ${how}`, () => {
         settings[part] = hex ?? undefined;
         saveSettings();
         look();
@@ -259,12 +263,30 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ['Longest air', `${s.longestAir.toFixed(1)} s`],
       ['Best combo', `x${s.combo}`],
       ['Best jump', `${s.bestJump} points`],
-    ])], [[`Bike: ${bike()[1]}`, () => bikes()], ['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)]);
+    ])], [[`Bike: ${bike()[1]}`, () => bikes()], [`Crew: ${crew()?.name ?? 'none'}`, () => crews()], ['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)]);
   }
 
   function bikes() {
     hud.menu('Bikes', [bikeLine(), note('Each bike has its own top times. A faster bike has tighter medal times.')], [bikeRow(bikes), back('Back', rider)], true);
     focusLabel(bike()[1]);
+  }
+
+  function crews() {
+    const rows = CREWS.map((c) => {
+      const done = crewRank(c.id);
+      const next = c.need[done];
+      return [`${c.name} ${'★'.repeat(done)}${'☆'.repeat(c.need.length - done)}`,
+        `${c.what}. ${c.goal}: ${next ? `${progress(c.id)}/${next} for the ${REWARDS[done]} colour` : `${progress(c.id)}, both colours earned`}`];
+    });
+    const ride = (label, id) => [label, () => {
+      settings.crew = id;
+      saveSettings();
+      crews();
+      focusLabel(label);
+    }, { current: crew()?.id === id }];
+    hud.menu('Crews', [note('Ride for one crew at a time. Switch whenever you like: each keeps its progress.'), statList(rows)],
+      [['Ride for', ride('Nobody', undefined), ...CREWS.map((c) => ride(c.name, c.id))], back('Back', rider)]);
+    focusLabel(crew()?.name ?? 'Nobody');
   }
 
   function achievements() {

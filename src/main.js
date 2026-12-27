@@ -18,6 +18,7 @@ import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, bike, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 import * as tour from './game/tour.js';
+import { crew, credit } from './game/crews.js';
 
 const STEP = 1 / 120;
 
@@ -133,7 +134,7 @@ function start() {
   engine.reset();
   engine.setPerk(onTour ? onTour.perk : perk()?.[0] ?? null);
   engine.setBike(bike()[0]);
-  tricks.reset();
+  tricks.reset(crew()?.ride);
   stunts.reset();
   run = newRun();
   setAssist(!!settings.assist);
@@ -171,7 +172,8 @@ function respawn() {
 // every fall counts, and on limited-life stages the last one ends the run
 function fall(message) {
   run.crashes++;
-  tricks.bail();
+  const saved = tricks.bail();
+  if (saved) hud.toast(`Ironroot held on to +${saved}`);
   audio.crash();
   input.rumble(1, 1, 500); // both motors, long
   // said once a run, where a rider who wants to start over will be looking
@@ -275,7 +277,8 @@ function finish() {
     showResults();
     return;
   }
-  const opened = () => [unlocks(starsAtStart, totalStars()).join(' · '), won.length ? `Achievement: ${won.join(' · ')}` : ''].filter(Boolean); // a line each, to fit
+  const crewNews = credit(run);
+  const opened = () => [unlocks(starsAtStart, totalStars()).join(' · '), won.length ? `Achievement: ${won.join(' · ')}` : '', crewNews.join(' · ')].filter(Boolean); // a line each, to fit
   if (!run.finished) {
     won.push(...achieve({ run, stage }));
     const lines = opened();
@@ -331,6 +334,7 @@ function finishLeg() {
   const { summary, points, back } = result;
   if (run.finished) audio.land(points);
   won.push(...achieve({ run, stage }));
+  const crewNews = credit(run);
   const buttons = [['Watch replay', watch], ['Main menu', toMenu]];
   if (clipType()) buttons.splice(1, 0, ['Save clip', saveClip]);
   const next = [summary ? 'Tour screen' : 'Continue tour', () => { toMenu(); screens.tour(); }];
@@ -340,6 +344,7 @@ function finishLeg() {
     run.finished ? `${stage.name} in ${fmt(time)} · +${points} pts${back ? ` · ${back === 1 ? 'a life' : `${back} lives`} back` : ''}` : `Out of lives ${Math.round(engine.state().progress * 100)}% of the way down leg ${summary.legs + 1}`,
     ...(summary ? [summary.isBest ? 'Your best tour yet' : `${summary.legs} of ${tour.LEGS} legs`] : [`${'♥'.repeat(result.tour.lives)} · tour total ${result.tour.score} pts`]),
     ...(won.length ? [`Achievement: ${won.join(' · ')}`] : []),
+    ...(crewNews.length ? [crewNews.join(' · ')] : []),
   ];
   showResults = () => hud.menu(title, lines, [next, buttons]);
   showResults();
@@ -372,7 +377,7 @@ function timesResult() {
 // today's run as a few lines of text to share
 const resultCard = (score, days) => [
   `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`,
-  `${fmt(time)} · ${score} pts · ${starLine(stage)} · ${bike()[1]} bike${run.assisted ? ' · landing help' : ''}`,
+  `${fmt(time)} · ${score} pts · ${starLine(stage)} · ${bike()[1]} bike${crew() ? ` · ${crew().name}` : ''}${run.assisted ? ' · landing help' : ''}`,
   `${days} day streak`,
   `${location.origin}${location.pathname}?stage=daily`,
 ].join('\n');
