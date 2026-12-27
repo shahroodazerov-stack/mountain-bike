@@ -4,7 +4,7 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, freeStage, styleOf, STYLES } = await import('./career.js');
 
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
@@ -68,4 +68,12 @@ test('medals go by the fastest finish, not the best score', () => {
   const [gold, silver, bronze] = medalTimes(stage);
   assert.deepEqual([medal(stage, gold - 1), medal(stage, silver - 1), medal(stage, bronze - 1), medal(stage, bronze)], ['Gold', 'Silver', 'Bronze', null]);
   assert.equal(medalTimes({}), null);
+});
+
+test('a free ride link picks the track, and junk in it is ignored', () => {
+  const stage = freeStage('4711.2.3000');
+  assert.deepEqual([stage.seed, stage.style, stage.length, stage.key], [4711, 2, 3000, 'free.4711.2.3000']);
+  assert.equal(styleOf(stage), STYLES[2]);
+  assert.equal(medalTimes(stage), null);
+  for (const junk of ['', '0.0.2000', '5.3.2000', '5.0.99999', '5.0.2000x', '-1.0.2000']) assert.equal(freeStage(junk), null);
 });

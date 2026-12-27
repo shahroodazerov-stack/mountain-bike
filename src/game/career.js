@@ -34,7 +34,15 @@ export function dailyStage(day = Math.floor(Date.now() / 864e5)) {
   return { id: 'daily', key: `day${day}`, seed: day, length: 1800, name: 'Daily track', goals: [g.points(15000), g.clean, g.combo(3)], lives: 0, night: day % 4 === 0, wet: day % 5 === 0, region: -1 };
 }
 
-export const styleOf = (stage) => STYLES[(stage.seed - 1) % 3];
+export const styleOf = (stage) => STYLES[stage.style ?? (stage.seed - 1) % 3];
+
+// Free ride: the same "seed.style.length" code is always the same track, so links can be shared.
+export const FREE_LENGTHS = [1200, 2000, 3000];
+export function freeStage(code) {
+  const [, seed, style, length] = /^([1-9]\d{0,8})\.([0-2])\.(1200|2000|3000)$/.exec(code) ?? [];
+  if (!seed) return null;
+  return { id: 'free', key: `free.${code}`, seed: Number(seed), style: Number(style), length: Number(length), name: `Free ride ${seed}`, goals: [], lives: 0, night: false, wet: false, region: -1 };
+}
 export const done = (stage) => load(`goals.${stage.key}`, []);
 export const best = (stage) => load(`best.${stage.key}`);
 export const starLine = (stage) => stage.goals.map((_, i) => (done(stage).includes(i) ? '★' : '☆')).join('');

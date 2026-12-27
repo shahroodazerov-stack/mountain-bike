@@ -1,7 +1,7 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
-import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest } from './career.js';
+import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -33,7 +33,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     hud.menu('Ridgefall', [`${rank} · ${points} reputation · ★ ${totalStars()}/${STAGES.length * 3}`], [
       [`Drop in: ${stage.name}`, start],
       ['Career', career],
-      [`Daily track ${starLine(daily)}`, () => go('daily')],
+      [[`Daily track ${starLine(daily)}`, () => go('daily')], ['Free ride', () => freeRide()]],
       ['How to ride', howTo],
       [['Rider style', () => style()], ['Rider record', record]],
       [['Settings', () => options()], ['Credits', credits]],
@@ -53,6 +53,36 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     ]);
   }
 
+  const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
+  const picked = stage.id === 'free' ? { seed: stage.seed, style: stage.style, length: stage.length } : { seed: randomSeed(), style: 0, length: 2000 };
+  function freeRide(focus = 'Ride this track') {
+    const seed = Object.assign(document.createElement('input'), { type: 'number', min: 1, max: 999999999, step: 1, required: true, value: picked.seed });
+    const row = Object.assign(document.createElement('label'), { textContent: 'Track seed' });
+    row.append(seed);
+    const ride = () => {
+      if (!seed.reportValidity()) return;
+      const code = `${seed.valueAsNumber}.${picked.style}.${picked.length}`;
+      if (stage.key === `free.${code}`) briefing();
+      else location.search = `?free=${code}`;
+    };
+    seed.addEventListener('input', () => { picked.seed = seed.value; });
+    seed.addEventListener('keydown', (e) => { if (e.key === 'Enter') ride(); });
+    const choice = (part, value, label) => [label, () => { picked[part] = value; freeRide(label); }, { current: picked[part] === value }];
+    hud.menu('Free ride', ['The same seed, style and length is always the same track', row], [
+      ['Style', ...STYLES.map((name, i) => choice('style', i, name))],
+      ['Length', ...FREE_LENGTHS.map((m) => choice('length', m, `${(m / 1000).toFixed(1)} km`))],
+      [['Random seed', () => { picked.seed = randomSeed(); freeRide('Random seed'); }], ['Ride this track', ride]],
+      back('Back', main),
+    ]);
+    [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === focus)?.focus();
+  }
+
+  function copyLink({ target }) {
+    const failed = () => { target.textContent = 'Copy the address bar to share'; };
+    if (!navigator.clipboard) return failed();
+    navigator.clipboard.writeText(location.href).then(() => { target.textContent = 'Link copied'; }, failed);
+  }
+
   function medalLine() {
     const times = medalTimes(stage);
     if (!times) return []; // the daily track has no medals
@@ -62,16 +92,17 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function briefing(focus) {
     const b = best(stage);
-    const place = stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
+    const free = stage.id === 'free';
+    const place = free ? 'Free ride' : stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
       `${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}`,
       ...(stage.boss ? ['⚑ Ends on the boss jump: keep your speed up'] : []),
       ...(stage.wet ? ['☂ Rain: less grip, brake earlier'] : []),
-      goals(stage),
+      ...(free ? [] : [goals(stage)]),
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
       ...medalLine(),
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
-    ], [['Drop in', start], perkRow(), back('Back', stage.region < 0 ? main : career)]);
+    ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copyLink]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? main : career)]);
     if (focus !== undefined) document.querySelectorAll('#hud .row button')[focus]?.focus();
   }
 
