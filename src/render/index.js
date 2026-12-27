@@ -41,7 +41,7 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(props);
 
   const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
-  scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine), createLipMarkers(engine), landing.object, createBoss(engine));
+  scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine, colours?.night), createLipMarkers(engine), landing.object, createBoss(engine));
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
 
