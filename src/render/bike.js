@@ -7,7 +7,18 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
-const gltfLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // models are meshopt-packed
+export const gltfLoader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // models are meshopt-packed
+
+// Packed models store small integers. Baking transforms into those would clip, so widen them first.
+export function unpack(geo) {
+  for (const [name, a] of Object.entries(geo.attributes)) {
+    if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) continue;
+    const plain = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < plain.length; i++) plain[i] = a.getComponent(Math.floor(i / a.itemSize), i % a.itemSize);
+    geo.setAttribute(name, new THREE.BufferAttribute(plain, a.itemSize));
+  }
+  return geo;
+}
 const WHEEL = 0.351; // tyre radius
 const AXLE = 0.55; // half wheelbase; bike forward is -Z
 const HEAD = V(0, 0.819, -0.3471); // steering pivot

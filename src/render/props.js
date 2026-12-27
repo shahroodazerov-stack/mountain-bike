@@ -2,18 +2,18 @@
 // not collide with these, so they keep clear of the racing line.
 import * as THREE from 'three';
 import { deckTest } from './features.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader, unpack } from './bike.js';
 
 const MODELS = import.meta.env.BASE_URL + 'assets/models/';
 
 // Every mesh of a model, baked to one shared frame: base on y = 0, centred, 1 m tall.
 async function loadProp(name) {
-  const { scene } = await new GLTFLoader().loadAsync(`${MODELS}${name}.glb`);
+  const { scene } = await gltfLoader().loadAsync(`${MODELS}${name}.glb`);
   scene.updateMatrixWorld(true);
   const parts = [], box = new THREE.Box3();
   scene.traverse((m) => {
     if (!m.isMesh) return;
-    const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    const geo = unpack(m.geometry.clone()).applyMatrix4(m.matrixWorld);
     geo.computeBoundingBox();
     box.union(geo.boundingBox);
     parts.push({ geo, mat: m.material });
