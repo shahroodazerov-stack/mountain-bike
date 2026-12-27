@@ -157,6 +157,8 @@ export function createHud() {
     },
     hideMenu() { menu.replaceChildren(); menu.hidden = true; menu.classList.remove('peek'); delete menu.dataset.title; },
     peeking: () => menu.classList.contains('peek'),
+    // a gamepad is driving: browsers hide the focus it moves once the mouse has been used
+    pad(on) { root.classList.toggle('pad', on); },
     move(dir) {
       const all = [...menu.querySelectorAll('button:not(:disabled), input')];
       all[(all.indexOf(document.activeElement) + dir + all.length) % all.length]?.focus();
