@@ -3,7 +3,7 @@ import { DefaultLoadingManager } from 'three';
 import { createEngine } from './engine.js';
 import { createRenderer } from './render/index.js';
 import { createInput, rumble } from './game/input.js';
-import { newRun, sponsor, BONUS_POINTS } from './game/goals.js';
+import { newRun, sponsor, clock, BONUS_POINTS } from './game/goals.js';
 import { sample, replay } from './game/ghost.js';
 import { createTricks, GRABS } from './game/tricks.js';
 import { createCoach } from './game/coach.js';
@@ -12,7 +12,7 @@ import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -223,10 +223,19 @@ function finish() {
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
   showResults();
+}
+
+// the medal this run earned and the time the next one needs
+function medalResult() {
+  const times = medalTimes(stage);
+  if (!times) return [];
+  const won = medal(stage, time);
+  const next = (won ? MEDALS.indexOf(won) : 3) - 1;
+  return [[won && `${won} medal`, next >= 0 && `${MEDALS[next].toLowerCase()} is under ${clock(times[next])}`].filter(Boolean).join(' · ')];
 }
 
 // the engine respawns the bike by itself a few seconds after a crash

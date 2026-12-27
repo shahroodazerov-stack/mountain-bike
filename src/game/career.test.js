@@ -4,7 +4,7 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes } = await import('./career.js');
 
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
@@ -61,4 +61,11 @@ test('a crash or the clock puts a goal out of reach', () => {
 test('rain falls on the listed stages and every fifth day', () => {
   assert.deepEqual(STAGES.filter((s) => s.wet).map((s) => s.id), ['5', '7', '11']);
   assert.deepEqual([dailyStage(20000).wet, dailyStage(20001).wet], [true, false]);
+});
+
+test('medals go by the fastest finish, not the best score', () => {
+  const stage = STAGES[0];
+  const [gold, silver, bronze] = medalTimes(stage);
+  assert.deepEqual([medal(stage, gold - 1), medal(stage, silver - 1), medal(stage, bronze - 1), medal(stage, bronze)], ['Gold', 'Silver', 'Bronze', null]);
+  assert.equal(medalTimes({}), null);
 });
