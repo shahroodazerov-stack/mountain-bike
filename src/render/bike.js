@@ -73,6 +73,67 @@ function spokes() {
   return m;
 }
 
+// The frame's tubes as [z0, y0, z1, y1] in bike space; the last two are the stays.
+const TUBES = [[-0.333, 0.783, -0.283, 0.911], [-0.283, 0.878, 0.206, 0.628], [-0.289, 0.85, 0.1, 0.289], [0.106, 0.3, 0.228, 0.683],
+  [0.211, 0.622, 0.578, 0.339], [0.111, 0.283, 0.578, 0.344]];
+// A copy of a frame geometry with the painted tubes drawn in towards their axes: the hardtail's thinner steel.
+function slimmed(geo, matrix) {
+  const out = geo.clone(), { position: pos, color } = out.attributes, back = matrix.clone().invert(), v = V(0, 0, 0);
+  for (let i = 0; i < pos.count; i++) {
+    if (color.getX(i) >= 0.15 || color.getZ(i) <= 0.1) continue; // paint only, as the shader picks it
+    v.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+    let near = 0.06, at;
+    TUBES.forEach(([z0, y0, z1, y1], tube) => {
+      const dz = z1 - z0, dy = y1 - y0, t = THREE.MathUtils.clamp(((v.z - z0) * dz + (v.y - y0) * dy) / (dz * dz + dy * dy), 0, 1);
+      const z = z0 + dz * t, y = y0 + dy * t, d = Math.hypot(v.z - z, v.y - y);
+      if (d < near) { near = d; at = { z, y, main: tube < 4 }; }
+    });
+    if (!at) continue;
+    v.set(at.main ? v.x * 0.6 : v.x, at.y + (v.y - at.y) * 0.6, at.z + (v.z - at.z) * 0.6).applyMatrix4(back);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  return out;
+}
+
+// What the downhill bike adds: a dual-crown fork (on the steering) and a coil shock (on the frame).
+function bigForkAndShock(steer, body, dress) {
+  const metal = (color, roughness = 0.35) => new THREE.MeshStandardMaterial({ color, metalness: 0.8, roughness });
+  const black = metal(0x17181b, 0.5), gold = metal(0xc8962e), red = metal(0xc22a1e);
+  const up = V(0, 1, 0);
+  const rod = (parent, from, to, radius, material) => {
+    const d = to.clone().sub(from), m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, d.length(), 10), material);
+    m.position.copy(from).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(up, d.normalize());
+    parent.add(m);
+    return m;
+  };
+  const fork = new THREE.Group(), shock = new THREE.Group();
+  const on = (x, y, z) => V(x, y, z).sub(HEAD); // fork parts live in the steering group
+  for (const x of [-0.078, 0.078]) {
+    rod(fork, on(x, 0.72, -0.366), on(x, 0.945, -0.285), 0.022, gold);
+    rod(fork, on(x, 0.45, -0.432), on(x, 0.73, -0.363), 0.031, black);
+  }
+  for (const [y, z] of [[0.75, -0.358], [0.935, -0.289]]) {
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.038, 0.07), black);
+    crown.position.copy(on(0, y, z));
+    fork.add(crown);
+  }
+  const top = V(0, 0.69, -0.02), low = V(0, 0.53, 0.14), along = low.clone().sub(top);
+  rod(shock, top, low, 0.017, black);
+  for (let i = 0; i < 6; i++) { // the coil
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 14), red);
+    ring.position.copy(top).addScaledVector(along, 0.18 + i * 0.13);
+    ring.quaternion.setFromUnitVectors(V(0, 0, 1), along.clone().normalize());
+    shock.add(ring);
+  }
+  rod(shock, low, V(0, 0.56, 0.19), 0.014, black); // to the seat tube
+  dress(fork);
+  dress(shock);
+  steer.add(fork);
+  body.add(shock);
+  return [fork, shock];
+}
+
 function buildBike(dress, look) {
   const bike = new THREE.Group(), body = new THREE.Group(), steer = new THREE.Group(), cranks = new THREE.Group();
   const wheelF = new THREE.Group(), wheelR = new THREE.Group();
@@ -86,7 +147,23 @@ function buildBike(dress, look) {
   body.add(steer, cranks);
   bike.add(body, wheelR);
   dress(bike);
+  const downhill = bigForkAndShock(steer, body, dress), tubes = []; // [mesh, full, slim]
+  let kind = 'enduro';
+  const setBike = (id) => {
+    kind = id === 'downhill' || id === 'hardtail' ? id : 'enduro';
+    for (const part of downhill) part.visible = kind === 'downhill';
+    for (const wheel of [wheelF, wheelR]) wheel.scale.x = kind === 'downhill' ? 1.45 : 1; // fat tyres
+    for (const [mesh, full, slim] of tubes) mesh.geometry = kind === 'hardtail' ? slim : full;
+  };
+  setBike(kind);
   gltfLoader().load(`${MODELS}bike.glb`, (gltf) => {
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.getObjectByName('frame').traverse((m) => {
+      if (!m.isMesh) return;
+      m.geometry = unpack(m.geometry);
+      tubes.push([m, m.geometry, slimmed(m.geometry, m.matrixWorld)]);
+    });
+    setBike(kind);
     const into = (name, parent, pivot) => {
       const node = gltf.scene.getObjectByName(name);
       node.position.sub(pivot);
@@ -100,7 +177,7 @@ function buildBike(dress, look) {
     into('wheelF', wheelF, V(0, WHEEL, -AXLE));
     into('wheelR', wheelR, V(0, WHEEL, AXLE));
   });
-  return { bike, body, steer, cranks, wheelF, wheelR };
+  return { bike, body, steer, cranks, wheelF, wheelR, setBike, get kind() { return kind; } };
 }
 
 // Middle joint of a two-bone limb, bent toward `pole`.
@@ -238,7 +315,8 @@ export function createBike(engine, ghost) {
   // How far a wheel must move (metres, + up) to sit on the ground under it.
   const travel = (z) => {
     tmp.set(0, WHEEL, z).applyQuaternion(root.quaternion).add(root.position);
-    return THREE.MathUtils.clamp(engine.height(tmp.x, tmp.z) - (tmp.y - WHEEL), -0.07, 0.1);
+    const more = b.kind === 'downhill' ? 1.5 : 1; // longer travel
+    return THREE.MathUtils.clamp(engine.height(tmp.x, tmp.z) - (tmp.y - WHEEL), -0.07 * more, 0.1 * more);
   };
 
   function ragdoll(dt, s, fresh) {
@@ -289,6 +367,7 @@ export function createBike(engine, ghost) {
     hit, // read and zeroed by the renderer
     focus, // what the camera should watch: the bike, or the rider mid-crash
     setHelmetCam(on) { firstPerson = on; },
+    setBike: b.setBike, // 'enduro' | 'downhill' | 'hardtail'
     setLook(colours) { // {jersey, frame} as hex; leave one out for the authored colour
       for (const key of ['jersey', 'frame']) {
         const c = colours?.[key] == null ? null : new THREE.Color(colours[key]);

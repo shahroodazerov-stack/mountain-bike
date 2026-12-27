@@ -6,7 +6,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 const LOOKS = [
   { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5, woods: 0x17301c, grade: [0.95, 1.12, 0.18, 1.02, 1, 0.97] },
   { sky: 'mist', dim: 0.75, haze: 0x9fabb5, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4, woods: 0x1c2b28, grade: [0.9, 0.96, 0.25, 0.96, 1, 1.05] },
-  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326, grade: [0.9, 1.02, 0.2, 1.02, 0.99, 0.96] },
+  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326, grade: [0.9, 1.02, 0.2, 1.02, 0.99, 0.96],
+    rain: { haze: 0x83776f, ridges: [0x5e3a30, 0x7a574a], snow: 0x8a6a5c } }, // warm murk and wet sandstone, not blue alps
 ];
 
 const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a, grade: [1, 0.9, 0.12, 0.92, 0.98, 1.1] };
@@ -127,7 +128,7 @@ function mountains(look) {
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
 export function createEnvironment(scene, style = 0, night = false, wet = false, seed = 1) {
   const day = { ...(LOOKS[style] ?? LOOKS[0]), ...timeOfDay(style, seed) };
-  const look = night ? (wet ? { ...NIGHT, far: 150, veil: 0.7 } : NIGHT) : wet ? { ...day, ...RAIN } : day;
+  const look = night ? (wet ? { ...NIGHT, far: 150, veil: 0.7 } : NIGHT) : wet ? { ...day, ...RAIN, ...day.rain } : day;
   scene.background = new THREE.Color(look.haze);
   scene.fog = new THREE.Fog(look.haze, look.near, look.far);
   const sun = new THREE.DirectionalLight(look.sun, look.power);

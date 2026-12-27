@@ -1,5 +1,6 @@
 // Renderer. Owner: graphics thread.
-// Contract: createRenderer(canvas, engine, {jersey, frame, quality, night}?) -> { draw(dt, state), setLook({jersey, frame}),
+// Contract: createRenderer(canvas, engine, {jersey, frame, quality, night, bike}?) -> { draw(dt, state), setLook({jersey, frame}),
+// setBike('enduro' | 'downhill' | 'hardtail') (the ids engine.setBike takes; also the ghost's),
 // setQuality('high' | 'low'), setCamera('chase' | 'helmet'), setShake(boolean, default true) }. 'low' is for weak GPUs: no shadows, 1x pixels, no
 // anti-aliasing (if chosen at load), no trail detail, shorter scenery distance.
 // Optional state: ghost {pos, quat} | null
@@ -64,9 +65,11 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(tracks.object, bike.object, dust.object, streaks.object, createGates(engine, colours?.night), createLipMarkers(engine), landing.object, createBoss(engine));
   gl.toneMappingExposure = gradeTones(env.grade);
   bike.setLook(colours);
+  bike.setBike(colours?.bike);
 
   const ghost = createBike(engine, new THREE.MeshBasicMaterial({ color: 0x8fd6ff, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }));
   ghost.object.visible = false;
+  ghost.setBike(colours?.bike);
   scene.add(ghost.object);
   const last = new THREE.Vector3(), here = new THREE.Vector3(), still = [0, 0, 0];
   let ghostSpeed = 0;
@@ -122,6 +125,7 @@ export function createRenderer(canvas, engine, colours) {
   warm();
   return {
     setLook: bike.setLook,
+    setBike(id) { bike.setBike(id); ghost.setBike(id); },
     setQuality,
     setCamera(mode) { helmetCam = mode === 'helmet'; },
     setShake(on) { chase.setShake(on); },
