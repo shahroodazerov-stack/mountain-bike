@@ -26,9 +26,12 @@ export const newRun = () => ({
   combo: 0, cleans: 0, pumps: 0, manual: 0, gaps: 0, closeCalls: 0, walls: 0,
 });
 
-// One random sponsor challenge per run, worth extra points at the finish.
+// One random challenge per run, worth extra points at the finish.
 export const BONUS_POINTS = 5000;
-export const sponsor = (random = Math.random()) => {
-  const all = [flip, combo(3), cleans(4), pumps(2), manual(3), speed(85), air(1.5), gaps(3), closeCalls(5), wallRide];
+// `taken`: the stage's goals, so the challenge never repeats one of them with another number
+export const sponsor = (random = Math.random(), taken = []) => {
+  const kind = ([label]) => label.replace(/[\d.:]+/g, '');
+  const all = [flip, combo(3), cleans(4), pumps(2), manual(3), speed(85), air(1.5), gaps(3), closeCalls(5), wallRide]
+    .filter((c) => !taken.some((g) => kind(g) === kind(c)));
   return all[Math.floor(random * all.length)];
 };

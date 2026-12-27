@@ -65,3 +65,16 @@ test('the boss jump pays only when flown across', () => {
   assert.deepEqual(ride(false), []);
   assert.deepEqual(ride(true, 115), []);
 });
+
+test('a wall pays once, and backtracking pays nothing', () => {
+  const t = createStunts({ ...engine, obstacles: [], features: [{ type: 'wall', s: 100, side: 1 }] });
+  const lap = () => {
+    for (let i = 0; i < 10; i++) t.update(0.1, rider(100, { pos: [3, 0, -100], surface: 'wood' }));
+    return t.update(0.1, rider(105)).map((e) => e.type);
+  };
+  assert.deepEqual(lap(), ['wall']);
+  assert.deepEqual(lap(), []);
+  t.reset();
+  t.update(0.1, rider(300));
+  assert.deepEqual(lap(), []);
+});

@@ -16,8 +16,10 @@ export function createStunts(engine) {
   const lines = engine.lines ?? [];
   const boss = engine.features.find((f) => f.boss);
   let next, wall, last, kept; // kept: metres ridden on each shortcut, null once paid or missed
+  let riding, furthest; // riding: the wall being ridden
+  const paid = new Set(); // walls already paid for
   let flying; // over the boss ditch in the air; null until the rider gets there
-  const reset = () => { next = 0; wall = 0; last = 0; kept = lines.map(() => 0); flying = null; };
+  const reset = () => { next = 0; wall = 0; last = 0; riding = null; furthest = 0; paid.clear(); kept = lines.map(() => 0); flying = null; };
   reset();
 
   return {
@@ -26,6 +28,8 @@ export function createStunts(engine) {
     update(dt, { pos, airborne, speed, surface, crashed }) {
       const s = -pos[2];
       const out = [];
+      furthest = Math.max(furthest, s);
+      if (s < furthest - 10) { wall = 0; return out; } // ground already ridden pays nothing
       for (; next < marks.length && marks[next].s <= s; next++) {
         const { o, crowd } = marks[next];
         if (crashed) continue;
@@ -36,11 +40,15 @@ export function createStunts(engine) {
           out.push({ type: 'close', label: 'Close call', points: 100 });
         }
       }
-      const near = !airborne && !crashed && surface === 'wood' && walls.find((f) => Math.abs(s - f.s) < 20);
+      const near = !airborne && !crashed && surface === 'wood' && walls.find((f) => Math.abs(s - f.s) < 20 && !paid.has(f));
       if (near && (pos[0] - engine.trackPoint(s / engine.length)[0]) * near.side > 2) {
         wall += dt;
+        riding = near;
       } else {
-        if (wall > 0.4) out.push({ type: 'wall', label: `Wall ride ${wall.toFixed(1)} s`, points: Math.round(wall * 500), seconds: wall });
+        if (wall > 0.4) {
+          paid.add(riding);
+          out.push({ type: 'wall', label: `Wall ride ${wall.toFixed(1)} s`, points: Math.round(wall * 500), seconds: wall });
+        }
         wall = 0;
       }
       lines.forEach((l, i) => {
