@@ -21,7 +21,7 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
   const song = SONGS[region] ?? SONGS[style];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
   const keep = (k, v) => { try { localStorage.setItem(`ridgefall.${k}`, v ? '1' : '0'); } catch { /* storage blocked: setting lasts this visit */ } };
-  let ctx, master, music, sfx, wind, rumble, swish, skid, noiseBuf, nextNote = 0, note = 0;
+  let ctx, master, music, sfx, wind, rumble, swish, skid, noiseBuf, nextNote = 0, note = 0, tap;
   let muted = saved('muted'), musicOff = saved('musicOff');
   let nextTick = 0, nextCall = 0, nextPlank = 0, fall = null, wasGrab = false; // fall: velocity while airborne
 
@@ -109,6 +109,12 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
 
   return {
     volume,
+    // the game's sound as audio tracks, for recording; none before the first user gesture
+    tracks() {
+      if (!ctx) return [];
+      if (!tap) master.connect((tap = ctx.createMediaStreamDestination()));
+      return tap.stream.getAudioTracks();
+    },
     // must be called from a user gesture at least once
     unlock() {
       if (!ctx) {
