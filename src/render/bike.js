@@ -26,27 +26,30 @@ const STEER_AXIS = V(0, 0.946, 0.325);
 const BB = V(0, 0.2886, 0.1053);
 const CRANK_LEVEL = -0.442; // the model's cranks are tilted by this much
 
-// Gloves: flag the vertices that mostly follow a hand or finger bone, for the jersey shader to darken.
+// How much each vertex follows a hand (x: the jersey shader darkens it into a glove) or a whole arm
+// (y: all that is left of the body in the helmet view).
 function glove({ geometry, skeleton }) {
-  const hand = skeleton.bones.map((b) => /Hand/.test(b.name));
+  const parts = [/Hand/, /(Left|Right)(Fore)?Arm|Hand/].map((re) => skeleton.bones.map((b) => re.test(b.name)));
   const { skinIndex: i, skinWeight: w, position } = geometry.attributes;
-  const flag = Float32Array.from({ length: position.count }, (_, v) =>
-    [0, 1, 2, 3].reduce((sum, k) => sum + (hand[i.getComponent(v, k)] ? w.getComponent(v, k) : 0), 0));
-  geometry.setAttribute('glove', new THREE.BufferAttribute(flag, 1));
+  const flag = Float32Array.from({ length: position.count * 2 }, (_, at) =>
+    [0, 1, 2, 3].reduce((sum, k) => sum + (parts[at % 2][i.getComponent(at >> 1, k)] ? w.getComponent(at >> 1, k) : 0), 0));
+  geometry.setAttribute('glove', new THREE.BufferAttribute(flag, 2));
 }
 
 // Career colours, patched into the models' shaders so they can change live. w = 0 keeps the authored look.
 // Jersey: the pale cloth in the shirt and sleeve areas of the rider's texture.
-function paintJersey(material, colour) {
+function paintJersey(material, colour, armsOnly) {
   material.onBeforeCompile = (s) => {
     s.uniforms.uTint = colour;
-    s.vertexShader = 'attribute float glove;\nvarying float vGlove;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uArmsOnly = armsOnly;
+    s.vertexShader = 'attribute vec2 glove;\nvarying vec2 vGlove;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGlove = glove;`);
-    s.fragmentShader = 'uniform vec4 uTint;\nvarying float vGlove;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = 'uniform vec4 uTint;\nuniform float uArmsOnly;\nvarying vec2 vGlove;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if (vGlove.y < uArmsOnly * 0.5) discard;
       float hi = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), lo = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
       if (vMapUv.y < 0.5 && vMapUv.y > (vMapUv.x < 0.52 ? 0.362 : 0.325) && lo > 0.1 && hi - lo < 0.3 * hi)
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove));`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove.x));`);
   };
   material.customProgramCacheKey = () => 'jersey';
 }
@@ -212,7 +215,7 @@ function buildRider(dress, look) {
     const bones = [];
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
-      if (o.isMesh) { o.frustumCulled = false; paintJersey(o.material, look.jersey); }
+      if (o.isMesh) { o.frustumCulled = false; paintJersey(o.material, look.jersey, look.armsOnly); }
       if (o.isSkinnedMesh) glove(o);
     });
     const bone = (re) => bones.find((b) => re.test(b.name));
@@ -289,7 +292,7 @@ function buildRider(dress, look) {
 
 // `ghost`: a material that replaces every surface, for the translucent best-run rider.
 export function createBike(engine, ghost) {
-  const look = { jersey: { value: new THREE.Vector4(0, 0, 0, 0) }, frame: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const look = { jersey: { value: new THREE.Vector4(0, 0, 0, 0) }, frame: { value: new THREE.Vector4(0, 0, 0, 0) }, armsOnly: { value: 0 } };
   const dress = (o) => o.traverse((m) => {
     if (!m.isMesh) return;
     if (ghost) m.material = ghost;
@@ -366,7 +369,7 @@ export function createBike(engine, ghost) {
     object,
     hit, // read and zeroed by the renderer
     focus, // what the camera should watch: the bike, or the rider mid-crash
-    setHelmetCam(on) { firstPerson = on; },
+    setHelmetCam(on) { firstPerson = on; look.armsOnly.value = on ? 1 : 0; },
     setBike: b.setBike, // 'enduro' | 'downhill' | 'hardtail'
     setLook(colours) { // {jersey, frame} as hex; leave one out for the authored colour
       for (const key of ['jersey', 'frame']) {
