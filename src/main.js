@@ -361,7 +361,7 @@ function frame(now) {
     hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
-  const drawn = { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean };
+  const drawn = { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, whip: s.airborne && GRABS[c.grab] === 'Whip' ? Math.sign(c.steer) || 1 : 0, steer: c.steer, lean: c.lean };
   if (mode === 'riding') tape.push([time, drawn, c]);
   const film = mode === 'replay' ? playback(dt) : null; // null again once the tape has run out
   if (film) {

@@ -1,5 +1,5 @@
 // Pure trick/score/combo logic. No DOM, no engine import: runs under node.
-export const GRABS = ['Tabletop', 'No-Footer', 'No-Hander'];
+export const GRABS = ['Tabletop', 'No-Footer', 'No-Hander', 'Whip'];
 const MIN_AIR = 0.35; // s, shorter hops score nothing and cannot bail
 const RECOVER = 0.2; // s a grab must be released before touchdown
 const CHAIN_TIME = 6; // s on the ground to start the next trick before the combo banks
