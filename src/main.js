@@ -92,7 +92,8 @@ function start() {
   bonus = sponsor();
   bonusWon = false;
   lives = stage.lives;
-  time = 0; lost = 0; crashed = false; bail = 0; countdown = 3;
+  time = 0; lost = 0; crashed = false; bail = 0;
+  countdown = mode === 'menu' ? 3 : 1.5; // a retry gets back to riding sooner
   listObjectives();
   mode = 'countdown';
   hud.hideMenu();
@@ -115,7 +116,8 @@ function fall(message) {
   tricks.bail();
   audio.crash();
   rumble(1, 500);
-  hud.toast(message);
+  // said once a run, where a rider who wants to start over will be looking
+  hud.toast(run.crashes === 1 ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
   if (!stage.lives || --lives > 0) return;
   mode = 'finishing';
   finishing = 2;
