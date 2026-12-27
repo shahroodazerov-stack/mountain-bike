@@ -159,12 +159,22 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
   const ridges = mountains(look);
   scene.add(ridges);
 
+  const across = new THREE.Vector3(), along = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  const TEXEL = 56 / 2048; // metres of ground per shadow texel
+
   return {
     sun,
     grade: look.grade,
     update(focus, camera) {
       // centre the shadow map ahead of the camera: that is where it is looked at
-      camera.getWorldDirection(sun.target.position).setY(0).normalize().multiplyScalar(12).add(focus);
+      const aim = camera.getWorldDirection(sun.target.position).setY(0).normalize().multiplyScalar(12).add(focus);
+      // move it in whole texels, or every shadow edge crawls as the bike rolls
+      across.crossVectors(UP, sunDir).normalize();
+      along.crossVectors(sunDir, across);
+      for (const axis of [across, along]) {
+        const at = aim.dot(axis);
+        aim.addScaledVector(axis, Math.round(at / TEXEL) * TEXEL - at);
+      }
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
       ridges.position.copy(camera.position);
       sky?.position.copy(camera.position);
