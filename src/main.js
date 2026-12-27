@@ -13,7 +13,7 @@ import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk } from './game/career.js';
-import { settings, saveSettings, load, save } from './game/store.js';
+import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
 
@@ -195,7 +195,10 @@ function finish() {
   const extra = bonusWon ? BONUS_POINTS : 0;
   const score = tricks.score + speedy + extra;
   const isBest = record(stage, { score, time, splits });
-  if (isBest) save(`ghost.${stage.key}`, trace);
+  if (isBest) {
+    if (stage.id === 'daily') drop('ghost.day'); // a past day cannot be replayed, and its ghost fills storage
+    save(`ghost.${stage.key}`, trace);
+  }
   audio.land(score);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
