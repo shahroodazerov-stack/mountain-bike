@@ -466,10 +466,12 @@ function frame(now) {
     else if (a === 'confirm') { audio.unlock(); hud.confirm(); }
   }
 
+  hud.scroll(c.scroll * dt * 900); // does nothing without a menu
+
   if (mode === 'countdown') {
     const before = Math.ceil(countdown);
     countdown -= dt;
-    if (countdown <= 0) { mode = 'riding'; hud.big(''); hud.toast('Drop in!'); audio.beep(true); }
+    if (countdown <= 0) { mode = 'riding'; hud.big(''); hud.toast(c.pad && audio.blocked() ? 'Click or press a key once for sound' : 'Drop in!'); audio.beep(true); }
     else if (Math.ceil(countdown) !== before) { hud.big(String(Math.ceil(countdown))); audio.beep(); }
   }
 
