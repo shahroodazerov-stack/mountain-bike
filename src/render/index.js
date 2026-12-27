@@ -25,7 +25,7 @@ export function createRenderer(canvas, engine, colours) {
   gl.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
-  const env = createEnvironment(scene, engine.style, colours?.night, engine.wet);
+  const env = createEnvironment(scene, engine.style, colours?.night, engine.wet, engine.seed);
   // night rides: a helmet lamp that looks where the bike points
   const lamp = colours?.night ? new THREE.SpotLight(0xfff0d0, 320, 80, 0.9, 0.75, 1.4) : null;
   if (lamp) scene.add(lamp, lamp.target);

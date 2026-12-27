@@ -10,6 +10,19 @@ const LOOKS = [
 
 const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a };
 
+// Time of day, laid over the style's own look. Stages of one style are three seeds apart, so each
+// block of three seeds moves the clock on: the four Larch (Slate, Ember) stages all differ.
+const MORNING = { sky: 'sky', dim: 0.9, haze: 0xc9bcc2, near: 40, far: 340, sun: 0xffd4b4, power: 2.4, fill: 0.75, turn: 2.3 };
+const OVERCAST = { sky: 'mist', dim: 0.8, haze: 0x99a3ab, near: 45, far: 340, sun: 0xdfe6ee, power: 1.5, fill: 1 };
+const GOLDEN = { sky: 'sunset', haze: 0xc19a82, near: 55, far: 390, sun: 0xffa658, power: 3.3, fill: 0.8 };
+const NOON = { sky: 'sky', haze: 0xb3c6da, near: 60, far: 420, sun: 0xfff4e2, power: 3, fill: 0.7 };
+const TIMES = [
+  [{}, MORNING, OVERCAST, GOLDEN], // larch: by day already
+  [{}, NOON, MORNING, GOLDEN], // slate: in mist already
+  [{}, NOON, MORNING, OVERCAST], // canyon: at sunset already
+];
+export const timeOfDay = (style, seed) => (TIMES[style] ?? TIMES[0])[Math.floor((seed - 1) / 3) % 4];
+
 // engine.wet: a low grey ceiling in place of whatever the biome's sky was, and the fog closes in.
 const RAIN = { sky: 'mist', dim: 0.42, haze: 0x6f7a84, near: 14, far: 230, sun: 0xc8d4e0, power: 0.8, fill: 0.65, ridges: [0x55626c, 0x6d7983], snow: 0xa4adb4, veil: 0.7 };
 
@@ -111,8 +124,8 @@ function mountains(look) {
 }
 
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
-export function createEnvironment(scene, style = 0, night = false, wet = false) {
-  const day = LOOKS[style] ?? LOOKS[0];
+export function createEnvironment(scene, style = 0, night = false, wet = false, seed = 1) {
+  const day = { ...(LOOKS[style] ?? LOOKS[0]), ...timeOfDay(style, seed) };
   const look = night ? (wet ? { ...NIGHT, far: 150, veil: 0.7 } : NIGHT) : wet ? { ...day, ...RAIN } : day;
   scene.background = new THREE.Color(look.haze);
   scene.fog = new THREE.Fog(look.haze, look.near, look.far);
@@ -130,6 +143,10 @@ export function createEnvironment(scene, style = 0, night = false, wet = false) 
   if (sky) scene.add(sky);
   if (!night) new HDRLoader().setDataType(THREE.FloatType).load(`${import.meta.env.BASE_URL}assets/sky/${look.sky}.hdr`, (hdr) => {
     findSun(hdr.image, sunDir);
+    if (look.turn) { // swing the whole sky, and the shadows with it
+      scene.backgroundRotation.y = scene.environmentRotation.y = look.turn;
+      sunDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), look.turn);
+    }
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = scene.environment = hdr;
     scene.environmentIntensity = look.fill;
