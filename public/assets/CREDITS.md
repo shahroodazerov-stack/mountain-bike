@@ -31,7 +31,7 @@ Licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded th
 | models/stump.glb | ["Boubín Stump" by 3dhdscan](https://sketchfab.com/3d-models/b968b5dc462148989cb87b072885da85) | simplified, textures resized |
 | models/tent.glb | ["Tent" by Tactical_Beard](https://sketchfab.com/3d-models/9006af5d7af4491dbb573fdddaf8b30b) | simplified, textures resized |
 | models/hay.glb | ["Hay Bale" by ThomasWhalley](https://sketchfab.com/3d-models/16f3d0337ad54e92b186d8a6e8494699) | simplified, textures resized |
-| models/fence.glb | ["Wood fence" by mutanretox](https://sketchfab.com/3d-models/f647738f3a474a67b23f5534ea9f2092) | simplified, textures resized |
+| models/fence.glb | ["Wood fence" by mutanretox](https://sketchfab.com/3d-models/f647738f3a474a67b23f5534ea9f2092) | simplified, textures resized, material converted to metal-rough |
 | models/spectator.glb | ["Casual LowPoly Male Rig T-pose" by denysalmaral](https://sketchfab.com/3d-models/2f69be91f3044fe68881e354b220fc60) | posed into two static cheers, texture resized |
 | models/cabin.glb | ["A cozy cabin for chilltober 2019" by taj_tajima](https://sketchfab.com/3d-models/d75b6a779c6d4a5883b6ef2ea800345b) | ground, grass and trees removed, textures resized |
 | models/deer.glb | ["Deer" by sinork123](https://sketchfab.com/3d-models/ff5d94e3b3634ec5b7e8689106968bec) | recoloured |
