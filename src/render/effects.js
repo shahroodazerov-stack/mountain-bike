@@ -27,7 +27,7 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
   });
   const points = new THREE.Points(geo, material);
   points.frustumCulled = false;
-  let next = 0, carry = 0, wasAir = false;
+  let next = 0, carry = 0;
   const at = new THREE.Vector3(), q = new THREE.Quaternion();
   // `back`: seconds of travel to string the particles along, so a fast bike leaves a trail and not beads
   const emit = (n, spread, up, v, back = 0) => {
@@ -44,6 +44,11 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
       at.copy(where);
       emit(n, 6, 2.6, [0, 0, 0]);
     },
+    land(s, hit) { // thrown wider and higher the harder the wheels come down (hit in m/s)
+      if (s.surface === 'wood' && !water) return;
+      at.fromArray(s.pos).y += 0.1;
+      emit(Math.min(Math.round(hit * (water ? 6 : 10)), 110), 2 + hit * 0.4, 0.6 + hit * 0.24, s.vel);
+    },
     update(dt, s, viewportHeight) {
       material.uniforms.scale.value = viewportHeight;
       at.set(0, 0.08, 0.6).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });
@@ -55,12 +60,10 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
         emit(carry | 0, water ? 0.9 : 1.4, water ? 2.6 : 1.6, s.vel, dt);
         carry %= 1;
       }
-      if (wasAir && !s.airborne && !wood) emit(60, 5, 2.2, s.vel);
-      wasAir = s.airborne;
       for (let i = 0; i < MAX; i++) {
         age[i] += dt;
         const life = age[i] / (water ? 0.55 : 0.9);
-        alpha[i] = life < 1 ? (water ? 0.95 : 0.45) * (1 - life) : 0;
+        alpha[i] = life < 1 ? (water ? 0.7 : 0.45) * (1 - life) : 0;
         size[i] = water ? 0.06 + life * 0.16 : 0.12 + life * 0.7;
         for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
         vel[i * 3 + 1] -= (water ? 8 : 2.5) * dt;
@@ -277,15 +280,16 @@ export function createLandingShadow(engine) {
   };
 }
 
-// Tyre marks left on the ground while drifting: a ring buffer of short dark strips.
-export function createSkids(engine) {
-  const SEGMENTS = 500, pos = new Float32Array(SEGMENTS * 12), index = [];
+// The line left by the tyres, darker where the bike drifts: a ring buffer of short strips, one draw call.
+export function createTracks(engine) {
+  const SEGMENTS = 700, pos = new Float32Array(SEGMENTS * 12), shade = new Float32Array(SEGMENTS * 16), index = [];
   for (let i = 0; i < SEGMENTS; i++) index.push(...[0, 1, 2, 2, 1, 3].map((k) => i * 4 + k));
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color', new THREE.BufferAttribute(shade, 4).setUsage(THREE.DynamicDrawUsage));
   geo.setIndex(index);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    color: 0x1d130a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x1d130a, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: -4,
   }));
   mesh.frustumCulled = false;
@@ -294,22 +298,68 @@ export function createSkids(engine) {
   return {
     object: mesh,
     update(s) {
-      const on = !s.airborne && !s.crashed && s.speed > 4 && Math.abs(s.slip ?? 0) > 0.12 && s.surface !== 'wood';
+      const on = !s.airborne && !s.crashed && s.speed > 1 && s.surface !== 'wood';
       if (!on) { drawing = false; return; }
       rear.set(0, 0, 0.55).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });
       const gap = last.distanceTo(rear);
       if (!drawing || gap > 3) { last.copy(rear); drawing = true; return; }
-      if (gap < 0.3) return;
-      across.set(rear.z - last.z, 0, last.x - rear.x).normalize().multiplyScalar(0.05);
+      if (gap < 0.35) return;
+      const drift = s.speed > 4 && Math.abs(s.slip ?? 0) > 0.12;
+      across.set(rear.z - last.z, 0, last.x - rear.x).normalize().multiplyScalar(drift ? 0.06 : 0.04);
       let o = next * 12;
       for (const p of [last, rear]) for (const side of [1, -1]) {
         const x = p.x + across.x * side, z = p.z + across.z * side;
         pos.set([x, engine.height(x, z) + 0.02, z], o);
         o += 3;
       }
+      for (let k = 0; k < 4; k++) shade.set([1, 1, 1, drift ? 0.45 : 0.24], next * 16 + k * 4);
       next = (next + 1) % SEGMENTS;
-      geo.attributes.position.needsUpdate = true;
+      for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
       last.copy(rear);
+    },
+  };
+}
+
+// Raindrops on the goggles: they land, hang, then run off. Placed straight in screen space, all in one shader.
+export function createDrops() {
+  const COUNT = 28;
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
+    Array.from({ length: COUNT * 3 }, (_, i) => (i % 3 ? 0 : i / 3 + 1)), 3));
+  const uniforms = { time: { value: 0 }, scale: { value: 500 } };
+  const points = new THREE.Points(geo, new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, uniforms,
+    vertexShader: `uniform float time, scale; varying float vA;
+      float hash(float n) { return fract(sin(n) * 43758.5453); }
+      void main() {
+        float clock = time * (0.18 + hash(position.x) * 0.2) + hash(position.x * 7.0);
+        float life = fract(clock), who = position.x * 13.0 + mod(floor(clock), 64.0);
+        float run = smoothstep(0.55, 1.0, life);
+        vec2 at = vec2(hash(who), hash(who + 0.5)) * 2.0 - 1.0;
+        at *= max(1.0, 0.6 / max(length(at), 0.001)); // the middle of the view stays clear
+        at.y -= run * run * 0.35;
+        vA = smoothstep(0.0, 0.04, life) * (1.0 - smoothstep(0.75, 1.0, life));
+        gl_PointSize = (0.018 + hash(who + 0.25) * 0.032) * scale;
+        gl_Position = vec4(at, 0.0, 1.0);
+      }`,
+    fragmentShader: `varying float vA;
+      void main() {
+        vec2 p = (gl_PointCoord - 0.5) * 2.0;
+        p.x *= 1.25;
+        float d = length(p);
+        float rim = smoothstep(0.55, 0.85, d) * (1.0 - smoothstep(0.85, 1.0, d));
+        float glint = 1.0 - smoothstep(0.0, 0.35, length(p - vec2(-0.3, -0.35)));
+        float body = 1.0 - smoothstep(0.85, 1.0, d);
+        gl_FragColor = vec4(mix(vec3(0.75, 0.8, 0.86), vec3(0.12, 0.15, 0.2), rim * smoothstep(-0.2, 0.6, p.y)) + glint * 0.6,
+          vA * (body * 0.16 + rim * 0.3 + glint * 0.6));
+      }`,
+  }));
+  points.frustumCulled = false;
+  points.renderOrder = 10;
+  return {
+    object: points,
+    update(dt, viewportHeight) {
+      uniforms.time.value += dt;
+      uniforms.scale.value = viewportHeight;
     },
   };
 }

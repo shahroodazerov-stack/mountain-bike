@@ -16,7 +16,7 @@ import { biomeOf } from './biome.js';
 import { createLift } from './lift.js';
 import { createBoss } from './boss.js';
 import { createProps } from './props.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createContacts, createSkids, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createContacts, createTracks, createDrops, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
 
 // The grade rides on three's custom tone mapping, so it costs no extra pass and shows in saved photos.
 const TONE_CHUNK = THREE.ShaderChunk.tonemapping_pars_fragment;
@@ -58,10 +58,10 @@ export function createRenderer(canvas, engine, colours) {
   const props = createProps(engine, trail, engine.style, colours?.night, contacts);
   scene.add(props);
 
-  const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
+  const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), tracks = createTracks(engine);
   const spray = engine.wet ? createDust(colours?.night ? 0x8a9ab0 : 0xe4eef8, true) : null;
   if (spray) scene.add(spray.object);
-  scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine, colours?.night), createLipMarkers(engine), landing.object, createBoss(engine));
+  scene.add(tracks.object, bike.object, dust.object, streaks.object, createGates(engine, colours?.night), createLipMarkers(engine), landing.object, createBoss(engine));
   gl.toneMappingExposure = gradeTones(env.grade);
   bike.setLook(colours);
 
@@ -87,11 +87,14 @@ export function createRenderer(canvas, engine, colours) {
   if (!colours?.night && !engine.wet) scene.add(birds.object);
   const lift = engine.style === 2 ? null : createLift(engine, trail); // no resort out in the canyon
   if (lift) scene.add(lift.object);
+  const drops = engine.wet ? createDrops() : null;
+  if (drops) scene.add(drops.object);
   const confetti = createConfetti();
   scene.add(confetti.object);
   const balloons = createBalloons();
   if (!colours?.night && !engine.wet && engine.style !== 1) scene.add(balloons.object); // grounded in bad weather
   let width = 0, height = 0, reach = 1, helmetCam = false;
+  let airVy = null; // vertical speed on the last airborne frame, to size the landing
   function setQuality(quality) {
     const low = quality === 'low';
     env.sun.castShadow = !low;
@@ -134,9 +137,19 @@ export function createRenderer(canvas, engine, colours) {
           chase.thump(Math.min(bike.hit.speed, 7));
           bike.hit.speed = 0;
         }
+        // a landing: how much downward speed the ground just took away (not a restart, which jumps across the map)
+        if (airVy && !s.airborne && !s.crashed && Math.hypot(s.pos[0] - airVy[1], s.pos[2] - airVy[2]) < 3) {
+          const hit = s.vel[1] - airVy[0];
+          if (hit > 1.5) {
+            chase.thump(Math.min(hit, 10));
+            dust.land(s, hit);
+            spray?.land(s, hit);
+          }
+        }
+        airVy = s.airborne && !s.crashed ? [s.vel[1], s.pos[0], s.pos[2]] : null;
         drawGhost(dt, s.ghost, bike.focus);
         landing.update(s);
-        skids.update(s);
+        tracks.update(s);
         confetti.update(dt, s);
         dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
         spray?.update(dt, s, height * gl.getPixelRatio() * 0.8);
@@ -145,6 +158,10 @@ export function createRenderer(canvas, engine, colours) {
         streaks.update(dt, s.speed, chase.camera);
       }
       streaks.object.visible = !s.photo && !s.view;
+      if (drops) {
+        drops.object.visible = helmetCam && !s.photo && !s.view && !s.crashed;
+        drops.update(dt, height * gl.getPixelRatio());
+      }
       env.update(bike.focus, chase.camera);
       // after a crash the rider may lie under a tree: see through everything up to them
       scenery.userData.clear.value = s.crashed && !s.photo ? Math.max(3.5, chase.camera.position.distanceTo(bike.focus) + 1.5) : 3.5;
