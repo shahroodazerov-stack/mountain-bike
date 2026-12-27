@@ -15,7 +15,7 @@ import { biomeOf } from './biome.js';
 import { createLift } from './lift.js';
 import { createBoss } from './boss.js';
 import { createProps } from './props.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons, createRain } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
 
 export function createRenderer(canvas, engine, colours) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -67,6 +67,8 @@ export function createRenderer(canvas, engine, colours) {
   if (!colours?.night && !engine.wet) scene.add(birds.object);
   const lift = engine.style === 2 ? null : createLift(engine, trail); // no resort out in the canyon
   if (lift) scene.add(lift.object);
+  const confetti = createConfetti();
+  scene.add(confetti.object);
   const balloons = createBalloons();
   if (!colours?.night && !engine.wet && engine.style !== 1) scene.add(balloons.object); // grounded in bad weather
   let width = 0, height = 0, reach = 1, helmetCam = false;
@@ -106,6 +108,7 @@ export function createRenderer(canvas, engine, colours) {
         drawGhost(dt, s.ghost, bike.focus);
         landing.update(s);
         skids.update(s);
+        confetti.update(dt, s);
         dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
         if (s.view) chase.orbit(bike.focus, s.quat, s.view);
         else chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s, first); // follow the thrown rider

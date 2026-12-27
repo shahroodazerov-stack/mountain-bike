@@ -395,3 +395,46 @@ export function createRain(night) {
     update(dt, camera) { uniforms.time.value += dt; uniforms.eye.value.copy(camera.position); },
   };
 }
+
+// Two confetti cannons just ahead of the rider as they cross the finish line. One draw call.
+export function createConfetti() {
+  const N = 500, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = new Float32Array(N * 3);
+  const paint = new THREE.Color();
+  for (let i = 0; i < N; i++) paint.setHex([0xff4d2e, 0xffd21a, 0x2ec4ff, 0x5ae06a, 0xffffff, 0xd36bff][i % 6]).toArray(col, i * 3);
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)).setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.14, vertexColors: true, toneMapped: false }));
+  points.frustumCulled = points.visible = false;
+  const fwd = new THREE.Vector3(), q = new THREE.Quaternion();
+  let age = 0, was = false, floor = 0;
+  return {
+    object: points,
+    update(dt, s) {
+      if (s.finished && !was) {
+        fwd.set(0, 0, -1).applyQuaternion(q.fromArray(s.quat)).setY(0).normalize();
+        floor = s.pos[1] - 2;
+        for (let i = 0; i < N; i++) {
+          const side = i % 12 < 6 ? 1 : -1, x = -fwd.z * side, z = fwd.x * side; // right of the rider, mirrored
+          const inward = Math.random() * 10 - 1, up = 2 + Math.random() * 9, on = 2 + Math.random() * 12;
+          pos.set([s.pos[0] + fwd.x * 6 + x * 3, s.pos[1], s.pos[2] + fwd.z * 6 + z * 3], i * 3);
+          vel.set([fwd.x * on - x * inward, up, fwd.z * on - z * inward], i * 3);
+        }
+        age = 0;
+      }
+      was = !!s.finished;
+      age += dt;
+      points.visible = was && age < 7;
+      if (!points.visible) return;
+      const drag = Math.exp(-2.2 * dt);
+      for (let i = 0, k = 0; i < N; i++, k += 3) {
+        if (pos[k + 1] <= floor) continue; // settled
+        vel[k] *= drag;
+        vel[k + 2] *= drag;
+        vel[k + 1] = Math.max(vel[k + 1] - 9 * dt, -1.3); // paper falls slowly
+        pos[k] += (vel[k] + Math.sin(age * 5 + i) * 0.5) * dt;
+        pos[k + 1] += vel[k + 1] * dt;
+        pos[k + 2] += (vel[k + 2] + Math.cos(age * 4 + i * 1.7) * 0.5) * dt;
+      }
+      geo.attributes.position.needsUpdate = true;
+    },
+  };
+}
