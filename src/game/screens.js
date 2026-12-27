@@ -38,14 +38,6 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   const focusLabel = (label) => [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === label)?.focus();
   const look = () => renderer.setLook({ jersey: settings.jersey, frame: settings.frame });
   const bikeLine = () => note(`${bike()[1]} bike: ${bike()[2]}`);
-  // redraw: the screen the row is on, drawn again with the new bike
-  const bikeRow = (redraw) => ['Bike', ...BIKES.map(([id, name]) => [name, () => {
-    settings.bike = id;
-    saveSettings();
-    renderer.setBike?.(id);
-    redraw();
-    focusLabel(name);
-  }, { current: bike()[0] === id }])];
 
   function main() {
     const { rank } = reputation();
@@ -59,7 +51,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ...(onTour ? [] : [tourButton]),
       ['More tracks', tracks],
       [['Rider', rider], ['How to ride', howTo], ['Settings', () => options()]],
-    ]);
+    ], true); // the rider stays in view beside the menu
   }
 
   const hearts = (lives) => '♥'.repeat(lives);
@@ -111,8 +103,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ...(perkName ? [`Perk: ${perkName}`] : []),
       ...(spec.mods.includes('wet') ? ['☂ Rain: less grip, brake earlier'] : []),
       ...(t.started ? ['You already started this leg: riding it again costs a life'] : []),
-      bikeLine(),
-    ], [[here ? 'Drop in' : `Ride ${spec.name}`, here ? start : loadLeg], bikeRow(() => tourScreen()), leave]);
+    ], [[here ? 'Drop in' : `Ride ${spec.name}`, here ? start : loadLeg], loadoutButton(() => tourScreen()), leave]);
   }
 
   function tracks() {
@@ -217,18 +208,38 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ...medalLine().map(note),
       ...(settings.assist && medalTimes(stage) ? [note('Landing help is on: no medals or top times')] : []),
       ...(livesFor(stage) ? [`Limited lives: ${livesFor(stage) === 1 ? 'one crash ends the run' : `${livesFor(stage)} crashes end the run`}`] : []),
-      bikeLine(),
-    // no row of locked buttons before the first perk is earned
-    ], [['Drop in', start], bikeRow(briefing), ...(totalStars() >= PERKS[0][2] ? [perkRow()] : []), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
+    ], [['Drop in', start], loadoutButton(briefing), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
   }
 
-  function perkRow() {
+  // a row of choices; picking one redraws the screen with the focus left on it
+  const choiceRow = (heading, choices, chosen, set, redraw) => [heading, ...choices.map(([id, label, locked]) => [label, () => {
+    set(id);
+    saveSettings();
+    redraw();
+    focusLabel(label);
+  }, { current: id === chosen, disabled: locked }])];
+
+  const loadoutButton = (leave) => [`Loadout: ${[bike()[1], stage.id !== 'tour' && perk()?.[1], crew()?.name].filter(Boolean).join(' · ')}`, () => loadout(leave)];
+
+  // bike, perk and crew in one place; a tour picks its perks at camp
+  function loadout(leave) {
+    const redraw = () => loadout(leave);
     const stars = totalStars();
-    const chosen = perk()?.[0];
-    return ['Perk for this run', ...[[undefined, 'None', 0], ...PERKS].map(([id, name, need, what]) => {
-      const label = stars >= need ? `${name}${what ? `: ${what}` : ''}` : `${name} · ★${need}`;
-      return [label, () => { settings.perk = id; saveSettings(); briefing(); focusLabel(label); }, { current: id === chosen, disabled: stars < need }];
-    })];
+    const c = crew();
+    const done = c ? crewRank(c.id) : 0;
+    const next = c?.need[done];
+    hud.menu('Loadout', [
+      bikeLine(),
+      note('Each bike keeps its own top times; a faster one has tighter medal times.'),
+      note(c ? `${c.name} ${'★'.repeat(done)}${'☆'.repeat(c.need.length - done)}: ${c.what.toLowerCase()}. ${c.goal}: ${next ? `${progress(c.id)}/${next} for the ${REWARDS[done]} colour` : `${progress(c.id)}, both colours earned`}` : 'Ride for a crew to get its bonus and earn its colours.'),
+    ], [
+      choiceRow('Bike', BIKES.map(([id, name]) => [id, name]), bike()[0], (id) => { settings.bike = id; renderer.setBike?.(id); }, redraw),
+      // no row of locked buttons before the first perk is earned
+      ...(stage.id !== 'tour' && stars >= PERKS[0][2] ? [choiceRow('Perk', [[undefined, 'None'], ...PERKS.map(([id, name, need, what]) => [id, stars >= need ? `${name}: ${what}` : `${name} · ★${need}`, stars < need])], perk()?.[0], (id) => { settings.perk = id; }, redraw)] : []),
+      choiceRow('Crew', [[undefined, 'Nobody'], ...CREWS.map((t) => [t.id, t.name])], c?.id, (id) => { settings.crew = id; }, redraw),
+      back('Back', leave),
+    ], true);
+    focusLabel(bike()[1]);
   }
 
   function style(focus = 0) {
@@ -263,30 +274,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ['Longest air', `${s.longestAir.toFixed(1)} s`],
       ['Best combo', `x${s.combo}`],
       ['Best jump', `${s.bestJump} points`],
-    ])], [[`Bike: ${bike()[1]}`, () => bikes()], [`Crew: ${crew()?.name ?? 'none'}`, () => crews()], ['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)]);
-  }
-
-  function bikes() {
-    hud.menu('Bikes', [bikeLine(), note('Each bike has its own top times. A faster bike has tighter medal times.')], [bikeRow(bikes), back('Back', rider)], true);
-    focusLabel(bike()[1]);
-  }
-
-  function crews() {
-    const rows = CREWS.map((c) => {
-      const done = crewRank(c.id);
-      const next = c.need[done];
-      return [`${c.name} ${'★'.repeat(done)}${'☆'.repeat(c.need.length - done)}`,
-        `${c.what}. ${c.goal}: ${next ? `${progress(c.id)}/${next} for the ${REWARDS[done]} colour` : `${progress(c.id)}, both colours earned`}`];
-    });
-    const ride = (label, id) => [label, () => {
-      settings.crew = id;
-      saveSettings();
-      crews();
-      focusLabel(label);
-    }, { current: crew()?.id === id }];
-    hud.menu('Crews', [note('Ride for one crew at a time. Switch whenever you like: each keeps its progress.'), statList(rows)],
-      [['Ride for', ride('Nobody', undefined), ...CREWS.map((c) => ride(c.name, c.id))], back('Back', rider)]);
-    focusLabel(crew()?.name ?? 'Nobody');
+    ])], [loadoutButton(rider), ['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)], true);
   }
 
   function achievements() {

@@ -118,7 +118,7 @@ const assert = require('assert');
       await at('Ridgefall');
       await visit(/^Career/, 'Career');
       await visit('More tracks', 'More tracks', () => visit('Free ride', 'Free ride', () => choose('Random number')));
-      await visit('Rider', 'Rider', async () => { await visit(/^Bike/, 'Bikes'); await visit(/^Crew/, 'Crews', () => choose('Ironroot')); await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
+      await visit('Rider', 'Rider', async () => { await visit(/^Loadout/, 'Loadout', () => choose('Ironroot')); await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
       await visit('How to ride', 'How to ride', () => visit('Trick book', 'Trick book'));
     });
     await step('pad: every setting', () => visit('Settings', 'Settings', async () => {
@@ -192,6 +192,7 @@ const assert = require('assert');
       await click('Tour'); await click('Start tour'); await at('Tour · leg 1 of 5');
       await load(() => offer(0).click());
       await dropIn(); assert.equal(await lives(), 5);
+      await press('Backspace'); assert.equal(await lives(), 5, 'one stray press costs nothing'); await riding('after one press');
       await press('Backspace'); assert.equal(await lives(), 4, 'restart costs a life'); await tick(120);
       await press('Escape'); await click('Quit to menu'); await click('Continue tour'); await dropIn();
       assert.equal(await lives(), 3, 'quitting does not give the leg back');
@@ -224,24 +225,24 @@ const assert = require('assert');
     });
     await step('tour: running out of lives ends it', async () => {
       await click('Start tour'); await load(() => offer(0).click()); await dropIn();
-      for (let i = 0; i < 4; i++) { await press('Backspace'); await tick(120); }
+      for (let i = 0; i < 4; i++) { await press('Backspace'); await press('Backspace'); await tick(120); }
       assert.equal(await lives(), 1);
-      await press('Backspace'); await at('Tour');
+      await press('Backspace'); await press('Backspace'); await at('Tour');
       assert.match(await p.locator('#hud .menu').textContent(), /Out of lives/);
       await click('Back'); await at('Ridgefall');
     });
     await step('bike: picked, kept and ridden', async () => {
-      await click('Rider'); await click('Bike: Enduro'); await click('Downhill');
+      await click('Rider'); await click(/^Loadout/); await click('Downhill');
       assert.equal(await p.evaluate(() => window.__look), 'downhill', 'the renderer shows the new bike');
       await load(() => p.evaluate(() => location.reload())); // the tour's page, so it opens the tour screen
-      await click('Back'); await click('Rider'); await click('Bike: Downhill'); await click('Back'); await click('Back');
+      await click('Back'); await click('Rider'); await click(/^Loadout: Downhill/); await click('Back'); await click('Back');
       await p.evaluate(() => { const set = __engine.setBike; __engine.setBike = (id) => { window.__bike = id; set(id); }; });
       await click(/^Drop in/); await tick(2);
       assert.equal(await p.evaluate(() => window.__bike), 'downhill');
       await press('Escape'); await click('Quit to menu');
     });
     await step('crew: picked, counted and rewarded', async () => {
-      await click('Rider'); await click(/^Crew/); await click('Ironroot'); await click('Back'); await click('Back');
+      await click('Rider'); await click(/^Loadout/); await click('Ironroot'); await click('Back'); await click('Back');
       await p.evaluate(() => localStorage.setItem('ridgefall.crews', '{"ironroot":1}'));
       await click(/^Drop in/); await tick(150); await finish();
       assert.match(await p.locator('#hud .menu').textContent(), /Ironroot: \+1 \(2\/12\) · New jersey colour: Ironroot/);

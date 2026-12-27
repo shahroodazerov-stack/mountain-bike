@@ -78,6 +78,7 @@ let shot, leavePhoto, snap = false; // photo mode camera, the way back, save thi
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let won = [], sinceAward = 0; // achievements earned this run
 let adrift = 0; // s spent off the trail or barely moving
+let asked = -Infinity; // when a tour restart was last asked for by key or pad
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
 let clip = null; // the video being recorded from a replay
 let target; // [medal, seconds] this run is paced against
@@ -486,7 +487,12 @@ function frame(now) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
     // not in the beat after the line, or the run just finished would never be saved
-    else if (a === 'restart' && mode !== 'menu' && mode !== 'finishing') start();
+    else if (a === 'restart' && mode !== 'menu' && mode !== 'finishing') {
+      // a tour life is too dear to lose to one stray key, so a ridden leg asks twice
+      const dear = stage.id === 'tour' && ['riding', 'paused', 'photo'].includes(mode) && tour.active()?.started;
+      if (!dear || performance.now() - asked < 3000) { asked = -Infinity; start(); }
+      else { asked = performance.now(); hud.toast(`${c.pad ? 'Hold Back' : 'Press Backspace'} again to restart the leg. It costs a life`); }
+    }
     else if (mode === 'replay') {
       if (a === 'pause' || a === 'back') endReplay();
       else if (a === 'confirm') reel.skip++;
