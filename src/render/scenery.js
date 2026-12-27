@@ -207,6 +207,14 @@ export function createScenery(engine, trail, night = false) {
       transformed.z += sin(uWind * 1.3 + phase * 1.7) * ${reach.toFixed(3)} * 0.6 * bend * bend;`);
   };
   group.userData.wind = wind;
+  // Foliage within this distance of the camera dissolves, so the rider stays visible; the renderer widens it after a crash.
+  const clear = { value: 3.5 };
+  group.userData.clear = clear;
+  const seeThrough = (s) => {
+    s.uniforms.uClear = clear;
+    s.fragmentShader = 'uniform float uClear;\n' + s.fragmentShader
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < uClear) discard;');
+  };
   // Keep the authored outward normals on back faces too.
   needles.onBeforeCompile = (s) => {
     sway(s, 10, 0.16);
@@ -218,9 +226,8 @@ export function createScenery(engine, trail, night = false) {
         vec4 h = fract(sin(vec4(dot(cell, vec2(12.9, 78.2))) + vec4(0.0, 12.9, 78.2, 91.1)) * 43758.5);
         float clump = mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.7, 0.76, 0.85), uSnow * 0.8 * smoothstep(0.5, 0.75, clump));`)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
-      // dissolve when the camera pushes into a tree, so the rider stays visible
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < 3.5) discard;');
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;');
+    seeThrough(s);
   };
   const tree = (o, it) => {
     o.position.set(it.x, ground(it.x, it.z) - 0.2, it.z);
@@ -254,8 +261,8 @@ export function createScenery(engine, trail, night = false) {
   leaves.onBeforeCompile = (s) => {
     sway(s, 10, 0.22);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if (length(vViewPosition) < 3.5) discard;');
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;');
+    seeThrough(s);
   };
   if (birches.length) batches(group, birches, birchGeometry(), leaves, crown, true, 430);
   batches(group, decor.filter((it) => !isBirch(it) && open(it)), foliageGeometry(5, 5), needles, crown, false, 430, green);
