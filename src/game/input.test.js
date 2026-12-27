@@ -68,3 +68,31 @@ test('rumble needs a pad in use, and surface feel never cuts off a landing', () 
   input.rumble(0, 0.1, 120, 100);
   assert.equal(played.length, 1);
 });
+
+test('keys are let go when their release cannot arrive', () => {
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [] }, configurable: true });
+  const on = {};
+  const input = createInput({ addEventListener: (type, f) => { on[type] = f; } });
+  const down = (code, extra) => on.keydown({ code, target: {}, preventDefault() {}, ...extra });
+  for (const lose of [() => on.blur(), () => on.contextmenu(), () => on.keyup({ code: 'MetaLeft' })]) {
+    down('KeyW');
+    assert.equal(input.poll().throttle, 1);
+    lose();
+    assert.equal(input.poll().throttle, 0);
+  }
+  down('KeyR', { metaKey: true });
+  assert.deepEqual(input.poll().actions, [], 'a browser reload is not a respawn');
+});
+
+test('the A press that closes a menu does not hop', () => {
+  let a = 1;
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [{ mapping: 'standard', axes: [0, 0], buttons: [{ value: a }] }] }, configurable: true });
+  const input = createInput({ addEventListener() {} });
+  const c = input.poll(true);
+  assert.deepEqual([c.jump, c.actions], [false, ['confirm']]);
+  assert.equal(input.poll().jump, false, 'still held after the menu closed');
+  a = 0;
+  input.poll();
+  a = 1;
+  assert.equal(input.poll().jump, true);
+});
