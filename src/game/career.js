@@ -62,6 +62,19 @@ export const PERKS = [
 // the chosen perk, or null when none is picked or its stars are gone
 export const perk = () => PERKS.find(([id, , need]) => id === settings.perk && totalStars() >= need) ?? null;
 
+// Gold medal time per stage, in seconds; silver and bronze allow 9% and 20% more.
+const GOLD = [76, 79, 78, 100, 104, 103, 126, 129, 128, 158, 169, 188];
+export const MEDALS = ['Gold', 'Silver', 'Bronze'];
+// [gold, silver, bronze] in whole seconds, or null off the career
+export const medalTimes = (stage) => {
+  const gold = GOLD[STAGES.indexOf(stage)];
+  return gold ? [gold, Math.round(gold * 1.09), Math.round(gold * 1.2)] : null;
+};
+// the medal a finish in `time` earns, or null
+export const medal = (stage, time) => MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null;
+// the quickest finish, which need not be the best-scoring run kept in `best`
+export const fastest = (stage) => load(`fastest.${stage.key}`, best(stage)?.time ?? null);
+
 // What the stars earned between `before` and `after` opened up, for the results screen.
 export function unlocks(before, after) {
   const crossed = (need) => before < need && need <= after;
@@ -103,6 +116,7 @@ export function award(stage, run) {
 
 // Keeps the higher score. Returns true for a new best.
 export function record(stage, result) {
+  save(`fastest.${stage.key}`, Math.min(result.time, fastest(stage) ?? Infinity));
   const old = best(stage);
   if (old && old.score >= result.score) return false;
   save(`best.${stage.key}`, result);

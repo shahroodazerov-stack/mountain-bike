@@ -1,7 +1,7 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
-import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats } from './career.js';
+import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest } from './career.js';
 import { controlsTable, goalList, slider, toggle } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -46,11 +46,18 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ...REGIONS.map(([name, need], r) => [
         stars >= need ? name : `${name} · needs ★${need}`,
         ...STAGES.filter((s) => s.region === r).map((s) => [
-          `${s.name} ${starLine(s)}${s.lives ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) },
+          `${s.name} ${starLine(s)}${s.lives ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}${medal(s, fastest(s)) ? ` · ${medal(s, fastest(s))}` : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) },
         ]),
       ]),
       back('Back', main),
     ]);
+  }
+
+  function medalLine() {
+    const times = medalTimes(stage);
+    if (!times) return []; // the daily track has no medals
+    const won = medal(stage, fastest(stage));
+    return [`${times.map((t, i) => `${MEDALS[i]} ${clock(t)}`).join(' · ')}${won ? ` · yours: ${won}` : ''}`];
   }
 
   function briefing(focus) {
@@ -62,6 +69,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ...(stage.wet ? ['☂ Rain: less grip, brake earlier'] : []),
       goals(stage),
       b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet',
+      ...medalLine(),
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
     ], [['Drop in', start], perkRow(), back('Back', stage.region < 0 ? main : career)]);
     if (focus !== undefined) document.querySelectorAll('#hud .row button')[focus]?.focus();
