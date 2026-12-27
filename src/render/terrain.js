@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { underWall } from './features.js';
 import { biomeOf } from './biome.js';
 
 const ASSETS = import.meta.env.BASE_URL + 'assets/';
@@ -170,6 +171,7 @@ export function createTerrain(engine, trail, anisotropy) {
   const mat = groundMaterial(anisotropy, biomeOf(engine), engine.wet);
   const clamp = THREE.MathUtils.clamp;
   let farIndex;
+  const hidden = underWall(engine);
   for (let cx = x0; cx < x1; cx += CHUNK) for (let cz = z0; cz < z1; cz += CHUNK) {
     let near = false;
     for (let z = cz; z <= cz + CHUNK; z += 8) {
@@ -187,7 +189,7 @@ export function createTerrain(engine, trail, anisotropy) {
       const rx = p.getX(i), rz = p.getZ(i), e = 0.4;
       const x = clamp(rx, cx, cx + CHUNK), z = clamp(rz, cz, cz + CHUNK);
       const skirt = Math.abs(rx - x) + Math.abs(rz - z) > 0.01;
-      p.setXYZ(i, x, engine.height(x, z) - (skirt ? 1.5 : 0), z);
+      p.setXYZ(i, x, engine.height(x, z) - (skirt ? 1.5 : hidden(x, z) ? 0.3 : 0), z);
       // Normals from the height function, so chunk edges have no seams.
       const nx = engine.height(x - e, z) - engine.height(x + e, z);
       const nz = engine.height(x, z - e) - engine.height(x, z + e);
