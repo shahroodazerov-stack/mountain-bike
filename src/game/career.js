@@ -81,8 +81,8 @@ export const medalTimes = (stage) => {
   const gold = GOLD[STAGES.indexOf(stage)];
   return gold ? [gold, Math.round(gold * 1.09), Math.round(gold * 1.2)] : null;
 };
-// the medal a finish in `time` earns, or null
-export const medal = (stage, time) => MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null;
+// the medal a finish in `time` earns, or null (also when there is no finish yet)
+export const medal = (stage, time) => (time == null ? null : MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null);
 // the quickest finish, which need not be the best-scoring run kept in `best`
 export const fastest = (stage) => load(`fastest.${stage.key}`, best(stage)?.time ?? null);
 
