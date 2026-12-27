@@ -19,5 +19,5 @@ export const drop = (prefix) => {
 const weak = globalThis.matchMedia?.('(pointer: coarse)').matches;
 // camera shake starts off for players who ask their system for less motion
 const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-export const settings = { music: 0.8, sfx: 0.8, mph: false, hints: true, shake: !calm, quality: weak ? 'low' : 'high', ...load('settings', {}) };
+export const settings = { music: 0.8, sfx: 0.8, mph: false, hints: true, large: false, shake: !calm, quality: weak ? 'low' : 'high', ...load('settings', {}) };
 export const saveSettings = () => save('settings', settings);

@@ -20,7 +20,7 @@ const fill = (keys) => keys.replace(/\{(\w+)\}/g, (_, id) => (coarse ? TOUCH_NAM
 // Practice track lessons, one at a time: [name, keyboard, gamepad, passed by this landing or stunt]
 const landed = (word) => (e) => e.type === 'land' && word.test(e.label);
 const LESSONS = [
-  ['Grabs', 'Hop off a lip, hold {grab1}, {grab2} or {grab3}, let go before you land', 'Hop off a lip, hold X, Y or B, let go before you land', landed(/Tabletop|No-Footer|No-Hander/)],
+  ['Grabs', 'Hop off a lip, hold {grab1}, {grab2}, {grab3}, {grab5} or {grab6}, let go before you land', 'Hop off a lip, hold X, Y or B, or flick the right stick, let go before you land', landed(/Tabletop|No-Footer|No-Hander|Superman|X-up/)],
   ['Whip', 'In the air, hold {grab4} while steering to one side, let go before you land', 'In the air, hold RB while steering to one side, let go before you land', landed(/Whip/)],
   ['Pumps', 'Tap {hop} just before your wheels touch down', 'Tap A just before your wheels touch down', landed(/Pump/)],
   ['Spins', 'In the air, hold {left} or {right} for a full turn, then let go', 'In the air, hold the left stick sideways for a full turn, then let go', landed(/Spin/)],

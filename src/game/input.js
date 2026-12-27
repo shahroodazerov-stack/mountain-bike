@@ -64,6 +64,10 @@ export function createInput(target = window) {
       }
       for (const [i, name] of Object.entries(PAD_ACTIONS)) if (b[i] > 0.5 && !(padWas[i] > 0.5)) queued.push(name);
       padWas = b;
+      // the right stick is two more grab buttons
+      const flick = pad?.axes[3] ?? 0;
+      b[20] = flick < -0.6 ? 1 : 0;
+      b[21] = flick > 0.6 ? 1 : 0;
       // holding Back restarts the run, as Backspace does
       if (!(b[8] > 0.5)) backAt = 0;
       else if (!backAt) backAt = performance.now();
@@ -74,7 +78,7 @@ export function createInput(target = window) {
         throttle: clamp((down('pedal') ? 1 : 0) + (b[7] ?? 0)),
         brake: clamp((down('brake') ? 1 : 0) + (b[6] ?? 0)),
         jump: down('hop') || b[0] > 0.5,
-        grab: [['grab1', 2], ['grab2', 3], ['grab3', 1], ['grab4', 5]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
+        grab: [['grab1', 2], ['grab2', 3], ['grab3', 1], ['grab4', 5], ['grab5', 20], ['grab6', 21]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
         actions: queued,
         pad: padded,
       };

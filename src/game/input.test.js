@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInput } from './input.js';
+import { GRABS } from './tricks.js';
 
 test('prompts follow whichever of pad or keyboard was used last', () => {
   let pad = null;
@@ -20,4 +21,15 @@ test('prompts follow whichever of pad or keyboard was used last', () => {
   input.poll();
   pad = null;
   assert.equal(input.poll().pad, false, 'unplugged');
+});
+
+test('flicking the right stick holds Superman or X-up', () => {
+  let flick = 0;
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [{ mapping: 'standard', axes: [0, 0, 0, flick], buttons: [] }] }, configurable: true });
+  const input = createInput({ addEventListener() {} });
+  assert.equal(GRABS[input.poll().grab], undefined);
+  flick = -1;
+  assert.equal(GRABS[input.poll().grab], 'Superman');
+  flick = 1;
+  assert.equal(GRABS[input.poll().grab], 'X-up');
 });

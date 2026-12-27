@@ -6,14 +6,14 @@ import { controlsTable, goalList, slider, toggle, speedText, copies } from './hu
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
-const key = (...ids) => ids.map((id) => keyName(bound(id))).join(' ');
+const key = (...ids) => ids.map((id) => keyName(bound(id))).filter(Boolean).join(' ');
 const controls = () => controlsTable([
   ['Pedal', key('pedal'), 'RT'],
   ['Brake, turn tighter', key('brake'), 'LT'],
   ['Steer, spin in the air', key('left', 'right'), 'Left stick'],
   ['Tuck, manual, flip', key('tuck', 'manual'), 'Left stick'],
   ['Hop; tap at touchdown to pump', key('hop'), 'A'],
-  ['Grab or whip (let go before landing)', key('grab1', 'grab2', 'grab3', 'grab4'), 'X Y B RB'],
+  ['Grab or whip (let go before landing)', key('grab1', 'grab2', 'grab3', 'grab4', 'grab5', 'grab6'), 'X Y B RB, right stick ↑↓'],
   ['Helmet camera on and off', key('camera'), 'LB'],
   ['Respawn', 'R', 'Back'],
   ['Restart run', 'Backspace', 'Hold Back'],
@@ -204,7 +204,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
         ['Backflip', how('Stick↓', 'manual'), '1000 a turn', book.Backflip ?? 0],
         ['Frontflip', how('Stick↑', 'tuck'), '1000 a turn', book.Frontflip ?? 0],
         ['Spin', how('Stick←→', 'left', 'right'), '500 a full turn', spins],
-        ...GRABS.map((name, i) => [name, how(['X', 'Y', 'B', 'RB'][i], `grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
+        ...GRABS.map((name, i) => [name, how(['X', 'Y', 'B', 'RB', 'R-stick↑', 'R-stick↓'][i], `grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
         ['Pump', how('A', 'hop'), '150, tap at touchdown', book.Pump ?? 0],
       ], 'Tricks', ['Trick', input.padded ? 'Pad' : 'Keys', 'Points', 'Landed']),
       'Do flips, spins and grabs in the air. Let go of a grab before you land.',
@@ -226,6 +226,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       slider('Effects volume', settings.sfx, change('sfx')),
       toggle('Show speed in mph', settings.mph, change('mph')),
       toggle('Show riding hints', settings.hints, change('hints')),
+      toggle('Large text', settings.large, (on) => { change('large')(on); hud.textSize(on); }),
       toggle('Camera shake', settings.shake, (on) => { change('shake')(on); renderer.setShake?.(on); }),
       toggle('Low graphics, for slow computers', settings.quality === 'low', (low) => {
         settings.quality = low ? 'low' : 'high';
