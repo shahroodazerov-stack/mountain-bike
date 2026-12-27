@@ -1,4 +1,5 @@
 import { ACTIONS as BINDABLE, bound } from './binds.js';
+import { settings } from './store.js';
 
 // Keyboard + standard-mapping gamepad. poll() returns held axes and newly pressed actions.
 const ACTIONS = {
@@ -6,11 +7,10 @@ const ACTIONS = {
 };
 const PAD_ACTIONS = { 4: 'camera', 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 1: 'back' };
 
-// Gamepad rumble where the browser supports it.
-export function rumble(strength, ms) {
-  const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.vibrationActuator);
-  pad?.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength })?.catch(() => {});
-}
+// Sticks and triggers rarely rest at exactly zero or reach exactly one: cut both ends.
+const axis = (v, low, high = 0.95) => Math.sign(v) * Math.min(Math.max(Math.abs(v) - low, 0) / (high - low), 1);
+// steering is finer near the middle of the stick and still reaches full lock
+const curve = (v) => Math.sign(v) * Math.abs(v) ** 1.6;
 
 export function createInput(target = window) {
   const keys = new Set();
@@ -18,6 +18,7 @@ export function createInput(target = window) {
   let padWas = [];
   let backAt = 0; // when the pad's Back button went down
   let capture = null; // waiting for a key to bind
+  let busy = 0; // surface rumble waits until then
   let padded = false; // the gamepad was used more recently than the keyboard
   target.addEventListener('keydown', (e) => {
     padded = false;
@@ -44,12 +45,20 @@ export function createInput(target = window) {
   const down = (id) => keys.has(bound(id));
   // arrow keys also steer unless the rider gave them another job
   const arrow = (code) => keys.has(code) && !BINDABLE.some(([id]) => bound(id) === code);
-  const dead = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
   const clamp = (v) => Math.max(-1, Math.min(1, v));
 
   return {
     capture(take) { capture = take; },
     get padded() { return padded; }, // prompts name pad buttons when true, keys when not
+    // Where the browser supports it. strong is the heavy low motor, weak the light buzzy one.
+    // An event (no `every`) always plays; surface feel passes `every` ms and waits its turn.
+    rumble(strong, weak, ms, every) {
+      const now = performance.now();
+      if (!padded || !settings.rumble || (every && now < busy)) return;
+      busy = now + (every || ms);
+      const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.vibrationActuator);
+      pad?.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {});
+    },
     poll() {
       const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.mapping === 'standard');
       const b = pad ? pad.buttons.map((x) => x.value) : [];
@@ -73,10 +82,10 @@ export function createInput(target = window) {
       else if (!backAt) backAt = performance.now();
       else if (performance.now() - backAt > 700) { queued.push('restart'); backAt = Infinity; }
       const out = {
-        steer: clamp((down('right') || arrow('ArrowRight') ? 1 : 0) - (down('left') || arrow('ArrowLeft') ? 1 : 0) + dead(pad?.axes[0] ?? 0)),
-        lean: clamp((down('tuck') ? 1 : 0) - (down('manual') ? 1 : 0) - dead(pad?.axes[1] ?? 0)), // +1 = weight forward
-        throttle: clamp((down('pedal') ? 1 : 0) + (b[7] ?? 0)),
-        brake: clamp((down('brake') ? 1 : 0) + (b[6] ?? 0)),
+        steer: clamp((down('right') || arrow('ArrowRight') ? 1 : 0) - (down('left') || arrow('ArrowLeft') ? 1 : 0) + curve(axis(pad?.axes[0] ?? 0, 0.12))),
+        lean: clamp((down('tuck') ? 1 : 0) - (down('manual') ? 1 : 0) - axis(pad?.axes[1] ?? 0, 0.2, 0.9)), // +1 = weight forward
+        throttle: clamp((down('pedal') ? 1 : 0) + axis(b[7] ?? 0, 0.05)),
+        brake: clamp((down('brake') ? 1 : 0) + axis(b[6] ?? 0, 0.05)),
         jump: down('hop') || b[0] > 0.5,
         grab: [['grab1', 2], ['grab2', 3], ['grab3', 1], ['grab4', 5], ['grab5', 20], ['grab6', 21]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
         actions: queued,

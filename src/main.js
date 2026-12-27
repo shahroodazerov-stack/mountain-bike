@@ -2,7 +2,7 @@
 import { DefaultLoadingManager } from 'three';
 import { createEngine } from './engine.js';
 import { createRenderer } from './render/index.js';
-import { createInput, rumble } from './game/input.js';
+import { createInput } from './game/input.js';
 import { newRun, sponsor, clock, BONUS_POINTS } from './game/goals.js';
 import { sample, replay } from './game/ghost.js';
 import { createTricks, GRABS } from './game/tricks.js';
@@ -148,7 +148,7 @@ function fall(message) {
   run.crashes++;
   tricks.bail();
   audio.crash();
-  rumble(1, 500);
+  input.rumble(1, 1, 500); // both motors, long
   // said once a run, where a rider who wants to start over will be looking
   hud.toast(run.crashes === 1 ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
   if (!stage.lives || --lives > 0) return;
@@ -352,7 +352,8 @@ function ride(c, dt) {
   } else if (e?.type === 'land') {
     audio.land(e.points);
     if (e.sketchy) audio.wobble();
-    rumble(e.sketchy ? 1 : e.clean ? 0.7 : 0.4, e.sketchy ? 300 : 120);
+    // clean: a light tick; heavy: a thump; only just saved: a long hard shudder
+    input.rumble(...(e.sketchy ? [0.8, 0.5, 320] : e.clean ? [0, 0.6, 80] : [0.55, 0.2, 160]));
     if (e.points > 100 || e.sketchy) hud.toast(`${e.clean ? 'Clean! ' : e.sketchy ? 'Sketchy! ' : ''}${e.label}  +${e.points}${e.repeat ? '  (repeat)' : ''}`);
     run.tricks.push(e.label);
     passed(e);
@@ -465,6 +466,12 @@ function frame(now) {
 
   const s = engine.state();
   if (mode === 'riding') checkGoals();
+  if (mode === 'riding' && !s.airborne && !s.crashed && s.speed > 3) {
+    const v = Math.min(s.speed / 25, 1);
+    if (s.surface === 'wood') input.rumble(0, 0.5 * v, 35, Math.max(70, 900 / s.speed)); // plank knocks
+    else if (s.surface === 'grass') input.rumble(0.3 * v, 0.1 * v, 120, 100); // soft, heavy ground
+    else input.rumble(0, 0.12 * v, 120, 100); // a faint dirt buzz
+  }
   let rival = null;
   if (mode === 'riding' || mode === 'countdown') {
     rival = replay(ghost, time);

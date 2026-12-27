@@ -33,3 +33,38 @@ test('flicking the right stick holds Superman or X-up', () => {
   flick = 1;
   assert.equal(GRABS[input.poll().grab], 'X-up');
 });
+
+test('sticks and triggers rest at zero and reach full', () => {
+  let axes = [0, 0];
+  let trigger = 0;
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [{ mapping: 'standard', axes, buttons: Array.from({ length: 16 }, (_, i) => ({ value: i === 7 ? trigger : 0 })) }] }, configurable: true });
+  const input = createInput({ addEventListener() {} });
+  axes = [0.1, -0.18];
+  trigger = 0.04;
+  let c = input.poll();
+  assert.deepEqual([c.steer, c.lean, c.throttle], [0, 0, 0], 'drift is ignored');
+  axes = [-0.96, 0.92];
+  trigger = 0.97;
+  c = input.poll();
+  assert.deepEqual([c.steer, c.lean, c.throttle], [-1, -1, 1]);
+  axes = [0.5, 0];
+  trigger = 0.5;
+  c = input.poll();
+  assert.ok(c.steer > 0.2 && c.steer < 0.4, 'half stick steers gently');
+  assert.ok(c.throttle > 0.4 && c.throttle < 0.6);
+});
+
+test('rumble needs a pad in use, and surface feel never cuts off a landing', () => {
+  const played = [];
+  let held = 0;
+  Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [{ mapping: 'standard', axes: [0, 0], buttons: [{ value: held }], vibrationActuator: { playEffect: (_, e) => { played.push(e); } } }] }, configurable: true });
+  const input = createInput({ addEventListener() {} });
+  input.poll();
+  input.rumble(1, 1, 500);
+  assert.equal(played.length, 0, 'plugged in but untouched');
+  held = 1;
+  input.poll();
+  input.rumble(1, 1, 500);
+  input.rumble(0, 0.1, 120, 100);
+  assert.equal(played.length, 1);
+});
