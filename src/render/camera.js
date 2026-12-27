@@ -61,7 +61,9 @@ export function createChaseCamera(engine) {
       else dir.lerp(fwd, 1 - Math.exp(-4 * dt)).normalize();
       // Speed feel: the faster you go, the closer and lower the camera and the wider the lens.
       const rush = Math.min(s.speed / 22, 1); // keeps building up to 80 km/h
-      want.fromArray(s.pos).addScaledVector(dir, -4.2 + rush).addScaledVector(UP, 2.05 - rush * 0.5);
+      // A phone held upright: further back and higher, or the rider hides the trail ahead.
+      const tall = Math.max(0, 1 - camera.aspect);
+      want.fromArray(s.pos).addScaledVector(dir, -4.2 + rush - tall * 2).addScaledVector(UP, 2.05 - rush * 0.5 + tall * 2.4);
       // Lead by most of the follow lag below (speed / 9 metres), or the rider would shrink into the distance.
       want.x += s.vel[0] * 0.08;
       want.z += s.vel[2] * 0.08;
@@ -121,7 +123,7 @@ export function createChaseCamera(engine) {
       const bank = s.airborne || s.crashed ? 0 : THREE.MathUtils.clamp(right.y, -0.7, 0.7) * 0.22;
       roll += (bank - roll) * (1 - Math.exp(-4 * dt));
       camera.rotateZ(roll);
-      const fov = 58 + rush * 24;
+      const fov = 58 + rush * 24 + tall * 14;
       camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt));
       camera.updateProjectionMatrix();
     },
