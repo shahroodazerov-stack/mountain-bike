@@ -15,7 +15,7 @@ import { biomeOf } from './biome.js';
 import { createLift } from './lift.js';
 import { createBoss } from './boss.js';
 import { createProps } from './props.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createContacts, createSkids, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
 
 // The grade rides on three's custom tone mapping, so it costs no extra pass and shows in saved photos.
 const TONE_CHUNK = THREE.ShaderChunk.tonemapping_pars_fragment;
@@ -49,9 +49,11 @@ export function createRenderer(canvas, engine, colours) {
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
   scene.add(terrain);
   scene.add(createFeatures(engine, gl.capabilities.getMaxAnisotropy()));
-  const scenery = createScenery(engine, trail, colours?.night);
+  const contacts = createContacts(engine, colours?.night);
+  scene.add(contacts.object);
+  const scenery = createScenery(engine, trail, colours?.night, contacts);
   scene.add(scenery);
-  const props = createProps(engine, trail, engine.style, colours?.night);
+  const props = createProps(engine, trail, engine.style, colours?.night, contacts);
   scene.add(props);
 
   const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
