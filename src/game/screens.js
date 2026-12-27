@@ -1,7 +1,7 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
-import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, medalWon, fastest, BIKES, bike, bikeOf, STYLES, FREE_LENGTHS, freeStage, streak, champion, hardOn, livesFor } from './career.js';
+import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, weeklyStage, DATED, stats, MEDALS, medalTimes, medal, medalWon, fastest, BIKES, bike, bikeOf, STYLES, FREE_LENGTHS, freeStage, streak, champion, hardOn, livesFor } from './career.js';
 import { ACHIEVEMENTS, earned } from './achievements.js';
 import { controlsTable, goalList, slider, toggle, speedText, copies, note, statList } from './hud.js';
 import { settings, saveSettings } from './store.js';
@@ -28,8 +28,8 @@ const controls = () => controlsTable([
 export function createScreens({ hud, audio, input, stage, start, renderer, setAssist }) {
   const goals = (s, won = []) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i), won.includes(label)]));
   const go = (id) => {
-    // the daily track changes at midnight UTC, so a page left open must load the new one
-    if (id === stage.id && (id !== 'daily' || stage.key === dailyStage().key)) briefing();
+    // dated tracks change at midnight UTC, so a page left open must load the new one
+    if (id === stage.id && (!DATED[id] || stage.key === DATED[id]().key)) briefing();
     else location.search = `?stage=${id}`;
   };
   const back = (label, to) => [label, to, { back: true }];
@@ -107,7 +107,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   }
 
   function tracks() {
-    hud.menu('More tracks', [note('A new track every day, your own by seed, or a place to learn tricks')], [
+    hud.menu('More tracks', [note('A challenge every week, a new track every day, your own by seed, or a place to learn tricks')], [
+      [`Weekly challenge ${starLine(weeklyStage())}`, () => go('weekly')],
       [`Daily track ${starLine(dailyStage())}`, () => go('daily')],
       ['Free ride', () => freeRide()],
       ['Practice track', () => go('practice')],
@@ -198,7 +199,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     const b = best(stage);
     const free = stage.id === 'free';
     const practice = stage.id === 'practice';
-    const place = free ? 'Free ride' : practice ? 'Flips, spins, grabs, whip, pumps and wall rides' : stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
+    const place = free ? 'Free ride' : practice ? 'Flips, spins, grabs, whip, pumps and wall rides' : stage.region < 0 ? `New every ${stage.id === 'weekly' ? 'Monday' : 'day'}` : REGIONS[stage.region][0];
     hud.menu(stage.name, [
       note(`${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}${hardOn(stage) ? ' · Hard mode' : ''}`),
       ...(stage.boss ? ['⚑ Ends on the boss jump: keep your speed up'] : []),

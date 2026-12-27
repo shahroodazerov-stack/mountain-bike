@@ -274,6 +274,12 @@ const assert = require('assert');
       await load(() => p.evaluate(() => location.reload()));
       await at('Tour'); await click('Start tour'); await at('Tour · leg 1 of 5');
     });
+    await step('weekly: briefing, ride, copy result, loadout and back', async () => {
+      await load(() => p.goto(new URL('?stage=weekly', p.url()).href));
+      await at('Weekly challenge'); await click(/^Loadout/); await click('Back'); await at('Weekly challenge');
+      await dropIn(); assert.equal(await lives(), 5); await finish();
+      await p.locator('#hud .menu').getByRole('button', { name: 'Copy result' }).waitFor();
+    });
   } catch (error) {
     errs.push(error.message);
   }

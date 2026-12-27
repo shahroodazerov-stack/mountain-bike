@@ -37,6 +37,18 @@ export function dailyStage(day = Math.floor(Date.now() / 864e5)) {
   return { id: 'daily', key: `day${day}`, seed: day, length: 1800, name: 'Daily track', goals: [g.points(15000), g.clean, g.combo(3)], lives: 0, night: day % 4 === 0, wet: day % 5 === 0, region: -1 };
 }
 
+// A harder track that changes each Monday (UTC): long, a boss jump, five lives and three goals of its own.
+// ponytail: no time goal, a new track has no tested time; add one if the engine can rate a seed
+const WEEKLY = [g.points(40000), g.combo(4), g.clean, g.closeCalls(8), g.flip, g.spin, g.grabFlip, g.pumps(4), g.manual(2), g.speed(80)];
+export function weeklyStage(week = Math.floor((Date.now() / 864e5 + 3) / 7)) { // day 0 was a Thursday
+  return {
+    id: 'weekly', key: `week${week}`, seed: 500000 + week, style: week % 3, length: 3000, name: 'Weekly challenge',
+    goals: [0, 3, 7].map((i) => WEEKLY[(week + i) % WEEKLY.length]), lives: 5, night: week % 4 === 1, wet: week % 5 === 2, boss: true, region: -1,
+  };
+}
+// the tracks that change with the date, so a page left open knows when its own is over
+export const DATED = { daily: dailyStage, weekly: weeklyStage };
+
 // Days in a row with a finished daily track. `day` is the number the track is seeded with.
 const keptStreak = () => {
   const s = load('streak');

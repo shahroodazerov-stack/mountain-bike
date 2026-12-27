@@ -49,6 +49,7 @@ Touch screens get on-screen buttons.
   one more life. Riding a leg again (restart, quit, reload) costs a life, so there is no free retry. Tour
   legs count toward your lifetime records and achievements, not toward stars, medals or ghosts. Your best
   tour is kept.
+- **Weekly challenge**: a long track with a boss jump, five lives and three goals, new each Monday (UTC).
 - **Daily track**: a new track each UTC day, with a day streak and a result you can copy and share.
 - **Free ride**: pick a track number, style and length. The same three always make the same track, so the
   link can be shared.
@@ -66,7 +67,7 @@ Touch screens get on-screen buttons.
 - **Music**: made in the browser, a different tune in each region. Going flat out adds a driving bass, and a
   combo brings in the lead and more drums.
 
-URLs load a mode directly: `?stage=1` to `?stage=12`, `?stage=daily`, `?stage=practice`,
+URLs load a mode directly: `?stage=1` to `?stage=12`, `?stage=daily`, `?stage=weekly`, `?stage=practice`,
 `?free=SEED.STYLE.LENGTH` (style 0 to 2, length 1200, 2000 or 3000).
 
 ## Settings
