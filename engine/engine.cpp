@@ -44,6 +44,11 @@ Style st = STYLES[0];
 double bossAt;  // s of the boss jump, 0 when the course has none
 int wet, perk;  // perk: 1 tyres (grip), 2 armour (harder to crash), 3 spin (faster air rotation)
 int assist;     // forgiving landings
+int bike;       // 0 enduro (all-round), 1 downhill (planted and fast), 2 hardtail (lively)
+struct Frame { double grip, drag, pedal, spin, tough, pump, hop, rough; };
+const Frame FRAMES[3] = {{1, 1, 4.5, 1, 1, 2, 1, 1.8},
+                         {1.12, 0.9, 4.0, 0.88, 1.15, 2, 1, 1.3},
+                         {0.94, 1.04, 5.3, 1.15, 0.88, 2.6, 1.08, 2.4}};
 enum { KICKER, TABLE, GAP };
 struct Jump { double s, h; int type; } jumps[JUMPS];
 struct Drop { double s, h; } drops[DROPS];
@@ -242,7 +247,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
 
     double fx = -sin(b.yaw), fz = -cos(b.yaw);
     double v = sqrt_(b.vx * b.vx + b.vz * b.vz);
-    double grip = (rough > 0 ? 6 : 11) * (1 - 0.35 * brake);
+    const Frame& f = FRAMES[bike];
+    double grip = (rough > 0 ? 6 : 11) * (1 - 0.35 * brake) * f.grip;
     if (wet) grip *= surfaceAt(-b.z, b.x - centre(-b.z)) == 2 ? 0.6 : 0.75;
     if (perk == 1) grip *= 1.2;
 
@@ -262,17 +268,17 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       dir += clamp(err, -maxTurn, maxTurn);
       double along = b.vx * fx + b.vz * fz;
       double accel = 0;
-      if (along >= -0.5 && throttle > 0 && v < 13) accel += throttle * 4.5 * (1 - v / 13);
+      if (along >= -0.5 && throttle > 0 && v < 13) accel += throttle * f.pedal * (1 - v / 13);
       double air = lean > 0 ? 0.004 - 0.0018 * lean : 0.004;  // weight forward tucks
-      double drag = air * v * v + (rough > 0 ? 1.8 : 0.12) + brake * (wet ? 6.5 : 9) + fabs_(err) * 3;
+      double drag = air * f.drag * v * v + (rough > 0 ? f.rough : 0.12) + brake * (wet ? 6.5 : 9) + fabs_(err) * 3;
       double nv = v + (accel - drag) * dt;
       if (nv < 0) nv = 0;
       b.vx = -sin(dir) * nv;
       b.vz = -cos(dir) * nv;
       v = nv;
     } else if (throttle > 0) {
-      b.vx += fx * throttle * 4.5 * dt;
-      b.vz += fz * throttle * 4.5 * dt;
+      b.vx += fx * throttle * f.pedal * dt;
+      b.vz += fz * throttle * f.pedal * dt;
     }
 
     // lean into the turn, on top of the camber of berms and walls
@@ -281,7 +287,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
 
     // hold jump to crouch, release to hop
     if (jump) b.charge = clamp(b.charge + dt * 2.5, 0, 1);
-    double hop = !jump && b.jumpHeld ? 2 + 2 * b.charge : 0;
+    double hop = !jump && b.jumpHeld ? (2 + 2 * b.charge) * f.hop : 0;
     if (!jump) b.charge = 0;
 
     double nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
@@ -313,7 +319,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     if (jump && !b.jumpHeld && b.airTime > 0.3) b.tapAge = 0;
     // released a moment after the lip: still counts as a hop
     if (!jump && b.jumpHeld && b.airTime < 0.15 && !b.crashed) {
-      b.vy += 2 + 2 * b.charge;
+      b.vy += (2 + 2 * b.charge) * FRAMES[bike].hop;
       b.charge = 0;
     }
     b.vy -= (G + 0.002 * b.vy * fabs_(b.vy)) * dt;
@@ -326,7 +332,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     // same for lean, so tucking off a lip does not flip
     if (lean == 0) b.leanHeld = 0;
     if (b.leanHeld) lean = 0;
-    double quick = perk == 3 ? 1.25 : 1;
+    double quick = (perk == 3 ? 1.25 : 1) * FRAMES[bike].spin;
     double dyaw = -steer * 5.5 * quick * dt, dp = -lean * 4.2 * quick * dt;
     b.yaw += dyaw;
     b.airYaw += dyaw;
@@ -355,14 +361,14 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       b.y = ground;
       b.vy = gx * b.vx + gz * b.vz;
       b.air = 0;
-      double tough = (perk == 2 ? 1.25 : 1) * (assist ? 1.5 : 1);
+      double tough = (perk == 2 ? 1.25 : 1) * (assist ? 1.5 : 1) * FRAMES[bike].tough;
       if (b.airTime > 0.2 && (impact > 12 * tough || pitchErr > 0.75 * tough || yawErr > 0.9 * tough)) crash();
       else {
         double keep = 1 - 0.15 * clamp(pitchErr + yawErr, 0, 1);
         // tap jump just before a tidy touchdown to pump out of it
         if (b.tapAge < 0.25 && pitchErr < 0.3 && yawErr < 0.35 && !b.crashed) {
           double v = sqrt_(b.vx * b.vx + b.vz * b.vz) + 1e-9;
-          keep *= 1 + 2.0 / v;
+          keep *= 1 + FRAMES[bike].pump / v;
           b.pumps++;
         }
         // ridden out, but only just: costs more speed
@@ -408,6 +414,7 @@ void addObstacle(double s, double side, double r, int type) {
 }  // namespace
 
 EXPORT("setPerk") void setPerk(int p) { perk = p; }
+EXPORT("setBike") void setBike(int i) { bike = i >= 0 && i < 3 ? i : 0; }
 EXPORT("setAssist") void setAssist(int on) { assist = on; }
 EXPORT("init") void init(unsigned seed, int style, double length, int boss, int rain) {
   rng = seed * 2654435761u + 1;
