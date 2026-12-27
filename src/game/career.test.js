@@ -129,4 +129,7 @@ test('finishing The Ridgefall opens hard mode, which has its own medal times', a
   assert.deepEqual(medalTimes(STAGES[0]), [76, 83, 91]);
   assert.equal(fastest(STAGES[0]), 71, 'a hard run counts in normal mode too');
   assert.ok(PAINT.jersey.some(([name, , , crown]) => name === 'Champion' && crown));
+  settings.hard = true;
+  for (const off of [dailyStage(1), freeStage('5.1.2000')]) assert.deepEqual([hardOn(off), livesFor(off), medalTimes(off)], [false, 0, null], 'career only');
+  settings.hard = false;
 });

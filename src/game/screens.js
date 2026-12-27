@@ -38,7 +38,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     const { rank, points } = reputation();
     const days = streak();
     hud.menu('Ridgefall', [`${rank} · ${points} reputation · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}`], [
-      [`Drop in: ${stage.name}`, start],
+      // a shared link can point at a stage this rider has not opened yet
+      unlocked(stage) ? [`Drop in: ${stage.name}`, start] : [`Drop in: ${STAGES[0].name}`, () => go(STAGES[0].id)],
       ['Career', career],
       ['More tracks', tracks],
       [['Rider', rider], ['How to ride', howTo], ['Settings', () => options()]],

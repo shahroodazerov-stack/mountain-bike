@@ -235,7 +235,7 @@ function playback(dt) {
 function finish() {
   mode = 'finished';
   hud.showRide(false);
-  const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
+  const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', () => { toMenu(); screens.career(); }], ['Main menu', toMenu]];
   if (clipType()) buttons.splice(2, 0, ['Save clip', saveClip]);
   const rows = () => [buttons[0], buttons.slice(1)]; // one row under "Ride again", so the results fit short windows
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
