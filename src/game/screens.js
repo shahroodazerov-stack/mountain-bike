@@ -35,13 +35,13 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   // a redraw keeps the focus on the button that was pressed
   const focusRow = (i) => document.querySelectorAll('#hud .row button')[i]?.focus();
   const focusLabel = (label) => [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === label)?.focus();
-  const look = () => renderer.setLook({ jersey: settings.jersey, frame: settings.frame, bike: bike()[0] });
+  const look = () => renderer.setLook({ jersey: settings.jersey, frame: settings.frame });
   const bikeLine = () => note(`${bike()[1]} bike: ${bike()[2]}`);
   // redraw: the screen the row is on, drawn again with the new bike
   const bikeRow = (redraw) => ['Bike', ...BIKES.map(([id, name]) => [name, () => {
     settings.bike = id;
     saveSettings();
-    look();
+    renderer.setBike?.(id);
     redraw();
     focusLabel(name);
   }, { current: bike()[0] === id }])];
