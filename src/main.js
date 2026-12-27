@@ -11,6 +11,7 @@ import { createStunts } from './game/stunts.js';
 import { bound, keyName } from './game/binds.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally, speedText } from './game/hud.js';
+import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, PRACTICE } from './game/career.js';
@@ -65,6 +66,7 @@ const screens = createScreens({ hud, audio, input, stage, start, renderer });
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
+let clip = null; // the video being recorded from a replay
 let mode, time, countdown, crashed, bail = 0, lives, finishing, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
@@ -102,6 +104,7 @@ function toMenu() {
 }
 
 function start() {
+  endClip();
   audio.unlock();
   engine.reset();
   engine.setPerk(perk()?.[0] ?? null);
@@ -171,9 +174,7 @@ function photoMode(from) {
 function savePhoto() {
   canvas.toBlob((blob) => {
     if (!blob) return hud.toast('Could not save the photo');
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `ridgefall-${stage.key}-${Math.round(time)}s.png` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(blob, `ridgefall-${stage.key}-${Math.round(time)}s.png`);
   });
 }
 
@@ -185,9 +186,28 @@ function watch() {
   hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : coarse ? 'Replay. II leaves' : 'Replay. Enter changes camera, Esc leaves');
 }
 
+// the replay once more, recorded to a video file
+function saveClip() {
+  watch();
+  hud.clear();
+  try {
+    clip = recordClip(canvas, audio.tracks(), `ridgefall-${stage.key}-${Math.round(time)}s`);
+    hud.toast(`Recording. ${input.padded ? 'B' : coarse ? 'II' : 'Esc'} stops and saves the clip`);
+  } catch {
+    hud.toast('Could not record a clip');
+  }
+}
+
+function endClip() {
+  clip?.stop();
+  clip = null;
+}
+
 function endReplay() {
   mode = 'finished';
   hud.clear();
+  if (clip) hud.toast('Clip saved to your downloads');
+  endClip();
   showResults();
   hud.move(1); // on "Watch replay", so a late camera press cannot restart the run
 }
@@ -209,12 +229,13 @@ function finish() {
   mode = 'finished';
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
+  if (clipType()) buttons.splice(2, 0, ['Save clip', saveClip]);
   const rows = () => [buttons[0], buttons.slice(1)]; // one row under "Ride again", so the results fit short windows
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
   hud.clear(); // the results list the new stars, so their toasts would only cover it
   if (lessons) { // nothing is scored or saved here
-    buttons.splice(2, 1); // no Career from the practice track
+    buttons.splice(buttons.findIndex(([label]) => label === 'Career'), 1); // no Career from the practice track
     showResults = () => hud.menu('Practice', [lessons.done ? 'All lessons done' : 'Ride again to carry on with the lessons'], rows());
     showResults();
     return;
