@@ -14,6 +14,7 @@ const controls = () => controlsTable([
   ['Tuck, manual, flip', key('tuck', 'manual'), 'Left stick'],
   ['Hop; tap at touchdown to pump', key('hop'), 'A'],
   ['Grab (let go before landing)', key('grab1', 'grab2', 'grab3'), 'X Y B'],
+  ['Helmet camera on and off', key('camera'), 'LB'],
   ['Respawn', 'R', 'Back'],
   ['Restart run', 'Backspace', '—'],
   ['Pause', 'Esc', 'Start'],

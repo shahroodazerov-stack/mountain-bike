@@ -4,7 +4,7 @@ import { ACTIONS as BINDABLE, bound } from './binds.js';
 const ACTIONS = {
   Escape: 'pause', KeyP: 'pause', KeyR: 'respawn', Enter: 'confirm', KeyM: 'mute', KeyN: 'music', Backspace: 'restart',
 };
-const PAD_ACTIONS = { 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 1: 'back' };
+const PAD_ACTIONS = { 4: 'camera', 0: 'confirm', 8: 'respawn', 9: 'pause', 12: 'up', 13: 'down', 14: 'left', 15: 'right', 1: 'back' };
 
 // Gamepad rumble where the browser supports it.
 export function rumble(strength, ms) {
@@ -33,6 +33,7 @@ export function createInput(target = window) {
     // a focused <button> already turns Enter into a click
     if (ACTIONS[e.code] && !(e.code === 'Enter' && onButton)) queued.push(ACTIONS[e.code]);
     if (e.code.startsWith('Arrow')) queued.push(e.code.slice(5).toLowerCase());
+    if (e.code === bound('camera')) queued.push('camera');
   });
   target.addEventListener('keyup', (e) => keys.delete(e.code));
   target.addEventListener('blur', () => keys.clear());
