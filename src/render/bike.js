@@ -103,38 +103,40 @@ function bigForkAndShock(steer, body, dress) {
   const metal = (color, roughness = 0.35) => new THREE.MeshStandardMaterial({ color, metalness: 0.8, roughness });
   const black = metal(0x17181b, 0.5), gold = metal(0xc8962e), red = metal(0xc22a1e);
   const up = V(0, 1, 0);
-  const rod = (parent, from, to, radius, material) => {
-    const d = to.clone().sub(from), m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, d.length(), 10), material);
-    m.position.copy(from).addScaledVector(d, 0.5);
-    m.quaternion.setFromUnitVectors(up, d.normalize());
-    parent.add(m);
-    return m;
+  // parts are merged to one mesh per colour: each mesh is a draw call, again for its shadow and the ghost
+  const parts = (group) => {
+    const bins = new Map();
+    const add = (geometry, material, at, turn) => {
+      if (!bins.has(material)) bins.set(material, []);
+      bins.get(material).push(geometry.applyQuaternion(turn ?? new THREE.Quaternion()).translate(at.x, at.y, at.z));
+    };
+    const rod = (from, to, radius, material) => {
+      const d = to.clone().sub(from), length = d.length();
+      add(new THREE.CylinderGeometry(radius, radius, length, 10), material, from.clone().addScaledVector(d, 0.5), new THREE.Quaternion().setFromUnitVectors(up, d.normalize()));
+    };
+    const done = () => {
+      for (const [material, list] of bins) group.add(new THREE.Mesh(mergeGeometries(list), material));
+      dress(group);
+      return group;
+    };
+    return { add, rod, done };
   };
-  const fork = new THREE.Group(), shock = new THREE.Group();
+  const fork = parts(new THREE.Group()), shock = parts(new THREE.Group());
   const on = (x, y, z) => V(x, y, z).sub(HEAD); // fork parts live in the steering group
   for (const x of [-0.078, 0.078]) {
-    rod(fork, on(x, 0.72, -0.366), on(x, 0.945, -0.285), 0.022, gold);
-    rod(fork, on(x, 0.45, -0.432), on(x, 0.73, -0.363), 0.031, black);
+    fork.rod(on(x, 0.72, -0.366), on(x, 0.945, -0.285), 0.022, gold);
+    fork.rod(on(x, 0.45, -0.432), on(x, 0.73, -0.363), 0.031, black);
   }
-  for (const [y, z] of [[0.75, -0.358], [0.935, -0.289]]) {
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.038, 0.07), black);
-    crown.position.copy(on(0, y, z));
-    fork.add(crown);
-  }
+  for (const [y, z] of [[0.75, -0.358], [0.935, -0.289]]) fork.add(new THREE.BoxGeometry(0.22, 0.038, 0.07), black, on(0, y, z)); // crowns
   const top = V(0, 0.69, -0.02), low = V(0, 0.53, 0.14), along = low.clone().sub(top);
-  rod(shock, top, low, 0.017, black);
-  for (let i = 0; i < 6; i++) { // the coil
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 6, 14), red);
-    ring.position.copy(top).addScaledVector(along, 0.18 + i * 0.13);
-    ring.quaternion.setFromUnitVectors(V(0, 0, 1), along.clone().normalize());
-    shock.add(ring);
-  }
-  rod(shock, low, V(0, 0.56, 0.19), 0.014, black); // to the seat tube
-  dress(fork);
-  dress(shock);
-  steer.add(fork);
-  body.add(shock);
-  return [fork, shock];
+  const flat = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), along.clone().normalize());
+  shock.rod(top, low, 0.017, black);
+  for (let i = 0; i < 6; i++) shock.add(new THREE.TorusGeometry(0.033, 0.008, 6, 14), red, top.clone().addScaledVector(along, 0.18 + i * 0.13), flat); // the coil
+  shock.rod(low, V(0, 0.56, 0.19), 0.014, black); // to the seat tube
+  const groups = [fork.done(), shock.done()];
+  steer.add(groups[0]);
+  body.add(groups[1]);
+  return groups;
 }
 
 function buildBike(dress, look) {
