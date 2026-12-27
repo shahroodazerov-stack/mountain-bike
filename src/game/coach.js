@@ -5,11 +5,12 @@ import { coarse, TOUCH_NAMES } from './touch.js';
 // {action} in a keyboard hint becomes the bound key
 const STEPS = [
   ['Hold {pedal} to pedal, steer with {left} and {right}', 'Pull RT to pedal, steer with the left stick', ({ c, speed }) => c.throttle > 0 && speed > 8],
+  ['Brake with {brake} before a tight corner', 'Brake with LT before a tight corner', ({ c, speed }) => c.brake > 0 && speed > 3],
   ['Hold {tuck} to tuck and go faster', 'Push the stick forward to tuck', ({ c, airborne }) => !airborne && c.lean > 0.5],
   ['Hold {hop}, then release at a lip to jump', 'Hold A, then release at a lip to jump', ({ airTime }) => airTime > 0.6],
   ['Tap {hop} just before touchdown to pump for speed', 'Tap A just before touchdown to pump for speed', ({ pumps }) => pumps > 0],
   ['Hold {manual} while rolling to manual', 'Pull the stick back to manual', ({ manual }) => manual > 0.8],
-  ['In the air, hold {grab1}, {grab2} or {grab3}. Let go before you land', 'In the air, hold X, Y or B. Let go before you land', ({ chain }) => chain >= 1],
+  ['In the air, hold {grab1}, {grab2}, {grab3} or {grab4}. Let go before you land', 'In the air, hold X, Y, B or RB. Let go before you land', ({ chain }) => chain >= 1],
   ['Land another trick soon after to build a combo', 'Land another trick soon after to build a combo', ({ chain }) => chain >= 2],
 ];
 const KEY = 'ridgefall.coach';
