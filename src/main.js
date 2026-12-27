@@ -303,7 +303,11 @@ function finish() {
   const days = stage.id === 'daily' ? streak(stage.seed) : 0;
   if (days) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
-  if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
+  if (next && unlocked(next)) {
+    const on = [`Next: ${next.name}`, () => screens.go(next.id)];
+    if (best(next)) buttons.splice(2, 0, on);
+    else buttons.unshift(on); // the way on leads until that track has been finished
+  }
   won.push(...achieve({ run, stage })); // after the time and score are saved, for medals
   const lines = opened();
   // the score first, then what it was made of, then what it earned
