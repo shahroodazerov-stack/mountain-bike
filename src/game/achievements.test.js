@@ -23,3 +23,12 @@ test('a clean finish counts on a career stage only', () => {
   assert.deepEqual(achieve({ run, stage: PRACTICE }), ['First descent']);
   assert.deepEqual(achieve({ run, stage: STAGES[0] }), ['Not a scratch']);
 });
+
+test('the newer modes have their own', () => {
+  data.clear();
+  const run = { ...newRun(), finished: true };
+  data.set('ridgefall.bestTour', JSON.stringify({ wins: 1 }));
+  data.set('ridgefall.crews', JSON.stringify({ ironroot: 12 }));
+  const got = achieve({ run, stage: { id: 'weekly', region: -1 } });
+  for (const name of ['This week’s line', 'Grand tour', 'Full colours']) assert.ok(got.includes(name), name);
+});
