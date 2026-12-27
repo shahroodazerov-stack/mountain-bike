@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), BACK = new THREE.Vector3(0, 0, 1);
 const EYE = new THREE.Vector3(0, 1.74, 0.16); // helmet cam, in bike space
 const NOD = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.42); // chin down, to see the bars
 
@@ -8,7 +8,7 @@ export function createChaseCamera(engine) {
   const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 2000);
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
-  const eye = new THREE.Vector3(), gaze = new THREE.Quaternion();
+  const eye = new THREE.Vector3(), gaze = new THREE.Quaternion(), tip = new THREE.Quaternion();
   let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
   return {
     camera,
@@ -54,6 +54,8 @@ export function createChaseCamera(engine) {
         // Rides with the head, flips and spins included; a little smoothing takes the chatter out.
         q.fromArray(s.quat);
         eye.copy(EYE).applyQuaternion(q).add(want.fromArray(s.pos));
+        right.set(1, 0, 0).applyQuaternion(q);
+        q.multiply(tip.setFromAxisAngle(BACK, -Math.asin(THREE.MathUtils.clamp(right.y, -1, 1)) * 0.65)); // most of the lean levelled out
         q.multiply(NOD);
         if (helmet) gaze.slerp(q, 1 - Math.exp(-14 * dt));
         else gaze.copy(q);
