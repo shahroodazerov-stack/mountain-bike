@@ -12,20 +12,22 @@ function decks(engine) {
   for (const f of engine.features ?? []) {
     if (f.type === 'wall') {
       const [d0, d1] = f.side > 0 ? [2.4, 6.8] : [-6.8, -2.4];
-      out.push({ s0: f.s - 17, s1: f.s + 17, d0, d1, wall: f.side });
+      out.push({ s0: f.s - 18.5, s1: f.s + 18.5, d0, d1, wall: f.side });
     } else if (f.wood) out.push({ s0: f.s - 8, s1: f.s + 0.25, d0: -4.2, d1: 4.2 });
   }
   return out;
 }
 
-// True where (x, z) is on a deck, so scenery keeps off it.
-export function deckTest(engine) {
-  const list = decks(engine);
-  return (x, z) => {
-    const s = -z, d = x - engine.trackPoint(s / engine.length)[0];
-    return list.some((k) => s > k.s0 - 1 && s < k.s1 + 1 && d > k.d0 - 0.6 && d < k.d1 + 0.6);
-  };
-}
+// Is (x, z) on one of these decks, grown by that much along and across the course (shrunk if negative)?
+const within = (engine, list, along, across) => (x, z) => {
+  const s = -z, d = x - engine.trackPoint(s / engine.length)[0];
+  return list.some((k) => s > k.s0 - along && s < k.s1 + along && d > k.d0 - across && d < k.d1 + across);
+};
+// where scenery keeps off
+export const deckTest = (engine) => within(engine, decks(engine), 1, 0.6);
+// Where the ground is well covered by a wall ride. Its curve is coarser than the planks and would show
+// through them, so the terrain ducks there; a cell's margin keeps the dip out of sight.
+export const underWall = (engine) => within(engine, decks(engine).filter((k) => k.wall), -0.75, -0.75);
 
 export function createFeatures(engine, anisotropy) {
   const loader = new THREE.TextureLoader();
