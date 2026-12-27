@@ -374,7 +374,8 @@ function medalResult() {
   if (run.assisted) return ['Landing help was on: no medal or top time'];
   const won = medal(stage, time);
   const next = (won ? MEDALS.indexOf(won) : 3) - 1;
-  return [[won && `${won} medal`, next >= 0 && `${MEDALS[next].toLowerCase()} is under ${clock(times[next])}`].filter(Boolean).join(' · ')];
+  const text = [won && `● ${won} medal`, next >= 0 && `${MEDALS[next].toLowerCase()} is under ${clock(times[next])}`].filter(Boolean).join(' · ');
+  return [Object.assign(document.createElement('p'), { textContent: text, className: won ? `medal ${won.toLowerCase()}` : '' })];
 }
 
 // where this run stands among the quickest; one time alone is already in the headline
