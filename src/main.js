@@ -74,6 +74,7 @@ const screens = createScreens({ hud, audio, input, stage, start, renderer, setAs
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let won = [], sinceAward = 0; // achievements earned this run
+let adrift = 0; // s spent off the trail or barely moving
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
 let clip = null; // the video being recorded from a replay
 let target; // [medal, seconds] this run is paced against
@@ -134,7 +135,7 @@ function start() {
   bonus = sponsor();
   bonusWon = !!lessons; // no sponsor on the practice track
   lives = livesFor(stage);
-  time = 0; lost = 0; crashed = false; bail = 0;
+  time = 0; lost = 0; crashed = false; bail = 0; adrift = 0;
   countdown = mode === 'menu' ? 3 : 1.5; // a retry gets back to riding sooner
   listObjectives();
   mode = 'countdown';
@@ -408,6 +409,14 @@ function ride(c, dt) {
   }
 }
 
+// off in the trees or wedged on something (not just crashed, airborne or on a shortcut)
+function astray({ pos: [x, , z], speed, progress, airborne, crashed }) {
+  if (airborne || crashed) return false;
+  if (speed < 2) return true;
+  const onLine = engine.lines.some((l) => -z > l.from && -z < l.to && Math.abs(x - l.x(-z)) < 4);
+  return !onLine && Math.abs(x - engine.trackPoint(progress)[0]) > engine.trackHalfWidth + 4;
+}
+
 // will the ballistic path meet the ground within half a second? (sampled, so a ditch far side counts)
 function landingSoon({ airborne, pos, vel }) {
   return airborne && [0.15, 0.3, 0.5].some((t) => pos[1] + vel[1] * t - 4.9 * t * t <= engine.height(pos[0] + vel[0] * t, pos[2] + vel[2] * t));
@@ -503,8 +512,11 @@ function frame(now) {
     const warn = c.grab >= 0 && landingSoon(s);
     const air = s.airTime > 0.6 ? `${s.airTime.toFixed(1)} s` : '';
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : s.manual > 0.3 ? `Manual ${s.manual.toFixed(1)} s` : '';
-    const hint = mode !== 'riding' ? '' : lessons ? lessons.hint(c.pad)
+    let hint = mode !== 'riding' ? '' : lessons ? lessons.hint(c.pad)
       : settings.hints ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
+    // nothing else says that a lost rider can get back, so this shows even with hints off
+    adrift = mode === 'riding' && astray(s) ? adrift + dt : 0;
+    if (adrift > 2.5) hint = `Press ${c.pad ? 'Back' : 'R'} to get back on the trail`;
     hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, pace: pace(s.progress), objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
