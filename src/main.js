@@ -301,7 +301,8 @@ function finish() {
     if (stage.region < 0) drop(`ghost.${{ daily: 'day', weekly: 'week' }[stage.id] ?? 'free'}`);
     save(`ghost.${stage.key}`, trace);
   }
-  audio.land(score);
+  if (isBest) audio.fanfare();
+  else audio.land(score);
   const days = stage.id === 'daily' ? streak(stage.seed) : 0;
   if (DATED[stage.id]) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
@@ -339,7 +340,8 @@ function finishLeg() {
   const speedy = run.finished ? Math.max(0, Math.round((PAR - time) * 300)) : 0;
   const result = run.finished ? tour.clear(tricks.score + speedy + (bonusWon ? BONUS_POINTS : 0), time) : { summary: tour.end(false) };
   const { summary, points, back } = result;
-  if (run.finished) audio.land(points);
+  if (summary?.won) audio.fanfare();
+  else if (run.finished) audio.land(points);
   const crewNews = credit(run); // first, so its colours count for the achievements
   won.push(...achieve({ run, stage }));
   const buttons = [['Watch replay', watch], ['Main menu', toMenu]];
@@ -606,6 +608,9 @@ addEventListener('gamepaddisconnected', () => { if (mode === 'riding' || mode ==
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// menus answer the rider; no tick for the focus a new screen takes by itself. Capture: a press redraws the menu
+addEventListener('focusin', (e) => { if (e.relatedTarget && e.target.matches('#hud .menu :focus-visible')) audio.ui(); }); // a mouse press gets the blip alone
+addEventListener('click', (e) => { if (e.target.closest('#hud .menu button')) audio.ui(true); }, true);
 // in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) pause(); });
 // nobody should lose a run to a hidden tab or another window
