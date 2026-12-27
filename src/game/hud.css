@@ -11,7 +11,7 @@
 #hud .menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 24px; overflow: auto; background: #0b120cb3; backdrop-filter: blur(3px); pointer-events: auto; text-align: center; }
 #hud h1 { flex: none; margin: 0; line-height: 1.1; font-size: clamp(32px, min(9vw, 11vh), 88px); font-style: italic; letter-spacing: .04em; text-transform: uppercase; color: #ffb020; }
 #hud p { margin: 0; max-width: 60ch; font-weight: 400; }
-#hud button { flex: none; min-width: 320px; padding: 10px 20px; border: 2px solid #fff6; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; transition: background-color .12s, color .12s; }
+#hud button { flex: none; min-width: min(320px, 100%); padding: 10px 20px; border: 2px solid #fff6; border-radius: 8px; background: #0008; color: #fff; font: inherit; cursor: pointer; transition: background-color .12s, color .12s; }
 #hud p.note { font-size: .875em; opacity: .8; }
 #hud dl.stats { display: grid; grid-template-columns: auto auto; gap: 2px 24px; margin: 0; text-align: left; font-weight: 400; }
 #hud dl.stats dd { margin: 0; font-weight: 700; }
@@ -50,7 +50,7 @@
 #hud .row h2 + button, #hud .row h2 ~ button { width: 250px; }
 #hud .row:has(> :nth-child(5)) h2 ~ button { width: 210px; }
 #hud button:disabled { opacity: .5; cursor: default; background: #0006; color: #fff; border-style: dashed; }
-#hud label { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: min(420px, 80vw); }
+#hud label { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: min(420px, 100%); }
 #hud input { accent-color: #ffb020; width: 180px; }
 #hud input[type=checkbox] { width: 20px; height: 20px; }
 #hud input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
@@ -83,6 +83,18 @@
 #hud .menu.peek h1 { font-size: min(5vw, 56px); }
 #hud .menu.peek .row { justify-content: flex-start; max-width: 36%; }
 #hud .menu.peek .row h2 ~ button { width: auto; }
+/* narrow or upright windows have no room beside the rider: the side panels go back to the middle */
+@media (max-width: 720px), (max-aspect-ratio: 1/1) {
+  #hud .menu.peek { align-items: center; padding-left: 24px; text-align: center; background: #0b120cb3; }
+  #hud .menu.peek h1 { font-size: clamp(32px, min(9vw, 11vh), 88px); }
+  #hud .menu.peek .row { justify-content: center; max-width: 100%; }
+}
+/* phones: the trick and control tables give up padding to fit */
+@media (max-width: 480px) {
+  #hud table { font-size: 13px; }
+  #hud th, #hud td { padding: 1px 4px; }
+  #hud th { letter-spacing: 0; }
+}
 #hud .loading { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 14px; }
 /* touch screens: buttons in the lower corners, the speed gauge moves up out of the way */
 #hud .menu:not([hidden]) ~ .touch { display: none; }
