@@ -67,15 +67,21 @@ export const starLine = (stage) => stage.goals.map((_, i) => (done(stage).includ
 export const totalStars = () => STAGES.reduce((n, s) => n + done(s).length, 0);
 export const unlocked = (stage) => stage.region < 0 || totalStars() >= REGIONS[stage.region][1];
 
+// Finishing the last stage ends the career: it opens a jersey and hard mode.
+export const champion = () => topTimes(STAGES.at(-1), false).length > 0;
+export const hardOn = (stage) => !!settings.hard && stage.region >= 0 && champion();
+// crashes that end the run, 0 for no limit
+export const livesFor = (stage) => (hardOn(stage) ? (stage.lives ? 1 : 3) : stage.lives);
+
 const RANKS = [[0, 'Rookie'], [40000, 'Trail regular'], [150000, 'Local hero'], [400000, 'Pro'], [900000, 'Legend']];
 export function reputation() {
   const points = STAGES.reduce((n, s) => n + (best(s)?.score ?? 0), 0);
   return { points, rank: RANKS.findLast(([min]) => points >= min)[1] };
 }
 
-// Paint for the rider style screen: [name, hex (null keeps the model's own), stars needed]
+// Paint for the rider style screen: [name, hex (null keeps the model's own), stars needed, champions only]
 export const PAINT = {
-  jersey: [['Team', null, 0], ['Racing red', 0xc8202c, 0], ['Forest', 0x1f7a44, 3], ['Sky', 0x2b8fe0, 8], ['Violet', 0x7a3fd1, 16], ['Gold', 0xd9a520, 28]],
+  jersey: [['Team', null, 0], ['Racing red', 0xc8202c, 0], ['Forest', 0x1f7a44, 3], ['Sky', 0x2b8fe0, 8], ['Violet', 0x7a3fd1, 16], ['Gold', 0xd9a520, 28], ['Champion', 0x18c6c0, 0, true]],
   frame: [['Factory', null, 0], ['Black', 0x181a1c, 0], ['Orange', 0xff6a13, 3], ['Lime', 0x86d81f, 8], ['White', 0xe8e8e8, 16], ['Gold', 0xd9a520, 28]],
 };
 
@@ -94,7 +100,8 @@ export const MEDALS = ['Gold', 'Silver', 'Bronze'];
 // [gold, silver, bronze] in whole seconds, or null off the career
 export const medalTimes = (stage) => {
   const gold = GOLD[STAGES.indexOf(stage)];
-  return gold ? [gold, Math.round(gold * 1.09), Math.round(gold * 1.2)] : null;
+  const tighter = hardOn(stage) ? 0.95 : 1;
+  return gold ? [1, 1.09, 1.2].map((slack) => Math.round(gold * slack * tighter)) : null;
 };
 // the medal a finish in `time` earns, or null (also when there is no finish yet)
 export const medal = (stage, time) => (time == null ? null : MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null);
@@ -108,10 +115,10 @@ export function chase(stage) {
 }
 
 // The five quickest finishes, fastest first; they need not be the best-scoring run kept in `best`.
-// Saves from before the list kept only one time.
-export const topTimes = (stage) => {
-  const list = load(`times.${stage.key}`, []).filter(Number.isFinite);
-  return list.length ? list : [load(`fastest.${stage.key}`, best(stage)?.time)].filter(Number.isFinite);
+// Saves from before the list kept only one time. Hard mode medals need a hard mode run, so it has its own list.
+export const topTimes = (stage, hard = hardOn(stage)) => {
+  const list = load(`times.${hard ? 'hard.' : ''}${stage.key}`, []).filter(Number.isFinite);
+  return list.length || hard ? list : [load(`fastest.${stage.key}`, best(stage)?.time)].filter(Number.isFinite);
 };
 export const fastest = (stage) => topTimes(stage)[0] ?? null;
 
@@ -156,7 +163,10 @@ export function award(stage, run) {
 
 // Keeps the higher score. Returns true for a new best.
 export function record(stage, result) {
-  save(`times.${stage.key}`, [...topTimes(stage), result.time].sort((a, b) => a - b).slice(0, 5));
+  // a hard mode run is a run too: it goes on both lists
+  for (const hard of hardOn(stage) ? [false, true] : [false]) {
+    save(`times.${hard ? 'hard.' : ''}${stage.key}`, [...topTimes(stage, hard), result.time].sort((a, b) => a - b).slice(0, 5));
+  }
   const old = best(stage);
   if (old && old.score >= result.score) return false;
   save(`best.${stage.key}`, result);

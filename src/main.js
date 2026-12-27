@@ -14,7 +14,7 @@ import { createHud, fmt, tally, speedText, copies, note } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -124,7 +124,7 @@ function start() {
   if (stage.region >= 0) save('last', stage.id);
   bonus = sponsor();
   bonusWon = !!lessons; // no sponsor on the practice track
-  lives = stage.lives;
+  lives = livesFor(stage);
   time = 0; lost = 0; crashed = false; bail = 0;
   countdown = mode === 'menu' ? 3 : 1.5; // a retry gets back to riding sooner
   listObjectives();
@@ -151,7 +151,7 @@ function fall(message) {
   input.rumble(1, 1, 500); // both motors, long
   // said once a run, where a rider who wants to start over will be looking
   hud.toast(run.crashes === 1 ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
-  if (!stage.lives || --lives > 0) return;
+  if (!lives || --lives > 0) return;
   mode = 'finishing';
   finishing = 2;
   hud.big('RUN OVER');
@@ -256,6 +256,7 @@ function finish() {
   const extra = bonusWon ? BONUS_POINTS : 0;
   const score = tricks.score + speedy + extra;
   const old = best(stage);
+  const wasChampion = champion();
   const isBest = record(stage, { score, time, splits });
   if (isBest) {
     // ghosts fill storage, so keep one daily and one free ride
@@ -283,7 +284,8 @@ function finish() {
     screens.goals(stage, run.won),
     ...opened,
   ], rows());
-  showResults();
+  if (!wasChampion && champion()) screens.finale(showResults); // the end of the career, once
+  else showResults();
 }
 
 // how far ahead of an even pace to the target medal; riders hold a near even pace down these tracks

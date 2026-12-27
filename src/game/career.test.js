@@ -112,3 +112,21 @@ test('the pace chases the next medal, and gold once it is won', () => {
   assert.deepEqual(chase(stage), ['Gold', gold]);
   assert.equal(chase(freeStage('1.0.1200')), null);
 });
+
+test('finishing The Ridgefall opens hard mode, which has its own medal times', async () => {
+  const { champion, hardOn, livesFor, PAINT } = await import('./career.js');
+  const { settings } = await import('./store.js');
+  data.clear();
+  settings.hard = true;
+  assert.equal(hardOn(STAGES[0]), false, 'not before the last stage is finished');
+  record(STAGES.at(-1), { score: 1, time: 190 });
+  assert.equal(champion(), true);
+  assert.deepEqual([livesFor(STAGES[0]), livesFor(STAGES.at(-1)), livesFor(dailyStage(1))], [3, 1, 0]);
+  assert.deepEqual(medalTimes(STAGES[0]), [72, 79, 87]);
+  assert.equal(fastest(STAGES.at(-1)), null, 'the normal mode finish earns no hard medal');
+  record(STAGES[0], { score: 1, time: 71 });
+  settings.hard = false;
+  assert.deepEqual(medalTimes(STAGES[0]), [76, 83, 91]);
+  assert.equal(fastest(STAGES[0]), 71, 'a hard run counts in normal mode too');
+  assert.ok(PAINT.jersey.some(([name, , , crown]) => name === 'Champion' && crown));
+});

@@ -1,7 +1,7 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
-import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage, streak } from './career.js';
+import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage, streak, champion, hardOn, livesFor } from './career.js';
 import { controlsTable, goalList, slider, toggle, speedText, copies, note, statList } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -55,7 +55,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function stageButton(s) {
     const won = medal(s, fastest(s));
-    const marks = `${s.lives ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}`;
+    const marks = `${livesFor(s) ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}`;
     return [`${s.name} ${starLine(s)}${marks}${won ? ` · ${won}` : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) }];
   }
 
@@ -64,14 +64,41 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     hud.menu('Career', [
       `★ ${stars}/${STAGES.length * 3}`,
       note('Each track has three goals worth a star. Stars open regions, perks and paint.'),
-      note('♥ limited lives · ⚑ boss jump · ☂ rain · ☾ night'),
+      note(`♥ limited lives · ⚑ boss jump · ☂ rain · ☾ night${settings.hard && champion() ? ' · Hard mode: fewer lives, quicker medals' : ''}`),
     ], [
       ...REGIONS.map(([name, need], r) => [
         stars >= need ? name : `${name} · needs ★${need}`,
         ...STAGES.filter((s) => s.region === r).map(stageButton),
       ]),
-      back('Back', main),
+      champion()
+        ? [[`Hard mode: ${settings.hard ? 'on' : 'off'}`, () => {
+          settings.hard = !settings.hard;
+          saveSettings();
+          career();
+          [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent.startsWith('Hard mode'))?.focus();
+        }], back('Back', main)]
+        : back('Back', main),
     ]);
+  }
+
+  const distance = (s) => (settings.mph ? `${(s.distance / 1609).toFixed(1)} miles` : `${(s.distance / 1000).toFixed(1)} km`);
+
+  // shown once, on the first finish of the last stage
+  function finale(then) {
+    const s = stats();
+    const { rank, points } = reputation();
+    hud.menu('Ridgefall conquered', [
+      statList([
+        ['Stars', `${totalStars()} of ${STAGES.length * 3}`],
+        ['Medals', MEDALS.map((name) => `${STAGES.filter((t) => medal(t, fastest(t)) === name).length} ${name.toLowerCase()}`).join(' · ')],
+        ['Reputation', `${points} · ${rank}`],
+        ['Runs', `${s.runs}, ${s.finishes} finished`],
+        ['Distance', distance(s)],
+        ['Crashes', s.crashes],
+      ]),
+      'New: the Champion jersey, under Rider',
+      'New: hard mode, on the Career screen, with fewer lives and quicker medals',
+    ], [['Continue', then, { back: true }]]);
   }
 
   const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
@@ -111,13 +138,13 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     const practice = stage.id === 'practice';
     const place = free ? 'Free ride' : practice ? 'Flips, spins, grabs, whip, pumps and wall rides' : stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
-      note(`${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}`),
+      note(`${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}${hardOn(stage) ? ' · Hard mode' : ''}`),
       ...(stage.boss ? ['⚑ Ends on the boss jump: keep your speed up'] : []),
       ...(stage.wet ? ['☂ Rain: less grip, brake earlier'] : []),
       ...(free || practice ? [] : [goals(stage)]),
       ...(practice ? [] : [b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet']),
       ...medalLine().map(note),
-      ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
+      ...(livesFor(stage) ? [`Limited lives: ${livesFor(stage) === 1 ? 'one crash ends the run' : `${livesFor(stage)} crashes end the run`}`] : []),
     ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
     if (focus !== undefined) focusRow(focus);
   }
@@ -135,14 +162,15 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
   function style(focus = 0) {
     const stars = totalStars();
     let n = 0;
-    const row = (part, heading) => [heading, ...PAINT[part].map(([name, hex, need]) => {
+    const row = (part, heading) => [heading, ...PAINT[part].map(([name, hex, need, crown]) => {
       const i = n++;
-      return [stars >= need ? name : `${name} · ★${need}`, () => {
+      const open = stars >= need && (!crown || champion());
+      return [open ? name : `${name} · ${crown ? 'finish The Ridgefall' : `★${need}`}`, () => {
         settings[part] = hex ?? undefined;
         saveSettings();
         renderer.setLook({ jersey: settings.jersey, frame: settings.frame });
         style(i);
-      }, { current: (settings[part] ?? null) === hex, disabled: stars < need }];
+      }, { current: (settings[part] ?? null) === hex, disabled: !open }];
     })];
     hud.menu('Rider style', [`★ ${stars} earned`], [row('jersey', 'Jersey'), row('frame', 'Frame'), back('Back', rider)], true);
     focusRow(focus);
@@ -150,10 +178,9 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function rider() {
     const s = stats();
-    const distance = settings.mph ? `${(s.distance / 1609).toFixed(1)} miles` : `${(s.distance / 1000).toFixed(1)} km`;
     hud.menu('Rider', [statList([
       ['Runs', `${s.runs}, ${s.finishes} finished`],
-      ['Distance', distance],
+      ['Distance', distance(s)],
       ['Tricks landed', s.tricks],
       ['Gaps cleared', s.gaps],
       ['Crashes', s.crashes],
@@ -268,5 +295,5 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     focusRow(focus);
   }
 
-  return { main, career, briefing, options, goals, controls, go };
+  return { main, career, briefing, options, goals, controls, go, finale };
 }
