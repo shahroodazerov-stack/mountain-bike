@@ -9,7 +9,7 @@ export function createChaseCamera(engine) {
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
   const eye = new THREE.Vector3(), gaze = new THREE.Quaternion(), tip = new THREE.Quaternion();
-  let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0, shaking = true, swing = 0, ahead = 3;
+  let helmet = false, t = 0, roll = 0, started = false, dip = 0, dipV = 0, tilt = 0, shaking = true, swing = 0, ahead = 3;
   const trunks = (engine.obstacles ?? []).filter((o) => o.type === 'tree');
   // is a trunk in the way of looking at the rider from (x, z) off them? The first 0.6 m is the rider's own.
   const blocked = ([px, , pz], x, z) => {
@@ -69,12 +69,7 @@ export function createChaseCamera(engine) {
       if (snap) camera.position.copy(want);
       else camera.position.lerp(want, 1 - Math.exp(-9 * dt));
       const shake = s.airborne || !shaking ? 0 : rush ** 2 * 0.022;
-      // Landing thump: the camera drops and springs back, harder after longer air.
-      if (s.airborne) airFor += dt;
-      else {
-        if (airFor > 0.25) dipV = -Math.min(airFor, 1.5) * 2.2;
-        airFor = 0;
-      }
+      // Landing and crash thumps: the camera drops and springs back.
       const h = Math.min(dt, 1 / 30); // keep the spring stable on slow frames
       dipV += (-dip * 140 - dipV * 14) * h;
       dip += dipV * h;
