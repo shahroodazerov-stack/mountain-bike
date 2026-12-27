@@ -10,7 +10,7 @@ import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { bound, keyName } from './game/binds.js';
 import { createAudio } from './game/audio.js';
-import { createHud, fmt, tally, speedText, copies } from './game/hud.js';
+import { createHud, fmt, tally, speedText, copies, note } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
@@ -157,11 +157,10 @@ function fall(message) {
 }
 
 function pause(from = mode) {
-  const controls = screens.controls();
-  controls.classList.add('extra');
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), controls], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ...(lessons && !lessons.done ? [['Skip lesson', () => { lessons.skip(); resume(); }]] : []), ['Restart run', start], ['Quit to menu', toMenu]]);
+  const sheet = () => hud.menu('Controls', [screens.controls()], [['Back', () => pause(from), { back: true }]]);
+  hud.menu('Paused', [screens.goals(stage)], [['Resume', resume, { back: true }], [['Controls', sheet], ['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ...(lessons && !lessons.done ? [['Skip lesson', () => { lessons.skip(); resume(); }]] : []), ['Restart run', start], ['Quit to menu', toMenu]]);
 }
 
 // the run is frozen; steer turns the camera, lean tilts it, pedal and brake zoom
@@ -267,9 +266,22 @@ function finish() {
   if (days) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...timesResult(), ...(days ? [`${days} day streak`] : []), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
-    `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
-    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], rows());
+  // the score first, then what it was made of, then what it earned
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [
+    tally(score),
+    `${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`,
+    ...medalResult(),
+    ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []),
+    ...(days ? [`${days} day streak`] : []),
+    ...[
+      `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+      `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
+      ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []),
+      ...timesResult(),
+    ].map(note),
+    screens.goals(stage, run.won),
+    ...opened,
+  ], rows());
   showResults();
 }
 
