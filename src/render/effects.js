@@ -198,7 +198,8 @@ export function createLipMarkers(engine) {
 }
 
 // Soft spot straight under an airborne bike, so height and landing point can be judged.
-export function createLandingShadow(engine) {
+// A soft black spot, for shade where something meets the ground.
+function blob() {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -207,23 +208,54 @@ export function createLandingShadow(engine) {
   fade.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = fade;
   g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+// Contact shade under trees, rocks and props: one instanced draw for the whole course.
+export function createContacts(engine, night = false) {
+  const geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({
+    map: blob(), transparent: true, opacity: night ? 0.5 : 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+  }), 4000);
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  const o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), yaw = new THREE.Quaternion();
+  return {
+    object: mesh,
+    add(x, z, rx, rz = rx, turn = 0) {
+      if (mesh.count === 4000) return;
+      const h = (dx, dz) => engine.height(x + dx, z + dz);
+      n.set(h(-0.5, 0) - h(0.5, 0), 1, h(0, -0.5) - h(0, 0.5)).normalize(); // lie along the slope
+      o.quaternion.setFromUnitVectors(up, n).multiply(yaw.setFromAxisAngle(up, turn));
+      o.position.set(x, h(0, 0) + 0.05, z);
+      o.scale.set(rx, 1, rz);
+      o.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, o.matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+export function createLandingShadow(engine) {
   const geo = new THREE.PlaneGeometry(1.1, 2, 4, 6).rotateX(-Math.PI / 2);
   const flat = geo.attributes.position.array.slice();
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6,
+    map: blob(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6,
   }));
   mesh.frustumCulled = false;
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion();
   return {
     object: mesh,
     update(s) {
-      mesh.visible = s.airborne && !s.crashed;
+      // in the air it shows where you will land; on the ground it is a tight shade under the tyres
+      mesh.visible = !s.crashed;
       if (!mesh.visible) return;
+      const wide = s.airborne ? 1 : 0.55, long = s.airborne ? 1 : 0.85;
       fwd.set(0, 0, -1).applyQuaternion(q.fromArray(s.quat));
       const yaw = Math.atan2(fwd.x, fwd.z), sin = Math.sin(yaw), cos = Math.cos(yaw);
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) { // drape over the ground under the bike
-        const lx = flat[i * 3], lz = flat[i * 3 + 2];
+        const lx = flat[i * 3] * wide, lz = flat[i * 3 + 2] * long;
         const x = s.pos[0] + lx * cos + lz * sin, z = s.pos[2] - lx * sin + lz * cos;
         p.setXYZ(i, x, engine.height(x, z) + 0.05, z);
       }

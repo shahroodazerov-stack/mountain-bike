@@ -134,7 +134,7 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
   const sunDir = new THREE.Vector3(0.5, 0.7, 0.3).normalize();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 250 });
+  Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 250 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
   const fill = new THREE.HemisphereLight(night ? 0x3a5080 : 0xcfe4ff, night ? 0x1a1a20 : 0x4a4030, night ? 1.6 : 0.5);
@@ -162,8 +162,9 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
     sun,
     grade: look.grade,
     update(focus, camera) {
-      sun.target.position.copy(focus);
-      sun.position.copy(focus).addScaledVector(sunDir, 120);
+      // centre the shadow map ahead of the camera: that is where it is looked at
+      camera.getWorldDirection(sun.target.position).setY(0).normalize().multiplyScalar(12).add(focus);
+      sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
       ridges.position.copy(camera.position);
       sky?.position.copy(camera.position);
     },
