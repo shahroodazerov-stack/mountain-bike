@@ -232,7 +232,7 @@ export function createBike(engine, ghost) {
   const rag = { pos: V(0, 0, 0), vel: V(0, 0, 0), axis: V(1, 0, 0), angle: 0, spin: 0, start: new THREE.Quaternion() };
   const focus = V(0, 0, 0), tmp = V(0, 0, 0), RAG_HIP = V(0, 1.08, 0.2);
   let pedal = 0, wasAir = false, airFor = 0, t = 0, firstPerson = false;
-  const BARS = V(0, 1, -0.3), kick = V(0, 0, 0); // a whip turns the bike about the bars
+  const BARS = V(0, 1, -0.3), kick = V(0, 0, 0); // whips and tabletops turn the bike about the bars
   const hit = { at: V(0, 0, 0), speed: 0 }; // the thrown rider's last bounce
 
   // How far a wheel must move (metres, + up) to sit on the ground under it.
@@ -345,7 +345,7 @@ export function createBike(engine, ghost) {
       const down = Math.min(ease.crash * 4, 1);
       // whip: tail swings out and the wheels kick up to the same side
       lean.rotation.set(0, ease.whip * 0.95, ease.table * 1.1 + ease.whip * 0.75 + down * 1.45);
-      lean.position.copy(BARS).sub(kick.copy(BARS).applyEuler(lean.rotation)).multiplyScalar(Math.abs(ease.whip));
+      lean.position.copy(BARS).sub(kick.copy(BARS).applyEuler(lean.rotation)).multiplyScalar(Math.min(Math.abs(ease.whip) + ease.table, 1)); // tabletops too, or the bars leave the hands
       lean.position.y += down * 0.14;
       lean.rotation.z += Math.sin(pedal) * 0.09 * ease.rock;
       focus.copy(root.position);
@@ -362,8 +362,8 @@ export function createBike(engine, ghost) {
       // Body english: hips swing out, shoulders dip into the turn; back off the rear in a manual.
       const sway = s.airborne ? 0 : ease.steer;
       const bob = Math.sin(pedal * 2) * 0.03 * ease.rock;
-      hip.set(-ease.table * 0.22 - sway * 0.07 - Math.sin(pedal) * 0.03 * ease.rock, 1.08 - low + bob - ease.manual * 0.08 - ease.tuck * 0.06, 0.2 + ease.crouch * 0.09 + ease.manual * 0.2 + ease.tuck * 0.06 - ease.pop * 0.07);
-      neck.set(-ease.table * 0.1 + sway * 0.06, 1.45 - low * 1.2 + bob + ease.nohand * 0.12 - ease.tuck * 0.17 + ease.cheer * 0.1, -0.1 + ease.nohand * 0.14 + ease.manual * 0.14 - ease.tuck * 0.1 + ease.cheer * 0.1);
+      hip.set(ease.table * 0.22 - sway * 0.07 - Math.sin(pedal) * 0.03 * ease.rock, 1.08 - low + bob - ease.manual * 0.08 - ease.tuck * 0.06, 0.2 + ease.crouch * 0.09 + ease.manual * 0.2 + ease.tuck * 0.06 - ease.pop * 0.07);
+      neck.set(ease.table * 0.05 + sway * 0.06, 1.45 - low * 1.2 + bob + ease.nohand * 0.12 - ease.tuck * 0.17 + ease.cheer * 0.1, -0.1 + ease.nohand * 0.14 + ease.manual * 0.14 - ease.tuck * 0.1 + ease.cheer * 0.1);
       // Superman: the body stretches out flat above the saddle. X-up: shoulders forward over the twisted bars.
       hip.lerp(tmp.set(0, 1.3, 0.45), ease.superman);
       neck.lerp(tmp.set(0, 1.34, -0.04), ease.superman).z -= ease.xup * 0.08;
