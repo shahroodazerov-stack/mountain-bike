@@ -310,7 +310,7 @@ export function createBike(engine, ghost) {
 
   const hip = V(0, 1.08, 0.2), neck = V(0, 1.45, -0.1);
   const hands = [V(0, 0, 0), V(0, 0, 0)], feet = [V(0, 0, 0), V(0, 0, 0)];
-  const ease = { pop: 0, rock: 0, whip: 0, table: 0, nofoot: 0, nohand: 0, superman: 0, xup: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
+  const ease = { pop: 0, rock: 0, whip: 0, table: 0, nofoot: 0, nohand: 0, superman: 0, xup: 0, stop: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
   const rag = { pos: V(0, 0, 0), vel: V(0, 0, 0), axis: V(1, 0, 0), angle: 0, spin: 0, start: new THREE.Quaternion() };
   const focus = V(0, 0, 0), tmp = V(0, 0, 0), RAG_HIP = V(0, 1.08, 0.2);
   let pedal = 0, wasAir = false, airFor = 0, t = 0, firstPerson = false;
@@ -398,6 +398,7 @@ export function createBike(engine, ghost) {
       // a drift puts the inside foot out: -1 left, +1 right
       to('foot', !s.airborne && Math.abs(s.slip ?? 0) > 0.16 ? Math.sign(s.steer || 0) : 0);
       to('cheer', s.finished ? 1 : 0);
+      to('stop', !s.airborne && !s.crashed && s.speed < 0.5 ? 1 : 0); // on the start line: off the saddle, left foot down
       const fresh = s.crashed && !ease.crash;
       ease.crash = s.crashed ? ease.crash + dt : 0;
 
@@ -432,7 +433,7 @@ export function createBike(engine, ghost) {
       lean.rotation.set(0, ease.whip * 0.95, ease.table * 1.1 + ease.whip * 0.75 + down * 1.45);
       lean.position.copy(BARS).sub(kick.copy(BARS).applyEuler(lean.rotation)).multiplyScalar(Math.min(Math.abs(ease.whip) + ease.table, 1)); // tabletops too, or the bars leave the hands
       lean.position.y += down * 0.14;
-      lean.rotation.z += Math.sin(pedal) * 0.09 * ease.rock;
+      lean.rotation.z += Math.sin(pedal) * 0.09 * ease.rock + ease.stop * 0.08; // tipped onto the planted foot
       focus.copy(root.position);
 
       if (s.crashed) {
@@ -452,6 +453,11 @@ export function createBike(engine, ghost) {
       // Superman: the body stretches out flat above the saddle. X-up: shoulders forward over the twisted bars.
       hip.lerp(tmp.set(0, 1.3, 0.45), ease.superman);
       neck.lerp(tmp.set(0, 1.34, -0.04), ease.superman).z -= ease.xup * 0.08;
+      hip.x -= ease.stop * 0.13;
+      hip.y -= ease.stop * 0.09;
+      hip.z -= ease.stop * 0.14;
+      neck.x -= ease.stop * 0.07;
+      neck.y += ease.stop * 0.05;
       root.updateMatrixWorld(true);
       r.rider.updateMatrixWorld(true);
       [-1, 1].forEach((side, i) => {
@@ -467,6 +473,7 @@ export function createBike(engine, ghost) {
         feet[i].lerp(tmp.set(side * 0.55, 0.75, 0.15), ease.nofoot);
         feet[i].lerp(tmp.set(side * 0.14, 1.34, 1.3), ease.superman); // legs thrown out behind
         feet[i].lerp(tmp.set(side * 0.46, 0.14, -0.2), Math.max(ease.foot * side, 0));
+        if (side < 0) feet[i].lerp(tmp.set(-0.36, 0.1, 0.02), ease.stop);
       });
       r.pose(hip, neck, hands, feet, firstPerson);
     },
