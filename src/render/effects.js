@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deckTest } from './features.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const MAX = 700;
@@ -232,12 +233,13 @@ export function createCornerSigns(engine) {
   map.colorSpace = THREE.SRGBColorSpace;
   const at = (s) => engine.trackPoint(s / engine.length);
   const heading = (s) => Math.atan((at(s + 2)[0] - at(s - 2)[0]) / 4); // to the right of straight downhill
-  const boards = [], posts = [];
+  const boards = [], posts = [], onDeck = deckTest(engine);
   for (let s = 40; s < engine.length - 60; s += 3) {
     const turn = heading(s + 14) - heading(s - 4);
     if (Math.abs(turn) < 0.36) continue;
     for (const k of [3, 7, 11]) {
       const x = at(s + k)[0] - Math.sign(turn) * (engine.trackHalfWidth + 1.3), z = -(s + k), y = engine.height(x, z);
+      if (onDeck(x, z)) continue; // a wall ride stands there
       if ((engine.lines ?? []).some((l) => s + k > l.from && s + k < l.to && Math.abs(l.x(s + k) - x) < l.halfWidth + 1)) continue;
       if ((engine.obstacles ?? []).some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + 0.8)) continue;
       const board = new THREE.PlaneGeometry(1.4, 0.9);
