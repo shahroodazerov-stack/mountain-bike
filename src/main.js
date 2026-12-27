@@ -120,7 +120,10 @@ function start() {
   let onTour = null, again = false;
   if (stage.id === 'tour') {
     const t = tour.active();
-    if (t?.phase !== 'ride' || tour.legKey(t) !== stage.key) return; // this leg is behind us
+    if (t?.phase !== 'ride' || tour.legKey(t) !== stage.key) { // this leg is behind us
+      if (mode === 'menu') screens.tour();
+      return;
+    }
     again = t.started;
     onTour = tour.retry(); // a second go at a leg costs a life, however it is asked for
     if (!onTour.phase) { toMenu(); screens.tour(onTour); return; }
@@ -174,7 +177,7 @@ function fall(message) {
   hud.toast(run.crashes === 1 && stage.id !== 'tour' ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
   if (!lives) return;
   if (--lives > 0) {
-    if (stage.id === 'tour') tour.setLives(lives); // saved at once, so leaving does not give it back
+    if (stage.id === 'tour') tour.setLives(stage.key, lives); // saved at once, so leaving does not give it back
     return;
   }
   mode = 'finishing';
@@ -324,7 +327,7 @@ function finishLeg() {
   if (t?.phase !== 'ride' || tour.legKey(t) !== stage.key) { toMenu(); screens.tour(); return; } // closed in another tab
   const speedy = run.finished ? Math.max(0, Math.round((PAR - time) * 300)) : 0;
   const result = run.finished ? tour.clear(tricks.score + speedy + (bonusWon ? BONUS_POINTS : 0), time) : { summary: tour.end(false) };
-  const { summary, points, life } = result;
+  const { summary, points, back } = result;
   if (run.finished) audio.land(points);
   won.push(...achieve({ run, stage }));
   const buttons = [['Watch replay', watch], ['Main menu', toMenu]];
@@ -333,7 +336,7 @@ function finishLeg() {
   const title = summary ? (summary.won ? 'Tour complete' : 'Tour over') : 'Leg clear';
   const lines = [
     tally(summary ? summary.score : points),
-    run.finished ? `${stage.name} in ${fmt(time)} · +${points} pts${life ? ' · a life back' : ''}` : `Out of lives ${Math.round(engine.state().progress * 100)}% of the way down leg ${summary.legs + 1}`,
+    run.finished ? `${stage.name} in ${fmt(time)} · +${points} pts${back ? ` · ${back === 1 ? 'a life' : `${back} lives`} back` : ''}` : `Out of lives ${Math.round(engine.state().progress * 100)}% of the way down leg ${summary.legs + 1}`,
     ...(summary ? [summary.isBest ? 'Your best tour yet' : `${summary.legs} of ${tour.LEGS} legs`] : [`${'♥'.repeat(result.tour.lives)} · tour total ${result.tour.score} pts`]),
     ...(won.length ? [`Achievement: ${won.join(' · ')}`] : []),
   ];
@@ -510,7 +513,7 @@ function frame(now) {
   if (mode === 'countdown') {
     const before = Math.ceil(countdown);
     countdown -= dt;
-    if (countdown <= 0) { mode = 'riding'; if (stage.id === 'tour') tour.riding(); hud.big(''); hud.toast(c.pad && audio.blocked() ? 'Click or press a key once for sound' : 'Drop in!'); audio.beep(true); }
+    if (countdown <= 0) { mode = 'riding'; if (stage.id === 'tour') tour.riding(stage.key); hud.big(''); hud.toast(c.pad && audio.blocked() ? 'Click or press a key once for sound' : 'Drop in!'); audio.beep(true); }
     else if (Math.ceil(countdown) !== before) { hud.big(String(Math.ceil(countdown))); audio.beep(); }
   }
 
@@ -578,6 +581,8 @@ function frame(now) {
 }
 
 addEventListener('gamepaddisconnected', () => { if (mode === 'riding' || mode === 'countdown') pause(); });
+// the back button can bring a page back as it was, menus and all; start it over from the save
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 // in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
