@@ -289,7 +289,7 @@ export function createTracks(engine) {
   geo.setAttribute('color', new THREE.BufferAttribute(shade, 4).setUsage(THREE.DynamicDrawUsage));
   geo.setIndex(index);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    color: 0x1d130a, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x1d130a, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     polygonOffset: true, polygonOffsetFactor: -4,
   }));
   mesh.frustumCulled = false;

@@ -180,7 +180,7 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
 
   // Flickering camp fires; after dark they and the cabin doorways spill warm light on the ground.
   const flame = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.8, 7, 4, true).translate(0, 0.4, 0),
-    new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), camps.length * 3);
+    new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false }), camps.length * 3);
   flame.material.onBeforeCompile = (s) => {
     s.uniforms.uTime = time;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

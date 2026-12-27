@@ -33,7 +33,7 @@ export function waterfall(rock, ground, time, night) {
   }
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
-  const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, emissive: night ? 0x0a121c : 0x35505e });
+  const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, emissive: night ? 0x0a121c : 0x35505e });
   mat.onBeforeCompile = (s) => {
     s.uniforms.uTime = time;
     s.vertexShader = 'varying vec2 vFlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFlow = uv;');
