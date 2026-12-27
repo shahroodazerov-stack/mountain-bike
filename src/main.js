@@ -103,7 +103,7 @@ function start() {
   splits = [];
   split = '';
   trace = []; // this run, raced against next time
-  ghost = load(`ghost.${stage.key}`);
+  ghost = load(`ghost.${stage.key}`, []);
   bonus = sponsor();
   bonusWon = false;
   lives = stage.lives;
@@ -140,9 +140,11 @@ function fall(message) {
 }
 
 function pause(from = mode) {
+  const controls = screens.controls();
+  controls.classList.add('extra');
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage), controls], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ['Restart run', start], ['Quit to menu', toMenu]]);
   return resume;
 }
 

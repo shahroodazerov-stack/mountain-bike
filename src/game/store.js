@@ -1,6 +1,10 @@
 // localStorage with JSON, safe when storage is blocked, plus player settings.
 export const load = (key, fallback = null) => {
-  try { return JSON.parse(localStorage.getItem(`ridgefall.${key}`)) ?? fallback; } catch { return fallback; }
+  try {
+    const value = JSON.parse(localStorage.getItem(`ridgefall.${key}`)) ?? fallback;
+    // a list that was saved as something else is damaged: start it over rather than crash
+    return Array.isArray(fallback) && !Array.isArray(value) ? fallback : value;
+  } catch { return fallback; }
 };
 export const save = (key, value) => {
   try { localStorage.setItem(`ridgefall.${key}`, JSON.stringify(value)); } catch { /* storage blocked: lasts this visit */ }
