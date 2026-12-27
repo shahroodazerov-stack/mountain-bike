@@ -1,8 +1,9 @@
 // All sound is synthesized with WebAudio: no asset files, original music.
 import { settings } from './store.js';
 
-// per track style. Bass: one root per bar (semitones from E2), with the chord's
-// third (3 minor, 4 major). Lead: eight eighth notes, null rests.
+// One per career region; off the career the track style picks one of the first three.
+// Bass: one root per bar (semitones from E2), with the chord's third (3 minor,
+// 4 major). Lead: eight eighth notes, null rests.
 const SONGS = [
   { shift: 0, bpm: 140, bass: [0, 0, 3, 5, 0, 0, 10, 7], third: [3, 3, 4, 3, 3, 3, 4, 3],
     lead: [[31, null, 27, 24, null, 26, 27, null], [29, null, 26, null, 22, 24, null, null]] },
@@ -10,17 +11,19 @@ const SONGS = [
     lead: [[24, 24, null, 27, null, 31, 30, null], [29, null, 27, 24, null, 22, 24, null]] },
   { shift: 3, bpm: 132, bass: [0, 5, 0, 7, 0, 5, 10, 7], third: [3, 3, 3, 4, 3, 3, 4, 4],
     lead: [[36, null, null, 34, 31, null, 27, null], [29, 31, null, 26, null, null, 24, null]] },
+  { shift: -4, bpm: 164, wave: 'sawtooth', bass: [0, 0, 1, 0, 5, 3, 1, 7], third: [3, 3, 4, 3, 3, 4, 4, 4], // The Crown
+    lead: [[24, 31, 36, 31, 25, 32, 37, null], [36, null, 34, 32, 31, null, 25, 24]] },
 ];
 const ARP = [0, 7, 12, 't', 12, 7, 't', 7]; // 't' is the chord's third, an octave up
 
-export function createAudio(seed = 1, night = false, wet = false) {
-  const style = (seed - 1) % SONGS.length;
-  const song = SONGS[style];
+export function createAudio(seed = 1, night = false, wet = false, region = -1) {
+  const style = (seed - 1) % 3;
+  const song = SONGS[region] ?? SONGS[style];
   const saved = (k) => { try { return localStorage.getItem(`ridgefall.${k}`) === '1'; } catch { return false; } };
   const keep = (k, v) => { try { localStorage.setItem(`ridgefall.${k}`, v ? '1' : '0'); } catch { /* storage blocked: setting lasts this visit */ } };
-  let ctx, master, music, sfx, wind, rumble, skid, noiseBuf, nextNote = 0, note = 0;
+  let ctx, master, music, sfx, wind, rumble, swish, skid, noiseBuf, nextNote = 0, note = 0;
   let muted = saved('muted'), musicOff = saved('musicOff');
-  let nextTick = 0, nextCall = 0, wasAir = false, wasGrab = false;
+  let nextTick = 0, nextCall = 0, nextPlank = 0, fall = null, wasGrab = false; // fall: velocity while airborne
 
   const noise = (type, freq, gain, at = 0, out = sfx) => {
     const src = new AudioBufferSourceNode(ctx, { buffer: noiseBuf, loop: true });
@@ -66,7 +69,7 @@ export function createAudio(seed = 1, night = false, wet = false) {
     const arp = ARP[step] === 't' ? 12 + song.third[bar] : ARP[step];
     n(hz(root + 12 + arp), 0.12, riding && !chorus ? 0.06 : 0.035, 'square');
     const lead = song.lead[bar % 2][step];
-    if (riding && chorus && lead !== null) n(hz(lead), 0.3, 0.12, 'triangle');
+    if (riding && chorus && lead !== null) n(hz(lead), 0.3, song.wave ? 0.07 : 0.12, song.wave ?? 'triangle');
     if (!riding) return;
     if (step % 4 === 0) n(140, 0.14, 0.6, 'sine', 40); // kick
     if (step % 4 === 2) hit(1800, 0.09, 0.22, 'bandpass'); // snare
@@ -87,6 +90,13 @@ export function createAudio(seed = 1, night = false, wet = false) {
     }
     const base = 2200 + Math.random() * 1800;
     for (let i = 0; i < 2 + Math.random() * 3; i++) tone(base, now + i * 0.13, 0.09, 0.05, 'sine', base * (Math.random() < 0.5 ? 1.4 : 0.75));
+  }
+
+  // the harder the bike comes down (m/s of velocity taken out), the deeper and louder
+  function thud(impact) {
+    const k = Math.min(Math.max((impact - 1.5) / 9, 0), 1);
+    burst(180 + 200 * k, 0.12 + 0.2 * k, 0.3 + 0.9 * k);
+    if (k > 0.3) tone(100, ctx.currentTime, 0.15 + 0.2 * k, 0.6 * k, 'sine', 40);
   }
 
   const cowbell = (at, gain) => { for (const f of [562, 845]) tone(f, at, 0.18, gain, 'square'); };
@@ -115,6 +125,7 @@ export function createAudio(seed = 1, night = false, wet = false) {
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         wind = noise('bandpass', 500, 0);
         rumble = noise('lowpass', 120, 0);
+        swish = noise('highpass', 2500, 0); // blades of grass against the wheels
         skid = noise('bandpass', 1800, 0);
         if (wet) { // rain: a steady hiss on the leaves over a low patter
           noise('highpass', 3500, 0.1);
@@ -135,15 +146,21 @@ export function createAudio(seed = 1, night = false, wet = false) {
       keep('musicOff', musicOff);
       volume();
     },
-    update({ speed, airborne, surface, slip = 0 }, { throttle, brake, grab }, riding, chain = 0) {
+    update({ speed, airborne, surface, slip = 0, vel = [0, 0, 0] }, { throttle, brake, grab }, riding, chain = 0) {
       if (!ctx) return;
       const now = ctx.currentTime;
       const v = riding ? Math.min(speed / 25, 1) : 0;
       wind.amp.gain.setTargetAtTime(v * v * (airborne ? 0.8 : 0.5), now, 0.1);
       wind.filter.frequency.setTargetAtTime(300 + 1500 * v, now, 0.1);
-      const grass = surface === 'grass'; // duller, rougher roar off the trail
+      // tyres: a low roar on dirt, a duller one with a hiss on grass, hollow knocks over planks
+      const grass = surface === 'grass';
       rumble.amp.gain.setTargetAtTime(airborne ? 0 : v * (grass ? 1.3 : 0.9), now, 0.04);
-      rumble.filter.frequency.setTargetAtTime(surface === 'wood' ? 220 : grass ? 320 : 120, now, 0.05); // planks ring higher
+      rumble.filter.frequency.setTargetAtTime(surface === 'wood' ? 220 : grass ? 320 : 120, now, 0.05);
+      swish.amp.gain.setTargetAtTime(grass && !airborne ? v * 0.3 : 0, now, 0.05);
+      if (riding && !airborne && surface === 'wood' && speed > 1 && now >= nextPlank) {
+        tone(190, now, 0.06, 0.12 + 0.25 * v, 'triangle', 110);
+        nextPlank = now + Math.max(0.06, 0.9 / speed);
+      }
       const sliding = Math.min(Math.max(Math.abs(slip) - 0.08, 0) * 2, 0.4);
       const slide = !riding || airborne ? 0 : Math.max(speed > 4 ? brake * 0.3 : 0, sliding);
       skid.amp.gain.setTargetAtTime(slide, now, 0.05);
@@ -153,10 +170,11 @@ export function createAudio(seed = 1, night = false, wet = false) {
         tone(2400, now, 0.012, 0.05, 'square');
         nextTick = now + Math.max(0.035, 0.5 / speed);
       }
-      if (riding && airborne && !wasAir) burst(900, 0.18, 0.3, 'bandpass');
+      if (riding && airborne && !fall) burst(900, 0.18, 0.3, 'bandpass');
+      if (riding && !airborne && fall) thud(Math.hypot(fall[0] - vel[0], fall[1] - vel[1], fall[2] - vel[2]));
       const grabbing = riding && airborne && grab >= 0;
       if (grabbing && !wasGrab) tone(300, now, 0.18, 0.2, 'sine', 900);
-      wasAir = airborne;
+      fall = riding && airborne ? vel : null;
       wasGrab = grabbing;
 
       wildlife(now);
@@ -185,9 +203,9 @@ export function createAudio(seed = 1, night = false, wet = false) {
     stunt() { if (ctx) tone(1200, ctx.currentTime, 0.12, 0.15, 'triangle', 1800); },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
+    // the tune for a landed trick; the thud comes from update()
     land(points) {
       if (!ctx) return;
-      burst(300, 0.25, 0.8);
       if (points > 100) [0, 4, 7, 12].forEach((s, i) => tone(hz(36 + s), ctx.currentTime + i * 0.06, 0.2, 0.2));
     },
     crash() {
