@@ -117,7 +117,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
 
   function stageButton(s) {
     const won = medalWon(s);
-    const marks = `${livesFor(s) ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}`;
+    const marks = `${livesFor(s) && !hardOn(s) ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}`;
     return [`${s.name} ${starLine(s)}${marks}${won ? ` · ${won}` : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) }];
   }
 
@@ -125,8 +125,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     const stars = totalStars();
     hud.menu('Career', [
       `★ ${stars}/${STAGES.length * 3}`,
-      note('Each track has three goals worth a star. Stars open regions, perks and paint.'),
-      note(`♥ limited lives · ⚑ boss jump · ☂ rain · ☾ night${settings.hard && champion() ? ' · Hard mode: fewer lives, quicker medals' : ''}`),
+      ...(stars < 10 ? [note('Each track has three goals worth a star. Stars open regions, perks and paint.')] : []),
+      note(`${settings.hard && champion() ? '' : '♥ limited lives · '}⚑ boss jump · ☂ rain · ☾ night`),
     ], [
       ...REGIONS.map(([name, need], r) => [
         stars >= need ? name : `${name} · needs ★${need}`,
