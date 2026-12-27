@@ -1,8 +1,8 @@
 // Menu screens built on hud.menu: main, career map, stage briefing, how to ride, settings.
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
-import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage } from './career.js';
-import { controlsTable, goalList, slider, toggle, speedText } from './hud.js';
+import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage, streak } from './career.js';
+import { controlsTable, goalList, slider, toggle, speedText, copies } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
@@ -35,7 +35,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     hud.menu('Ridgefall', [`${rank} · ${points} reputation · ★ ${totalStars()}/${STAGES.length * 3}`], [
       [`Drop in: ${stage.name}`, start],
       ['Career', career],
-      [[`Daily track ${starLine(daily)}`, () => go('daily')], ['Free ride', () => freeRide()]],
+      [[`Daily track ${starLine(daily)}${streak() ? ` · ${streak()} day streak` : ''}`, () => go('daily')], ['Free ride', () => freeRide()]],
       [['How to ride', howTo], ['Practice', () => go('practice')]],
       [['Rider style', () => style()], ['Rider record', record]],
       [['Settings', () => options()], ['Credits', credits]],
@@ -83,12 +83,6 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === focus)?.focus();
   }
 
-  function copyLink({ target }) {
-    const failed = () => { target.textContent = 'Copy the address bar to share'; };
-    if (!navigator.clipboard) return failed();
-    navigator.clipboard.writeText(location.href).then(() => { target.textContent = 'Link copied'; }, failed);
-  }
-
   function medalLine() {
     const times = medalTimes(stage);
     if (!times) return []; // the daily track has no medals
@@ -109,7 +103,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ...(practice ? [] : [b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet']),
       ...medalLine(),
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
-    ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copyLink]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? main : career)]);
+    ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? main : career)]);
     if (focus !== undefined) focusRow(focus);
   }
 

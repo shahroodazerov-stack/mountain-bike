@@ -10,11 +10,11 @@ import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { bound, keyName } from './game/binds.js';
 import { createAudio } from './game/audio.js';
-import { createHud, fmt, tally, speedText } from './game/hud.js';
+import { createHud, fmt, tally, speedText, copies } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, PRACTICE } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, streak, countDay, starLine, PRACTICE } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -233,6 +233,7 @@ function finish() {
   const rows = () => [buttons[0], buttons.slice(1)]; // one row under "Ride again", so the results fit short windows
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
+  if (run.finished && stage.id === 'daily') countDay(stage.seed);
   hud.clear(); // the results list the new stars, so their toasts would only cover it
   if (lessons) { // nothing is scored or saved here
     buttons.splice(buttons.findIndex(([label]) => label === 'Career'), 1); // no Career from the practice track
@@ -258,9 +259,11 @@ function finish() {
     save(`ghost.${stage.key}`, trace);
   }
   audio.land(score);
+  const days = stage.id === 'daily' ? streak(stage.seed) : 0;
+  if (days) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...timesResult(), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...timesResult(), ...(days ? [`${days} day streak`] : []), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], rows());
   showResults();
@@ -281,6 +284,14 @@ function timesResult() {
   const place = times.indexOf(time);
   return times.length < 2 ? [] : [`Top times: ${times.map((t, i) => `${fmt(t)}${i === place ? ' (this run)' : ''}`).join(' · ')}`];
 }
+
+// today's run as a few lines of text to share
+const resultCard = (score, days) => [
+  `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`,
+  `${fmt(time)} · ${score} pts · ${starLine(stage)}`,
+  `${days} day streak`,
+  `${location.origin}${location.pathname}?stage=daily`,
+].join('\n');
 
 // the engine respawns the bike by itself a few seconds after a crash
 function ride(c, dt) {
