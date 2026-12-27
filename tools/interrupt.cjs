@@ -17,6 +17,9 @@ const assert = require('assert');
     await r.fulfill({ response: res, body });
   });
   await p.addInitScript(() => {
+    const pad = { mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0 })) };
+    window.__pad = { pad, on: false };
+    navigator.getGamepads = () => [window.__pad.on ? pad : null];
     let cbs = [], t = performance.now();
     window.requestAnimationFrame = (f) => cbs.push(f);
     window.__tick = (n) => { for (let i = 0; i < n; i++) { t += 1000 / 30; const q = cbs; cbs = []; q.forEach((f) => f(t)); } };
@@ -89,6 +92,92 @@ const assert = require('assert');
     await step('career from results', async () => {
       await finish(); await click('Career'); await click('Back'); assert.equal(await title(), 'Ridgefall');
       await press('Backspace'); assert.equal(await title(), 'Ridgefall', 'the finished run stays finished');
+    });
+    // the same again with a gamepad alone: standard mapping, A 0, B 1, Back 8, Start 9, d-pad 12-15
+    const set = (i, v) => p.evaluate(([i, v]) => { __pad.pad.buttons[i].value = v; }, [i, v]);
+    const tap = async (i) => { await set(i, 1); await tick(1); await set(i, 0); await tick(1); };
+    const [A, B, BACK, START, DOWN, LEFT] = [0, 1, 8, 9, 13, 14];
+    const focused = () => p.evaluate(() => { const e = document.activeElement; return (e.closest('label') ?? e).textContent; });
+    const pick = async (name) => { // d-pad down until the focus is on it
+      for (let i = 0; i < 60; i++) {
+        const at = await focused();
+        if (typeof name === 'string' ? at === name : name.test(at)) return;
+        await tap(DOWN);
+      }
+      throw new Error(`gamepad cannot reach ${name} on ${await title()}`);
+    };
+    const choose = async (name) => { await pick(name); await tap(A); };
+    const at = async (name) => assert.equal(await title(), name);
+    const visit = async (button, name, inside = async () => {}) => {
+      const from = await title();
+      await choose(button); await at(name); await inside(); await tap(B); await at(from);
+    };
+    await step('pad: every menu', async () => {
+      await p.evaluate(() => { __pad.on = true; });
+      await at('Ridgefall');
+      await visit(/^Career/, 'Career');
+      await visit('More tracks', 'More tracks', () => visit('Free ride', 'Free ride', () => choose('Random number')));
+      await visit('Rider', 'Rider', async () => { await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
+      await visit('How to ride', 'How to ride', () => visit('Trick book', 'Trick book'));
+    });
+    await step('pad: every setting', () => visit('Settings', 'Settings', async () => {
+      for (const name of ['Music volume', 'Effects volume']) {
+        await pick(name);
+        const value = () => p.evaluate(() => Number(document.activeElement.value));
+        const before = await value();
+        await tap(LEFT);
+        assert((await value()) < before, `${name} did not move`);
+      }
+      for (const name of ['mph', 'riding hints', 'Landing help', 'Large text', 'Camera shake', 'rumble', 'Low graphics']) {
+        await pick(new RegExp(name));
+        const on = () => p.evaluate(() => document.activeElement.checked);
+        const before = await on();
+        await tap(A); assert.notEqual(await on(), before, `${name} did not flip`);
+        await tap(A);
+      }
+      await visit('Keyboard controls', 'Keys');
+      await visit('Credits', 'Credits', async () => { // taller than a small window: the right stick scrolls it
+        await p.setViewportSize({ width: 800, height: 450 });
+        const top = () => p.evaluate(() => document.querySelector('#hud .menu').scrollTop);
+        const stick = async (v) => { await p.evaluate((v) => { __pad.pad.axes[3] = v; }, v); await tick(30); await p.evaluate(() => { __pad.pad.axes[3] = 0; }); };
+        await stick(-1); assert.equal(await top(), 0, 'right stick did not scroll up');
+        await stick(1); assert((await top()) > 50, 'right stick did not scroll down');
+        await p.setViewportSize({ width: 960, height: 540 });
+      });
+    }));
+    await step('pad: drop in and pause', async () => {
+      await choose(/^Drop in/); await tick(150); await riding('pad drop in');
+      await tap(START); await at('Paused'); await frozen('pad pause');
+      await tap(START); await riding('Start resumes');
+      await tap(START); await visit('Controls', 'Controls'); await visit('Settings', 'Settings');
+      await tap(B); await riding('B resumes');
+    });
+    await step('pad: photo mode', async () => {
+      await tap(START); await choose('Photo mode'); await frozen('pad photo');
+      const saved = p.waitForEvent('download', { timeout: 10000 });
+      await tap(A); await saved;
+      await tap(B); await at('Paused'); await choose('Resume'); await riding('after pad photo');
+    });
+    await step('pad: unplug and plug back in', async () => {
+      await p.evaluate(() => { __pad.on = false; dispatchEvent(new Event('gamepaddisconnected')); });
+      await tick(2); await at('Paused'); await frozen('unplugged');
+      await p.evaluate(() => { __pad.on = true; });
+      await tick(2); await tap(A); await riding('plugged back in');
+    });
+    await step('pad: hold Back restarts', async () => {
+      await set(BACK, 1); await tick(1); await p.waitForTimeout(800); await tick(1); await set(BACK, 0);
+      await restarted('hold Back');
+    });
+    await step('pad: restart and quit from pause', async () => {
+      await tap(START); await choose('Restart run'); await restarted('pad restart');
+      await tap(START); await choose('Quit to menu'); await at('Ridgefall');
+    });
+    await step('pad: results, replay and career', async () => {
+      await choose(/^Drop in/); await tick(150); await finish();
+      await choose('Watch replay'); await at(''); await tick(10); await tap(A); await tap(B);
+      assert.match(await title(), /Finished|New best/);
+      await choose('Ride again'); await tick(150); await finish();
+      await choose('Career'); await at('Career'); await tap(B); await at('Ridgefall');
     });
   } catch (error) {
     errs.push(error.message);
