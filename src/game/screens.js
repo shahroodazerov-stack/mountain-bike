@@ -54,7 +54,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   const km = (spec) => `${(spec.length / 1000).toFixed(1)} km`;
   // what a track risks and what it pays
   const offerLabel = (spec) => [spec.name, km(spec), STYLES[spec.style], ...tour.modNames(spec).filter((m) => m !== 'Steep' && m !== 'Long'),
-    ...(spec.boss ? ['⚑ boss jump'] : []), `pays ×${tour.multiplier(spec)}`, ...(tour.givesLife(spec) ? ['+1 life'] : [])].join(' · ');
+    ...(spec.boss ? ['⚑ boss jump'] : []), `pays ×${tour.multiplier(spec)}`, ...(!spec.boss && tour.livesBack(spec) > 1 ? ['2 lives back'] : [])].join(' · ');
   const loadLeg = () => { location.search = '?stage=tour'; };
 
   // ended: the summary of a tour that a restart has just ended
@@ -64,7 +64,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       const best = tour.record();
       return hud.menu('Tour', [
         ...(ended ? [`Out of lives. The tour ended on leg ${ended.legs + 1} with ${ended.score} pts`] : []),
-        `${tour.LEGS} legs on one pool of ${tour.MAX_LIVES} lives, ending on a boss jump. Pick your track each leg, and a perk or a life between them.`,
+        `${tour.LEGS} legs on one pool of ${tour.MAX_LIVES} lives, ending on a boss jump. Pick your track each leg, and a perk or a spare life between them. Clearing a leg gives a life back, a risky one two.`,
         ...(best?.score ? [`Best tour: ${best.score} pts, ${best.won ? `completed in ${clock(best.time)}` : `${best.legs} of ${tour.LEGS} legs`}`] : []),
         ...(best?.wins ? [`Tours completed: ${best.wins}`] : []),
       ], [['Start tour', () => { tour.begin(1 + Math.floor(Math.random() * 1e9)); tourScreen(); }], back('Back', main)]);
@@ -72,11 +72,11 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     const status = `${hearts(t.lives)} · ${t.score} pts`;
     const abandon = ['Abandon tour', () => hud.menu('Abandon this tour?', [status], [
       back('Keep going', () => tourScreen()),
-      ['Abandon', () => { tour.end(false); tourScreen(); }],
+      ['Abandon', () => { if (tour.current(t)) tour.end(false); tourScreen(); }],
     ])];
     const leave = [abandon, back('Back', main)];
     if (t.phase === 'camp') {
-      const pick = (choice) => () => { tour.camp(choice); tourScreen(); };
+      const pick = (choice) => () => { tour.camp(t, choice); tourScreen(); };
       return hud.menu('Camp', [status, `Leg ${t.leg} of ${tour.LEGS} is behind you. Take one thing before the next.`], [
         ...PERKS.map(([id, name, , what]) => [`${name}: ${what} for the next leg`, pick(id)]),
         ['+1 life', pick('life'), { disabled: t.lives >= tour.MAX_LIVES }],
@@ -87,7 +87,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     const perkName = PERKS.find(([id]) => id === t.perk)?.[1];
     if (t.phase === 'choose') {
       return hud.menu(title, [status, note(t.leg === tour.LEGS - 1 ? 'One way down is left.' : 'Harder tracks pay more. The pay multiplies everything you score on the leg.')], [
-        ...tour.offers(t.seed, t.leg).map((spec, i) => [offerLabel(spec), () => { tour.choose(i); loadLeg(); }]),
+        ...tour.offers(t.seed, t.leg).map((spec, i) => [offerLabel(spec), () => { if (tour.choose(t, i)) loadLeg(); else tourScreen(); }]),
         leave,
       ]);
     }

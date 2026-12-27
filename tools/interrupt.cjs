@@ -6,12 +6,13 @@ const assert = require('assert');
 
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+  const context = await b.newContext({ viewport: { width: 960, height: 540 } });
+  const p = await context.newPage();
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await p.route(/\/src\/render\/index\.js(\?.*)?$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export function createRenderer() { return { draw() {}, setLook() {}, setQuality() {}, setCamera() {}, setShake() {} }; }' }));
-  await p.route(/\/src\/engine\.js(\?.*)?$/, async (r) => {
+  await context.route(/\/src\/render\/index\.js(\?.*)?$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export function createRenderer() { return { draw() {}, setLook() {}, setQuality() {}, setCamera() {}, setShake() {} }; }' }));
+  await context.route(/\/src\/engine\.js(\?.*)?$/, async (r) => {
     const res = await r.fetch();
     const body = (await res.text()).replace(/return \{(\s*)length,/, 'return window.__engine = {$1length,');
     await r.fulfill({ response: res, body });
@@ -202,13 +203,21 @@ const assert = require('assert');
         if (leg === 1) { // this camp and pick with the gamepad
           await p.evaluate(() => { __pad.on = true; });
           await choose('+1 life'); await at('Tour · leg 2 of 5');
-          await pick(/pays ×.*life/);
+          await pick(/lives back/);
           await load(async () => { await set(A, 1); await tick(1); });
         } else {
           await click(/^Armour/);
           await load(() => offer(leg < 4 ? 1 : 0).click());
         }
         await dropIn();
+        if (leg === 1) { // photo mode inside a leg, and the replay of the next finish
+          await press('Escape'); await click('Photo mode'); await press('Escape'); await click('Resume'); await riding('photo inside a leg');
+        }
+        if (leg === 2) {
+          await finish(); await click('Watch replay'); await press('Backspace'); await at('');
+          await press('Escape'); await at('Leg clear'); await click('Continue tour'); await at('Camp');
+          await click(/^Armour/); await load(() => offer(0).click()); await dropIn(); leg++;
+        }
       }
       await click('Tour screen'); await at('Tour');
       assert.match(await p.locator('#hud .menu').textContent(), /Best tour: \d+ pts, completed/);
@@ -220,6 +229,30 @@ const assert = require('assert');
       await press('Backspace'); await at('Tour');
       assert.match(await p.locator('#hud .menu').textContent(), /Out of lives/);
       await click('Back'); await at('Ridgefall');
+    });
+    const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('ridgefall.tour')));
+    await step('tour: back button and a second tab change nothing', async () => {
+      await click('Tour'); await click('Start tour'); await load(() => offer(0).click());
+      await Promise.all([p.waitForEvent('load'), p.goBack()]);
+      await p.waitForSelector('#hud .menu button', { timeout: 60000 }); await tick(2);
+      assert.equal((await saved()).pick, 0);
+      assert.equal(await offer(0).count(), 0, 'no second pick after going back');
+      await click('Back'); await click('Back'); await at('Ridgefall'); // back lands on the page before the tour: its stage briefing
+      await click('Continue tour'); await load(() => p.locator('#hud .menu').getByRole('button', { name: /^Ride / }).click());
+      await dropIn(); await finish(); await click('Continue tour'); await at('Camp');
+      // the same camp open twice: only the first pick counts
+      const other = await context.newPage(); // stubbed like the first
+      await other.goto(p.url()); await other.waitForSelector('#hud .menu button', { timeout: 60000 });
+      await click(/^Armour/);
+      await other.getByRole('button', { name: /^Grip tyres/ }).click();
+      assert.equal((await saved()).perk, 'armour');
+      await other.close();
+      await click('Abandon tour'); await click('Abandon'); await at('Tour');
+    });
+    await step('tour: a broken save is just no tour', async () => {
+      await p.evaluate(() => { localStorage.setItem('ridgefall.tour', '{"phase":"ride","lives":1e9}'); localStorage.setItem('ridgefall.bestTour', '[1'); });
+      await load(() => p.evaluate(() => location.reload()));
+      await at('Tour'); await click('Start tour'); await at('Tour · leg 1 of 5');
     });
   } catch (error) {
     errs.push(error.message);

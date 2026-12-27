@@ -4,14 +4,19 @@ import { test } from 'node:test';
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
 const tour = await import('./tour.js');
-const { LEGS, MAX_LIVES, offers, begin, choose, active, riding, retry, setLives, clear, camp, end, record, legStage, multiplier, givesLife } = tour;
+const { LEGS, MAX_LIVES, offers, begin, active, retry, clear, end, record, legStage, legKey, multiplier, livesBack, current } = tour;
+// the screens act on the tour as it was drawn; these act on it as it is
+const choose = (i) => tour.choose(active(), i);
+const camp = (choice) => tour.camp(active(), choice);
+const riding = () => tour.riding(legKey(active()));
+const setLives = (n) => tour.setLives(legKey(active()), n);
 
 test('each leg offers a calm and a riskier track, the same every time, and ends on the boss', () => {
   for (let seed = 1; seed < 200; seed++) {
     for (let leg = 0; leg < LEGS - 1; leg++) {
       const [calm, risky] = offers(seed, leg);
       assert.ok(calm.mods.length <= 1 && risky.mods.length >= 2 && new Set(risky.mods).size === risky.mods.length);
-      assert.ok(multiplier(risky) > multiplier(calm) && givesLife(risky) && !givesLife(calm) && calm.name !== risky.name);
+      assert.ok(multiplier(risky) > multiplier(calm) && livesBack(risky) === 2 && livesBack(calm) === 1 && calm.name !== risky.name);
       assert.ok([0, 1, 2].includes(calm.style) && !calm.boss);
     }
     const last = offers(seed, LEGS - 1);
@@ -37,9 +42,9 @@ test('a whole tour: shared lives, scores multiply, a perk or a life between legs
       assert.ok(result.summary.won && result.summary.isBest);
       break;
     }
-    assert.equal(result.tour.lives, 3); // the risky track gave one back
+    assert.equal(result.tour.lives, 4); // the risky track gave two back
     assert.equal(result.tour.phase, 'camp');
-    assert.equal(camp(leg ? 'armour' : 'life').lives, leg ? 3 : 4);
+    assert.equal(camp(leg ? 'armour' : 'life').lives, leg ? 4 : 5);
     assert.equal(active().perk, leg ? 'armour' : null);
     assert.equal(active().phase, 'choose');
   }
@@ -83,4 +88,58 @@ test('a damaged save is no tour', () => {
     data.set('ridgefall.tour', bad);
     assert.equal(active(), null);
   }
+});
+
+test('a screen left over from earlier cannot change the tour', () => {
+  const chooseScreen = begin(11);
+  tour.choose(chooseScreen, 0);
+  riding();
+  assert.equal(tour.choose(chooseScreen, 1), null); // back button: no second pick, no free retry
+  assert.equal(active().pick, 0);
+  assert.equal(active().started, true);
+  setLives(2);
+  setLives(4); // a second tab on the same leg
+  assert.equal(active().lives, 2);
+  tour.setLives('tour.1.0.0', 1);
+  assert.equal(active().lives, 2);
+  clear(100, 10);
+  const campScreen = active();
+  assert.ok(tour.camp(campScreen, 'life'));
+  const lives = active().lives;
+  assert.equal(tour.camp(campScreen, 'life'), null); // one thing per camp
+  assert.equal(active().lives, lives);
+  assert.equal(current(campScreen), null);
+  end(false);
+  assert.equal(end(false), null);
+});
+
+test('running out on any leg ends the tour there', () => {
+  for (let leg = 0; leg < LEGS; leg++) {
+    begin(13);
+    for (let i = 0; i < leg; i++) { choose(0); clear(10, 10); camp('armour'); }
+    choose(0);
+    riding();
+    setLives(1);
+    const summary = retry();
+    assert.deepEqual([summary.won, summary.legs], [false, leg]);
+    assert.equal(active(), null);
+  }
+});
+
+test('a tampered or half-written save cannot break the screens', () => {
+  const good = begin(5);
+  for (const change of [{ lives: 1e9 }, { lives: 2.5 }, { seed: -4 }, { score: null }, { leg: -1 }, { perk: 'rocket' }, { phase: 'ride', pick: 'length' }]) {
+    data.set('ridgefall.tour', JSON.stringify({ ...good, ...change }));
+    assert.equal(active(), null, JSON.stringify(change));
+  }
+  for (const bad of ['7', '"x"', 'not json']) {
+    data.set('ridgefall.bestTour', bad);
+    assert.equal(record(), null);
+  }
+  data.set('ridgefall.bestTour', '{"wins":"9","score":"lots"}');
+  assert.deepEqual(record(), { wins: 0 });
+  begin(5);
+  choose(0);
+  clear(300, 30);
+  assert.equal(end(false).isBest, true);
 });
