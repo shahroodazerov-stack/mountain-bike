@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader, unpack } from './bike.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { deckTest } from './features.js';
 import { waterfall } from './water.js';
@@ -140,12 +140,12 @@ function batches(group, items, geometry, material, place, shadow, range = 430, t
 
 // The meshes of a GLB, each recentred to sit on y=0 with footprint radius 1.
 async function loadVariants(name) {
-  const gltf = await new GLTFLoader().loadAsync(`${MODELS}${name}.glb`);
+  const gltf = await gltfLoader().loadAsync(`${MODELS}${name}.glb`);
   const out = [];
   gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((m) => {
     if (!m.isMesh) return;
-    const geo = m.geometry.clone().applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()));
+    const geo = unpack(m.geometry.clone()).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()));
     geo.computeBoundingBox();
     const b = geo.boundingBox, c = b.getCenter(new THREE.Vector3());
     const r = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
