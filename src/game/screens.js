@@ -2,7 +2,7 @@
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
 import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage, streak } from './career.js';
-import { controlsTable, goalList, slider, toggle, speedText, copies } from './hud.js';
+import { controlsTable, goalList, slider, toggle, speedText, copies, note, statList } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
@@ -35,14 +35,21 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function main() {
     const { rank, points } = reputation();
-    const daily = dailyStage();
-    hud.menu('Ridgefall', [`${rank} · ${points} reputation · ★ ${totalStars()}/${STAGES.length * 3}`], [
+    const days = streak();
+    hud.menu('Ridgefall', [`${rank} · ${points} reputation · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}`], [
       [`Drop in: ${stage.name}`, start],
       ['Career', career],
-      [[`Daily track ${starLine(daily)}${streak() ? ` · ${streak()} day streak` : ''}`, () => go('daily')], ['Free ride', () => freeRide()]],
-      [['How to ride', howTo], ['Practice', () => go('practice')]],
-      [['Rider style', () => style()], ['Rider record', record]],
-      [['Settings', () => options()], ['Credits', credits]],
+      ['More tracks', tracks],
+      [['Rider', rider], ['How to ride', howTo], ['Settings', () => options()]],
+    ]);
+  }
+
+  function tracks() {
+    hud.menu('More tracks', [note('A new track every day, your own by seed, or a place to learn tricks')], [
+      [`Daily track ${starLine(dailyStage())}`, () => go('daily')],
+      ['Free ride', () => freeRide()],
+      ['Practice track', () => go('practice')],
+      back('Back', main),
     ]);
   }
 
@@ -82,7 +89,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ['Style', ...STYLES.map((name, i) => choice('style', i, name))],
       ['Length', ...FREE_LENGTHS.map((m) => choice('length', m, `${(m / 1000).toFixed(1)} km`))],
       [['Random seed', () => { picked.seed = randomSeed(); freeRide('Random seed'); }], ['Ride this track', ride]],
-      back('Back', main),
+      back('Back', tracks),
     ]);
     [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === focus)?.focus();
   }
@@ -100,14 +107,14 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     const practice = stage.id === 'practice';
     const place = free ? 'Free ride' : practice ? 'Flips, spins, grabs, whip, pumps and wall rides' : stage.region < 0 ? 'New every day' : REGIONS[stage.region][0];
     hud.menu(stage.name, [
-      `${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}`,
+      note(`${place} · ${styleOf(stage)} · ${(stage.length / 1000).toFixed(1)} km${stage.night ? ' · Night ride' : ''}`),
       ...(stage.boss ? ['⚑ Ends on the boss jump: keep your speed up'] : []),
       ...(stage.wet ? ['☂ Rain: less grip, brake earlier'] : []),
       ...(free || practice ? [] : [goals(stage)]),
       ...(practice ? [] : [b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet']),
-      ...medalLine(),
+      ...medalLine().map(note),
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
-    ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? main : career)]);
+    ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
     if (focus !== undefined) focusRow(focus);
   }
 
@@ -133,23 +140,28 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
         style(i);
       }, { current: (settings[part] ?? null) === hex, disabled: stars < need }];
     })];
-    hud.menu('Rider style', [`★ ${stars} earned`], [row('jersey', 'Jersey'), row('frame', 'Frame'), back('Back', main)], true);
+    hud.menu('Rider style', [`★ ${stars} earned`], [row('jersey', 'Jersey'), row('frame', 'Frame'), back('Back', rider)], true);
     focusRow(focus);
   }
 
-  function record() {
+  function rider() {
     const s = stats();
     const distance = settings.mph ? `${(s.distance / 1609).toFixed(1)} miles` : `${(s.distance / 1000).toFixed(1)} km`;
-    hud.menu('Rider record', [
-      `${s.runs} runs · ${s.finishes} finished · ${s.crashes} crashes`,
-      `${distance} ridden · ${s.tricks} tricks · ${s.gaps} gaps cleared`,
-      `Top speed ${speedText(s.topSpeed, settings.mph)} · longest air ${s.longestAir.toFixed(1)} s`,
-      `Best combo x${s.combo} · best jump ${s.bestJump} points`,
-    ], [back('Back', main)]);
+    hud.menu('Rider', [statList([
+      ['Runs', `${s.runs}, ${s.finishes} finished`],
+      ['Distance', distance],
+      ['Tricks landed', s.tricks],
+      ['Gaps cleared', s.gaps],
+      ['Crashes', s.crashes],
+      ['Top speed', speedText(s.topSpeed, settings.mph)],
+      ['Longest air', `${s.longestAir.toFixed(1)} s`],
+      ['Best combo', `x${s.combo}`],
+      ['Best jump', `${s.bestJump} points`],
+    ])], [['Jersey and frame', () => style()], back('Back', main)]);
   }
 
   // CC BY 4.0 needs title, author, source, licence and changes; keep in step with public/assets/CREDITS.md
-  function credits() {
+  function credits(leave) {
     const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
     const line = (...parts) => { const p = document.createElement('p'); p.append(...parts); return p; };
     const model = (title, author, id, changes) => line(link(`"${title}" by ${author}`, `https://sketchfab.com/3d-models/${id}`), `. Changes: ${changes}.`);
@@ -184,7 +196,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     hud.menu('Credits', [
       models,
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
-    ], [back('Back', main)]);
+    ], [back('Back', () => options(leave))]);
   }
 
   function howTo() {
@@ -192,7 +204,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       controls(),
       'Land tricks back to back to multiply a combo. A manual keeps it alive. A crash loses it.',
       'Clear gaps, take the narrow shortcuts, ride the wooden walls and pass close to trees for extra points.',
-    ], [['Trick book', trickBook], back('Back', main)]);
+    ], [[['Practice track', () => go('practice')], ['Trick book', trickBook]], back('Back', main)]);
   }
 
   function trickBook() {
@@ -233,7 +245,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
         saveSettings();
         renderer.setQuality(settings.quality);
       }),
-    ], [[['Keyboard controls', () => keys(leave)], ['Toggle fullscreen', fullscreen]], back('Back', leave)]);
+    ], [[['Keyboard controls', () => keys(leave)], ['Toggle fullscreen', fullscreen], ['Credits', () => credits(leave)]], back('Back', leave)]);
   }
 
   function keys(leave, message = 'Pick an action, then press its new key. Esc cancels.', focus = 0) {
