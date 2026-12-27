@@ -332,6 +332,7 @@ export function createScenery(engine, trail, night = false, contacts) {
 
   const scatter = (list, variants, scale, wide = 1, sink = 0) => variants.forEach((v, k) => {
     v.mat.side = THREE.DoubleSide;
+    v.mat.onBeforeCompile = seeThrough; // a fern leaf at the lens hides as much as a branch
     batches(group, list.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
       const s = scale(it);
       o.position.set(it.x, ground(it.x, it.z) - 0.03 - sink * s, it.z);
