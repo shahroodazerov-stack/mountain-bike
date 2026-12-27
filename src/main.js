@@ -17,13 +17,15 @@ import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
+import * as tour from './game/tour.js';
 
 const STEP = 1 / 120;
 
 const params = new URLSearchParams(location.search);
 const wanted = params.get('stage');
 const free = freeStage(params.get('free') ?? '');
-const stage = free ?? (wanted === 'daily' ? dailyStage() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === (wanted ?? load('last'))) ?? STAGES[0]); // the menu offers the stage last ridden
+const leg = wanted === 'tour' && tour.active()?.phase === 'ride' ? tour.legStage(tour.active()) : null;
+const stage = free ?? leg ?? (wanted === 'daily' ? dailyStage() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === (wanted ?? load('last'))) ?? STAGES[0]); // the menu offers the stage last ridden
 // on the public page a new player should see what is happening, not a black screen
 const boot = Object.assign(document.createElement('p'), { textContent: 'Loading Ridgefall…', role: 'status' });
 boot.style.cssText = 'position:fixed;inset:45% 10% auto;margin:0;color:#fff;font:18px system-ui,sans-serif;text-align:center';
@@ -115,10 +117,18 @@ function toMenu() {
 }
 
 function start() {
+  let onTour = null, again = false;
+  if (stage.id === 'tour') {
+    const t = tour.active();
+    if (t?.phase !== 'ride' || tour.legKey(t) !== stage.key) return; // this leg is behind us
+    again = t.started;
+    onTour = tour.retry(); // a second go at a leg costs a life, however it is asked for
+    if (!onTour.phase) { toMenu(); screens.tour(onTour); return; }
+  }
   endClip();
   audio.unlock();
   engine.reset();
-  engine.setPerk(perk()?.[0] ?? null);
+  engine.setPerk(onTour ? onTour.perk : perk()?.[0] ?? null);
   tricks.reset();
   stunts.reset();
   run = newRun();
@@ -134,7 +144,7 @@ function start() {
   if (stage.region >= 0) save('last', stage.id);
   bonus = sponsor(Math.random(), stage.goals);
   bonusWon = !!lessons; // no sponsor on the practice track
-  lives = livesFor(stage);
+  lives = onTour ? onTour.lives : livesFor(stage);
   time = 0; lost = 0; crashed = false; bail = 0; adrift = 0;
   countdown = mode === 'menu' ? 3 : 1.5; // a retry gets back to riding sooner
   listObjectives();
@@ -144,6 +154,7 @@ function start() {
   hud.showRide(true);
   hud.big('3');
   audio.beep();
+  if (again) hud.toast('Riding the leg again cost a life');
 }
 
 function respawn() {
@@ -160,8 +171,12 @@ function fall(message) {
   audio.crash();
   input.rumble(1, 1, 500); // both motors, long
   // said once a run, where a rider who wants to start over will be looking
-  hud.toast(run.crashes === 1 ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
-  if (!lives || --lives > 0) return;
+  hud.toast(run.crashes === 1 && stage.id !== 'tour' ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
+  if (!lives) return;
+  if (--lives > 0) {
+    if (stage.id === 'tour') tour.setLives(lives); // saved at once, so leaving does not give it back
+    return;
+  }
   mode = 'finishing';
   finishing = 2;
   hud.big('RUN OVER');
@@ -171,7 +186,7 @@ function pause(from = mode) {
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
   const sheet = () => hud.menu('Controls', [screens.controls()], [['Back', () => pause(from), { back: true }]]);
-  hud.menu('Paused', [screens.goals(stage)], [['Resume', resume, { back: true }], [['Controls', sheet], ['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ...(lessons && !lessons.done ? [['Skip lesson', () => { lessons.skip(); resume(); }]] : []), ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage)], [['Resume', resume, { back: true }], [['Controls', sheet], ['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ...(lessons && !lessons.done ? [['Skip lesson', () => { lessons.skip(); resume(); }]] : []), [stage.id === 'tour' ? 'Restart leg (costs a life)' : 'Restart run', start], ['Quit to menu', toMenu]]);
 }
 
 // the run is frozen; steer turns the camera, lean tilts it, pedal and brake zoom
@@ -249,6 +264,7 @@ function finish() {
   if (run.finished) checkGoals(); // finish-line goals
   if (run.finished && stage.id === 'daily') countDay(stage.seed);
   hud.clear(); // the results list the new stars, so their toasts would only cover it
+  if (stage.id === 'tour') return finishLeg();
   if (lessons) { // nothing is scored or saved here
     buttons.splice(buttons.findIndex(([label]) => label === 'Career'), 1); // no Career from the practice track
     showResults = () => hud.menu('Practice', [lessons.done ? 'All lessons done' : 'Ride again to carry on with the lessons'], rows());
@@ -300,6 +316,29 @@ function finish() {
   ], rows());
   if (!wasChampion && champion()) screens.finale(showResults); // the end of the career, once
   else showResults();
+}
+
+// a tour leg banks into the tour: no best, ghost or top times of its own
+function finishLeg() {
+  const t = tour.active();
+  if (t?.phase !== 'ride' || tour.legKey(t) !== stage.key) { toMenu(); screens.tour(); return; } // closed in another tab
+  const speedy = run.finished ? Math.max(0, Math.round((PAR - time) * 300)) : 0;
+  const result = run.finished ? tour.clear(tricks.score + speedy + (bonusWon ? BONUS_POINTS : 0), time) : { summary: tour.end(false) };
+  const { summary, points, life } = result;
+  if (run.finished) audio.land(points);
+  won.push(...achieve({ run, stage }));
+  const buttons = [['Watch replay', watch], ['Main menu', toMenu]];
+  if (clipType()) buttons.splice(1, 0, ['Save clip', saveClip]);
+  const next = [summary ? 'Tour screen' : 'Continue tour', () => { toMenu(); screens.tour(); }];
+  const title = summary ? (summary.won ? 'Tour complete' : 'Tour over') : 'Leg clear';
+  const lines = [
+    tally(summary ? summary.score : points),
+    run.finished ? `${stage.name} in ${fmt(time)} · +${points} pts${life ? ' · a life back' : ''}` : `Out of lives ${Math.round(engine.state().progress * 100)}% of the way down leg ${summary.legs + 1}`,
+    ...(summary ? [summary.isBest ? 'Your best tour yet' : `${summary.legs} of ${tour.LEGS} legs`] : [`${'♥'.repeat(result.tour.lives)} · tour total ${result.tour.score} pts`]),
+    ...(won.length ? [`Achievement: ${won.join(' · ')}`] : []),
+  ];
+  showResults = () => hud.menu(title, lines, [next, buttons]);
+  showResults();
 }
 
 // how far ahead of an even pace to the target medal; riders hold a near even pace down these tracks
@@ -471,7 +510,7 @@ function frame(now) {
   if (mode === 'countdown') {
     const before = Math.ceil(countdown);
     countdown -= dt;
-    if (countdown <= 0) { mode = 'riding'; hud.big(''); hud.toast(c.pad && audio.blocked() ? 'Click or press a key once for sound' : 'Drop in!'); audio.beep(true); }
+    if (countdown <= 0) { mode = 'riding'; if (stage.id === 'tour') tour.riding(); hud.big(''); hud.toast(c.pad && audio.blocked() ? 'Click or press a key once for sound' : 'Drop in!'); audio.beep(true); }
     else if (Math.ceil(countdown) !== before) { hud.big(String(Math.ceil(countdown))); audio.beep(); }
   }
 
@@ -548,5 +587,6 @@ const away = () => { if (mode === 'riding' || mode === 'countdown') pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 addEventListener('blur', away);
 toMenu();
-if (wanted || free) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
+if (wanted === 'tour') screens.tour();
+else if (wanted || free) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
 requestAnimationFrame(frame);

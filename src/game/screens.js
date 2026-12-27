@@ -5,6 +5,7 @@ import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, tot
 import { ACHIEVEMENTS, earned } from './achievements.js';
 import { controlsTable, goalList, slider, toggle, speedText, copies, note, statList } from './hud.js';
 import { settings, saveSettings } from './store.js';
+import * as tour from './tour.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
 const key = (...ids) => ids.map((id) => keyName(bound(id))).filter(Boolean).join(' ');
@@ -37,13 +38,68 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   function main() {
     const { rank } = reputation();
     const days = streak();
+    const onTour = stage.id === 'tour'; // a tour leg is ridden only through the tour screen
+    const tourButton = [tour.active() ? 'Continue tour' : 'Tour', () => tourScreen()];
     hud.menu('Ridgefall', [`${rank} · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}`], [
       // a shared link can point at a stage this rider has not opened yet
-      unlocked(stage) ? [`Drop in: ${stage.name}`, start] : [`Drop in: ${STAGES[0].name}`, () => go(STAGES[0].id)],
+      onTour ? tourButton : unlocked(stage) ? [`Drop in: ${stage.name}`, start] : [`Drop in: ${STAGES[0].name}`, () => go(STAGES[0].id)],
       ['Career', career],
+      ...(onTour ? [] : [tourButton]),
       ['More tracks', tracks],
       [['Rider', rider], ['How to ride', howTo], ['Settings', () => options()]],
     ]);
+  }
+
+  const hearts = (lives) => '♥'.repeat(lives);
+  const km = (spec) => `${(spec.length / 1000).toFixed(1)} km`;
+  // what a track risks and what it pays
+  const offerLabel = (spec) => [spec.name, km(spec), STYLES[spec.style], ...tour.modNames(spec).filter((m) => m !== 'Steep' && m !== 'Long'),
+    ...(spec.boss ? ['⚑ boss jump'] : []), `pays ×${tour.multiplier(spec)}`, ...(tour.givesLife(spec) ? ['+1 life'] : [])].join(' · ');
+  const loadLeg = () => { location.search = '?stage=tour'; };
+
+  // ended: the summary of a tour that a restart has just ended
+  function tourScreen(ended) {
+    const t = tour.active();
+    if (!t) {
+      const best = tour.record();
+      return hud.menu('Tour', [
+        ...(ended ? [`Out of lives. The tour ended on leg ${ended.legs + 1} with ${ended.score} pts`] : []),
+        `${tour.LEGS} legs on one pool of ${tour.MAX_LIVES} lives, ending on a boss jump. Pick your track each leg, and a perk or a life between them.`,
+        ...(best?.score ? [`Best tour: ${best.score} pts, ${best.won ? `completed in ${clock(best.time)}` : `${best.legs} of ${tour.LEGS} legs`}`] : []),
+        ...(best?.wins ? [`Tours completed: ${best.wins}`] : []),
+      ], [['Start tour', () => { tour.begin(1 + Math.floor(Math.random() * 1e9)); tourScreen(); }], back('Back', main)]);
+    }
+    const status = `${hearts(t.lives)} · ${t.score} pts`;
+    const abandon = ['Abandon tour', () => hud.menu('Abandon this tour?', [status], [
+      back('Keep going', () => tourScreen()),
+      ['Abandon', () => { tour.end(false); tourScreen(); }],
+    ])];
+    const leave = [abandon, back('Back', main)];
+    if (t.phase === 'camp') {
+      const pick = (choice) => () => { tour.camp(choice); tourScreen(); };
+      return hud.menu('Camp', [status, `Leg ${t.leg} of ${tour.LEGS} is behind you. Take one thing before the next.`], [
+        ...PERKS.map(([id, name, , what]) => [`${name}: ${what} for the next leg`, pick(id)]),
+        ['+1 life', pick('life'), { disabled: t.lives >= tour.MAX_LIVES }],
+        leave,
+      ]);
+    }
+    const title = `Tour · leg ${t.leg + 1} of ${tour.LEGS}`;
+    const perkName = PERKS.find(([id]) => id === t.perk)?.[1];
+    if (t.phase === 'choose') {
+      return hud.menu(title, [status, note(t.leg === tour.LEGS - 1 ? 'One way down is left.' : 'Harder tracks pay more. The pay multiplies everything you score on the leg.')], [
+        ...tour.offers(t.seed, t.leg).map((spec, i) => [offerLabel(spec), () => { tour.choose(i); loadLeg(); }]),
+        leave,
+      ]);
+    }
+    const spec = tour.offers(t.seed, t.leg)[t.pick];
+    const here = stage.key === tour.legKey(t);
+    hud.menu(title, [
+      status,
+      offerLabel(spec),
+      ...(perkName ? [`Perk: ${perkName}`] : []),
+      ...(spec.mods.includes('wet') ? ['☂ Rain: less grip, brake earlier'] : []),
+      ...(t.started ? ['You already started this leg: riding it again costs a life'] : []),
+    ], [[here ? 'Drop in' : `Ride ${spec.name}`, here ? start : loadLeg], leave]);
   }
 
   function tracks() {
@@ -305,5 +361,5 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     focusRow(focus);
   }
 
-  return { main, career, briefing, options, goals, controls, go, finale };
+  return { main, career, briefing, options, goals, controls, go, finale, tour: tourScreen };
 }
