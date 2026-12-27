@@ -139,7 +139,10 @@ export function createRenderer(canvas, engine, colours) {
       }
       if (s.photo) {
         bike.setHelmetCam(false);
-        if (helmetCam) bike.update(0, s); // give the rider a head back for the picture
+        // Pose the rider even here: the menus' turntable may be the first thing to draw them, and without
+        // this their arms stick straight out. Frozen mid-ride; a stopped rider may still settle onto a foot.
+        bike.update(s.speed < 0.5 && !s.airborne && !s.crashed ? dt : 0, s);
+        landing.update(s);
         chase.orbit(bike.focus, s.quat, s.photo); // nothing else moves
       }
       else {
@@ -185,16 +188,17 @@ export function createRenderer(canvas, engine, colours) {
       // riding among trees does the same, fading in by how deep under the branches the camera is
       const past = Math.max(0, chase.camera.position.distanceTo(bike.focus) + 1.5 - 3.5);
       scenery.userData.clear.value = 3.5 + past * (s.crashed || s.view || s.photo ? 1 : among(chase.camera.position, bike.focus));
-      if (!s.photo) {
-        air.update(dt, chase.camera, height * gl.getPixelRatio() * 0.8);
-        birds.update(dt, bike.focus);
-      balloons.update(dt, bike.focus);
-      lift?.update(dt);
-        scenery.userData.wind.value += dt;
-        props.userData.time.value += dt;
-        props.userData.rider.copy(bike.focus);
-        terrain.userData.time.value += dt;
-      }
+      // Stepped by nothing in a photo, not skipped: a scene first drawn that way (the menus' turntable) would
+      // otherwise show the birds and balloons heaped on the start line, as black shards under the bike.
+      const step = s.photo ? 0 : dt;
+      air.update(step, chase.camera, height * gl.getPixelRatio() * 0.8);
+      birds.update(step, bike.focus);
+      balloons.update(step, bike.focus);
+      lift?.update(step);
+      scenery.userData.wind.value += step;
+      props.userData.time.value += step;
+      props.userData.rider.copy(bike.focus);
+      terrain.userData.time.value += step;
       if (lamp) {
         ahead.set(0, 0, -1).applyQuaternion(heading.fromArray(s.quat)).setY(0).normalize();
         lamp.position.copy(bike.focus).addScaledVector(ahead, 0.25).y += 1.9;
