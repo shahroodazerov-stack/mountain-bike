@@ -101,6 +101,13 @@ export function createRenderer(canvas, engine, colours) {
     width = 0; // resize on the next frame
   }
   setQuality(colours?.quality);
+  // shaders and textures go to the GPU while the menu is up, not on first sight mid-run
+  const warm = () => {
+    scene.traverse((o) => [o.material ?? []].flat().forEach((m) => Object.values(m).forEach((v) => v?.isTexture && v.image && gl.initTexture(v))));
+    gl.compileAsync(scene, chase.camera);
+  };
+  THREE.DefaultLoadingManager.onLoad = warm; // the models arrive after this
+  warm();
   return {
     setLook: bike.setLook,
     setQuality,
