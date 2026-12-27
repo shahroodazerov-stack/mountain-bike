@@ -123,8 +123,8 @@ export function createStreaks() {
   return {
     object: lines,
     update(dt, speed, camera) {
-      const k = THREE.MathUtils.smoothstep(speed, 7, 17);
-      material.opacity = k * 0.25;
+      const k = THREE.MathUtils.smoothstep(speed, 9, 23);
+      material.opacity = k * 0.4;
       lines.visible = k > 0;
       lines.position.copy(camera.position);
       lines.quaternion.copy(camera.quaternion);

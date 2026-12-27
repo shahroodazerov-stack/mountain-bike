@@ -41,8 +41,11 @@ export function createChaseCamera(engine) {
       if (snap) dir.copy(fwd);
       else dir.lerp(fwd, 1 - Math.exp(-4 * dt)).normalize();
       // Speed feel: the faster you go, the closer and lower the camera and the wider the lens.
-      const rush = Math.min(s.speed / 16, 1);
-      want.fromArray(s.pos).addScaledVector(dir, -3.7 + rush * 0.6).addScaledVector(UP, 1.95 - rush * 0.3);
+      const rush = Math.min(s.speed / 22, 1); // keeps building up to 80 km/h
+      want.fromArray(s.pos).addScaledVector(dir, -4.2 + rush).addScaledVector(UP, 2.05 - rush * 0.5);
+      // Lead by most of the follow lag below (speed / 9 metres), or the rider would shrink into the distance.
+      want.x += s.vel[0] * 0.08;
+      want.z += s.vel[2] * 0.08;
       want.y = Math.max(want.y, engine.height(want.x, want.z) + 1.2);
       if (snap) camera.position.copy(want);
       else camera.position.lerp(want, 1 - Math.exp(-9 * dt));
@@ -72,7 +75,7 @@ export function createChaseCamera(engine) {
         camera.position.y = Math.max(eye.y + dip + Math.sin(t * 61) * shake, engine.height(eye.x, eye.z) + 0.3);
         camera.userData.dip = 0;
         camera.quaternion.copy(gaze);
-        camera.fov += (72 + rush * 14 - camera.fov) * (1 - Math.exp(-3 * dt));
+        camera.fov += (72 + rush * 18 - camera.fov) * (1 - Math.exp(-3 * dt));
         camera.near = 0.55; // clips the rider's own chest and shoulders, keeps hands and bars
         camera.updateProjectionMatrix();
         return;
@@ -92,7 +95,7 @@ export function createChaseCamera(engine) {
       const bank = s.airborne || s.crashed ? 0 : THREE.MathUtils.clamp(right.y, -0.7, 0.7) * 0.22;
       roll += (bank - roll) * (1 - Math.exp(-4 * dt));
       camera.rotateZ(roll);
-      const fov = 56 + rush * 22;
+      const fov = 58 + rush * 24;
       camera.fov += (fov - camera.fov) * (1 - Math.exp(-3 * dt));
       camera.updateProjectionMatrix();
     },
