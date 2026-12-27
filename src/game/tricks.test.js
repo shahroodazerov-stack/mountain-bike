@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import { test } from 'node:test';
-import { createTricks } from './tricks.js';
+import { createTricks, GRABS } from './tricks.js';
 
 const AIR = { airborne: true, spin: 0, flip: 0 };
 const GROUND = { airborne: false, spin: 0, flip: 0 };
@@ -30,6 +30,10 @@ test('released grab lands, held grab bails and loses the combo', () => {
   jump(t, 1, () => t.update(1 / 120, AIR, 0));
   assert.equal(t.update(1 / 120, GROUND, 0).type, 'bail');
   assert.equal(t.pot + t.chain + t.score, 0);
+});
+
+test('every grab scores and names itself', () => {
+  GRABS.forEach((name, i) => assert.equal(land(createTricks(), i).label, name));
 });
 
 test('engine flip and spin radians name the trick', () => {

@@ -65,7 +65,7 @@ export function createInput(target = window) {
         throttle: clamp((down('pedal') ? 1 : 0) + (b[7] ?? 0)),
         brake: clamp((down('brake') ? 1 : 0) + (b[6] ?? 0)),
         jump: down('hop') || b[0] > 0.5,
-        grab: [['grab1', 2], ['grab2', 3], ['grab3', 1]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
+        grab: [['grab1', 2], ['grab2', 3], ['grab3', 1], ['grab4', 5]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
         actions: queued,
         pad: !!pad,
       };

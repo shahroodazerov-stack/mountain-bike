@@ -13,7 +13,7 @@ import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk } from './game/career.js';
-import { settings, saveSettings, load, save } from './game/store.js';
+import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
 
@@ -195,7 +195,10 @@ function finish() {
   const extra = bonusWon ? BONUS_POINTS : 0;
   const score = tricks.score + speedy + extra;
   const isBest = record(stage, { score, time, splits });
-  if (isBest) save(`ghost.${stage.key}`, trace);
+  if (isBest) {
+    if (stage.id === 'daily') drop('ghost.day'); // a past day cannot be replayed, and its ghost fills storage
+    save(`ghost.${stage.key}`, trace);
+  }
   audio.land(score);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
@@ -361,7 +364,7 @@ function frame(now) {
     hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
-  const drawn = { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, steer: c.steer, lean: c.lean };
+  const drawn = { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, whip: s.airborne && GRABS[c.grab] === 'Whip' ? Math.sign(c.steer) || 1 : 0, steer: c.steer, lean: c.lean };
   if (mode === 'riding') tape.push([time, drawn, c]);
   const film = mode === 'replay' ? playback(dt) : null; // null again once the tape has run out
   if (film) {

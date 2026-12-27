@@ -5,6 +5,12 @@ export const load = (key, fallback = null) => {
 export const save = (key, value) => {
   try { localStorage.setItem(`ridgefall.${key}`, JSON.stringify(value)); } catch { /* storage blocked: lasts this visit */ }
 };
+// removes every saved key starting with `prefix`
+export const drop = (prefix) => {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(`ridgefall.${prefix}`)) localStorage.removeItem(key);
+  } catch { /* storage blocked: nothing saved to remove */ }
+};
 // phones start on low graphics
 const weak = globalThis.matchMedia?.('(pointer: coarse)').matches;
 export const settings = { music: 0.8, sfx: 0.8, mph: false, hints: true, quality: weak ? 'low' : 'high', ...load('settings', {}) };
