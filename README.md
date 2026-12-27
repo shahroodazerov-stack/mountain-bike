@@ -58,6 +58,9 @@ Touch screens get on-screen buttons.
 - **Bikes**: enduro (all-round), downhill (faster and planted, slower to spin) and hardtail (lively, rougher
   landings). Pick before a run or under Rider. Each bike has its own top times, and medal times follow the
   bike: 3% quicker on the downhill, 1.5% slower on the hardtail. Stars, best scores and ghosts are shared.
+- **Crews** (under Rider): ride for Skylarks (flips, spins and grabs pay 10% more), Longline (combos stay
+  open a second longer) or Ironroot (a crash still banks half your combo). Each has a goal that counts over
+  its runs and unlocks a jersey, then a frame colour.
 - **Rider**: lifetime records, fifteen achievements, jersey and frame colours.
 - **Music**: made in the browser, a different tune in each region. Going flat out adds a driving bass, and a
   combo brings in the lead and more drums.

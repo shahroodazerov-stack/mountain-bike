@@ -81,9 +81,12 @@ export function reputation() {
 }
 
 // Paint for the rider style screen: [name, hex (null keeps the model's own), stars needed, champions only]
+// a fifth entry names the crew and the rank that earns it (see crews.js)
 export const PAINT = {
-  jersey: [['Team', null, 0], ['Racing red', 0xc8202c, 0], ['Forest', 0x1f7a44, 3], ['Sky', 0x2b8fe0, 8], ['Violet', 0x7a3fd1, 16], ['Gold', 0xd9a520, 28], ['Champion', 0x18c6c0, 0, true]],
-  frame: [['Factory', null, 0], ['Black', 0x181a1c, 0], ['Orange', 0xff6a13, 3], ['Lime', 0x86d81f, 8], ['White', 0xe8e8e8, 16], ['Gold', 0xd9a520, 28]],
+  jersey: [['Team', null, 0], ['Racing red', 0xc8202c, 0], ['Forest', 0x1f7a44, 3], ['Sky', 0x2b8fe0, 8], ['Violet', 0x7a3fd1, 16], ['Gold', 0xd9a520, 28], ['Champion', 0x18c6c0, 0, true],
+    ['Skylarks', 0xff6f61, 0, false, ['skylarks', 1]], ['Longline', 0xd81b8c, 0, false, ['longline', 1]], ['Ironroot', 0x8a6a2f, 0, false, ['ironroot', 1]]],
+  frame: [['Factory', null, 0], ['Black', 0x181a1c, 0], ['Orange', 0xff6a13, 3], ['Lime', 0x86d81f, 8], ['White', 0xe8e8e8, 16], ['Gold', 0xd9a520, 28],
+    ['Skylarks', 0xff6f61, 0, false, ['skylarks', 2]], ['Longline', 0xd81b8c, 0, false, ['longline', 2]], ['Ironroot', 0x8a6a2f, 0, false, ['ironroot', 2]]],
 };
 
 // Riding perks, one per run: [id for engine.setPerk, name, stars needed, what it does]
