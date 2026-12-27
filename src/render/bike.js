@@ -38,18 +38,24 @@ function glove({ geometry, skeleton }) {
 
 // Career colours, patched into the models' shaders so they can change live. w = 0 keeps the authored look.
 // Jersey: the pale cloth in the shirt and sleeve areas of the rider's texture.
-function paintJersey(material, colour, armsOnly) {
+function paintJersey(material, colour, armsOnly, mud) {
   material.onBeforeCompile = (s) => {
     s.uniforms.uTint = colour;
     s.uniforms.uArmsOnly = armsOnly;
+    s.uniforms.uMud = mud;
     s.vertexShader = 'attribute vec2 glove;\nvarying vec2 vGlove;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vGlove = glove;`);
-    s.fragmentShader = 'uniform vec4 uTint;\nuniform float uArmsOnly;\nvarying vec2 vGlove;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.fragmentShader = `uniform vec4 uTint; uniform float uArmsOnly, uMud; varying vec2 vGlove;
+      float grain(vec2 p) { vec2 i = floor(p), f = fract(p); vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + i.x + i.y * 57.0) * 43758.5453); f = f * f * (3.0 - 2.0 * f); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       if (vGlove.y < uArmsOnly * 0.5) discard;
+      float skin = step(0.15, diffuseColor.r) * step(diffuseColor.b * 1.6, diffuseColor.r) * step(diffuseColor.g, diffuseColor.r * 0.85);
       float hi = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), lo = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
       if (vMapUv.y < 0.5 && vMapUv.y > (vMapUv.x < 0.52 ? 0.362 : 0.325) && lo > 0.1 && hi - lo < 0.3 * hi)
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove.x));`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove.x));
+      // splashed with mud: more of it the further down a wet track
+      float splat = grain(vMapUv * 110.0) * 0.6 + grain(vMapUv * 320.0) * 0.4, edge = 0.86 - uMud * 0.24;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.085, 0.05), (smoothstep(edge - 0.05, edge + 0.09, splat) * 0.85 + uMud * 0.12) * step(0.01, uMud) * (1.0 - 0.8 * skin));`);
   };
   material.customProgramCacheKey = () => 'jersey';
 }
@@ -217,7 +223,7 @@ function buildRider(dress, look) {
     const bones = [];
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
-      if (o.isMesh) { o.frustumCulled = false; paintJersey(o.material, look.jersey, look.armsOnly); }
+      if (o.isMesh) { o.frustumCulled = false; paintJersey(o.material, look.jersey, look.armsOnly, look.mud); }
       if (o.isSkinnedMesh) glove(o);
     });
     const bone = (re) => bones.find((b) => re.test(b.name));
@@ -294,7 +300,7 @@ function buildRider(dress, look) {
 
 // `ghost`: a material that replaces every surface, for the translucent best-run rider.
 export function createBike(engine, ghost) {
-  const look = { jersey: { value: new THREE.Vector4(0, 0, 0, 0) }, frame: { value: new THREE.Vector4(0, 0, 0, 0) }, armsOnly: { value: 0 } };
+  const look = { jersey: { value: new THREE.Vector4(0, 0, 0, 0) }, frame: { value: new THREE.Vector4(0, 0, 0, 0) }, armsOnly: { value: 0 }, mud: { value: 0 } };
   const dress = (o) => o.traverse((m) => {
     if (!m.isMesh) return;
     if (ghost) m.material = ghost;
@@ -381,6 +387,7 @@ export function createBike(engine, ghost) {
     },
     update(dt, s) {
       t += dt;
+      look.mud.value = engine.wet ? Math.min(s.progress ?? 0, 1) : 0;
       root.position.fromArray(s.pos);
       root.quaternion.fromArray(s.quat);
       const k = 1 - Math.exp(-10 * dt);
