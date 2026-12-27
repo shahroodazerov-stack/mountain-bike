@@ -169,6 +169,12 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
   }
 
   // leave: where Back goes (the main menu, or the pause menu mid-run)
+  function fullscreen() {
+    // a gamepad press does not count as the click browsers ask for, so say what will work
+    const blocked = () => hud.toast('Fullscreen needs a mouse click or Enter');
+    (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(blocked);
+  }
+
   function options(leave = main) {
     const change = (key) => (value) => { settings[key] = value; saveSettings(); audio.volume(); };
     hud.menu('Settings', [
@@ -181,7 +187,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
         saveSettings();
         renderer.setQuality(settings.quality);
       }),
-    ], [['Keyboard controls', () => keys(leave)], back('Back', leave)]);
+    ], [[['Keyboard controls', () => keys(leave)], ['Toggle fullscreen', fullscreen]], back('Back', leave)]);
   }
 
   function keys(leave, message = 'Pick an action, then press its new key. Esc cancels.', focus = 0) {
