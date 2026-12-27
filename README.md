@@ -43,6 +43,9 @@ Touch screens get on-screen buttons.
   are for time. Some stages limit lives, ride at night or in the rain, or end on a boss jump.
 - **Ending and hard mode**: finishing The Ridgefall shows a finale and unlocks the Champion jersey
   and hard mode (a switch on the Career screen): fewer lives, medal times 5% faster.
+- **Tour**: five generated legs on one pool of five lives, ending on a boss jump. Each leg offers a calm and a
+  risky track (night, rain, steep or long pay more, and two of them give a life back), with a perk or a life
+  between legs. Riding a leg again costs a life. Your best tour is kept.
 - **Daily track**: a new track each UTC day, with a day streak and a result you can copy and share.
 - **Free ride**: pick a track number, style and length. The same three always make the same track, so the
   link can be shared.
