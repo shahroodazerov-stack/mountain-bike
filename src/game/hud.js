@@ -120,6 +120,10 @@ export function createHud() {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const pop = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' }); };
 
+  // a number that just went up, or a life that just went: it swells and settles
+  const bump = (n) => { if (!still.matches) n.animate([{ transform: 'scale(1.3)' }, { transform: 'none' }], { duration: 200, easing: 'ease-out' }); };
+  let links = 0; // the combo shown last
+
   return {
     // lines: strings or elements. buttons: [label, onClick, {current, disabled, back}],
     // an array of them for one row, or [rowHeading, ...buttons].
@@ -173,6 +177,8 @@ export function createHud() {
       text(el.time, fmt(time));
       text(el.score, String(score));
       combo.hidden = !chain;
+      if (chain > links) bump(combo);
+      links = chain;
       text(el.combo, `Combo x${chain}  ${pot}`);
       comboBar.style.transform = `scaleX(${comboLeft})`;
       text(el.hint, hint);
@@ -208,6 +214,12 @@ export function createHud() {
     // art still downloading; '' once it is all in
     loading(done, total) { text(wait, total ? `Loading art ${done} of ${total}` : ''); },
     big(msg) { text(el.big, msg); pop(el.big); },
+    // a crash: a red edge that fades, and the hearts that are left
+    hurt() {
+      if (still.matches) return;
+      root.animate([{ boxShadow: 'inset 0 0 140px 30px #e0200080' }, { boxShadow: 'inset 0 0 140px 30px #e0200000' }], 600);
+      bump(el.lives);
+    },
     clear() { el.toast.replaceChildren(); text(el.big, ''); },
   };
 }
