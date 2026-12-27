@@ -220,6 +220,40 @@ export function createLipMarkers(engine) {
   return chevrons.length ? new THREE.Mesh(mergeGeometries(chevrons), material) : new THREE.Group();
 }
 
+// Arrow boards round the outside of the sharpest turns, as a downhill course has, pointing the way it goes.
+export function createCornerSigns(engine) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 80;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 128, 80);
+  g.strokeStyle = '#c8261c'; g.lineWidth = 16;
+  for (const x of [30, 70]) { g.beginPath(); g.moveTo(x, 8); g.lineTo(x + 30, 40); g.lineTo(x, 72); g.stroke(); } // points right
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const at = (s) => engine.trackPoint(s / engine.length);
+  const heading = (s) => Math.atan((at(s + 2)[0] - at(s - 2)[0]) / 4); // to the right of straight downhill
+  const boards = [], posts = [];
+  for (let s = 40; s < engine.length - 60; s += 3) {
+    const turn = heading(s + 14) - heading(s - 4);
+    if (Math.abs(turn) < 0.36) continue;
+    for (const k of [3, 7, 11]) {
+      const x = at(s + k)[0] - Math.sign(turn) * (engine.trackHalfWidth + 1.3), z = -(s + k), y = engine.height(x, z);
+      if ((engine.lines ?? []).some((l) => s + k > l.from && s + k < l.to && Math.abs(l.x(s + k) - x) < l.halfWidth + 1)) continue;
+      if ((engine.obstacles ?? []).some((o) => Math.hypot(o.x - x, o.z - z) < o.radius + 0.8)) continue;
+      const board = new THREE.PlaneGeometry(1.4, 0.9);
+      if (turn < 0) board.attributes.uv.array.forEach((u, i, uv) => { if (i % 2 === 0) uv[i] = 1 - u; });
+      boards.push(board.rotateY(-heading(s - 8)).translate(x, y + 1.15, z)); // faces the rider on the way in
+      posts.push(new THREE.BoxGeometry(0.09, 1, 0.09).translate(x, y + 0.4, z - 0.06));
+    }
+    s += 60;
+  }
+  const group = new THREE.Group();
+  if (!boards.length) return group;
+  group.add(new THREE.Mesh(mergeGeometries(boards), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.2, side: THREE.DoubleSide })),
+    new THREE.Mesh(mergeGeometries(posts), new THREE.MeshLambertMaterial({ color: 0x4a3524 })));
+  return group;
+}
+
 // A round gradient, white to clear at its edge unless told otherwise.
 function radial(stops) {
   const c = document.createElement('canvas');
