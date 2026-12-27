@@ -138,7 +138,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
           settings.hard = !settings.hard;
           saveSettings();
           career();
-          [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent.startsWith('Hard mode'))?.focus();
+          focusLabel(`Hard mode: ${settings.hard ? 'on' : 'off'}`);
         }], back('Back', main)]
         : back('Back', main),
     ]);
@@ -185,7 +185,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       [['Random number', () => { picked.seed = randomSeed(); freeRide('Random number'); }], ['Ride this track', ride]],
       back('Back', tracks),
     ]);
-    [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === focus)?.focus();
+    focusLabel(focus);
   }
 
   function medalLine() {

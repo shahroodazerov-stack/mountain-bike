@@ -93,7 +93,7 @@ export const riding = (key) => { if (riddenAs(key)) keep({ started: true }); };
 // only ever down: a second tab on the same leg cannot hand lives back
 export const setLives = (key, lives) => { const t = riddenAs(key); if (t) keep({ lives: Math.min(t.lives, lives) }); };
 
-// A finished leg. Returns { points, lives } and either the next tour state or the final summary.
+// A finished leg. Returns { points, back: lives won back } with the next tour state or the final summary.
 export function clear(points, time) {
   const t = active();
   const spec = offers(t.seed, t.leg)[t.pick];
