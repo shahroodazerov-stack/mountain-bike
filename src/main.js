@@ -12,13 +12,15 @@ import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, freeStage } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
 
-const wanted = new URLSearchParams(location.search).get('stage');
-const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
+const params = new URLSearchParams(location.search);
+const wanted = params.get('stage');
+const free = freeStage(params.get('free') ?? '');
+const stage = free ?? (wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0]);
 // on the public page a new player should see what is happening, not a black screen
 const boot = Object.assign(document.createElement('p'), { textContent: 'Loading Ridgefall…', role: 'status' });
 boot.style.cssText = 'position:fixed;inset:45% 10% auto;margin:0;color:#fff;font:18px system-ui,sans-serif;text-align:center';
@@ -28,7 +30,7 @@ const fail = (error) => {
   boot.textContent = 'Ridgefall could not start. Check your connection and reload. It needs WebGL and WebAssembly, so try a current Chrome, Edge, Firefox or Safari.';
   throw error;
 };
-const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss, wet: stage.wet }).catch(fail);
+const engine = await createEngine(stage.seed, { style: stage.style, length: stage.length, boss: stage.boss, wet: stage.wet }).catch(fail);
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
 let renderer;
@@ -216,7 +218,8 @@ function finish() {
   const old = best(stage);
   const isBest = record(stage, { score, time, splits });
   if (isBest) {
-    if (stage.id === 'daily') drop('ghost.day'); // a past day cannot be replayed, and its ghost fills storage
+    // ghosts fill storage, so keep one daily and one free ride
+    if (stage.region < 0) drop(stage.id === 'daily' ? 'ghost.day' : 'ghost.free');
     save(`ghost.${stage.key}`, trace);
   }
   audio.land(score);
@@ -414,5 +417,5 @@ addEventListener('pointerdown', () => audio.unlock(), { once: true });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
 toMenu();
-if (wanted) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
+if (wanted || free) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
 requestAnimationFrame(frame);
