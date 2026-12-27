@@ -14,7 +14,7 @@ import { createHud, fmt, tally, speedText, copies } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, streak, countDay, starLine, PRACTICE } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -68,6 +68,7 @@ let shot, leavePhoto, snap = false; // photo mode camera, the way back, save thi
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
 let clip = null; // the video being recorded from a replay
+let target; // [medal, seconds] this run is paced against
 let mode, time, countdown, crashed, bail = 0, lives, finishing, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
@@ -118,6 +119,7 @@ function start() {
   split = '';
   trace = []; // this run, raced against next time
   ghost = load(`ghost.${stage.key}`, []);
+  target = chase(stage);
   bonus = sponsor();
   bonusWon = !!lessons; // no sponsor on the practice track
   lives = stage.lives;
@@ -268,6 +270,13 @@ function finish() {
     `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], rows());
   showResults();
+}
+
+// how far ahead of an even pace to the target medal; riders hold a near even pace down these tracks
+function pace(progress) {
+  if (!target || progress < 0.05) return ''; // the standing start says nothing yet
+  const gap = target[1] * progress - time;
+  return `${target[0]} pace: ${Math.abs(gap).toFixed(1)} s ${gap < 0 ? 'behind' : 'ahead'}`;
 }
 
 // the medal this run earned and the time the next one needs
@@ -450,7 +459,7 @@ function frame(now) {
     const trick = warn ? 'LET GO!' : s.airborne ? [tricks.label, air].filter(Boolean).join('  ·  ') : s.manual > 0.3 ? `Manual ${s.manual.toFixed(1)} s` : '';
     const hint = mode !== 'riding' ? '' : lessons ? lessons.hint(c.pad)
       : settings.hints ? coach.update(dt, { ...s, c, chain: tricks.chain }, c.pad) : '';
-    hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
+    hud.update({ time, score: tricks.score, chain: tricks.chain, pot: tricks.pot, comboLeft: tricks.comboLeft, hint, mph: settings.mph, lives, speed: s.speed, progress: s.progress, trick, warn, charge: s.charge, split, pace: pace(s.progress), objectives, ghost: rival ? -rival.pos[2] / engine.length : null });
   }
   // extra fields let the renderer pose the rider
   const drawn = { ...s, crashed: s.crashed || bail > 0, grab: s.airborne ? GRABS[c.grab] ?? null : null, whip: s.airborne && GRABS[c.grab] === 'Whip' ? Math.sign(c.steer) || 1 : 0, steer: c.steer, lean: c.lean };

@@ -52,6 +52,8 @@
 #hud .corner.right { right: 24px; align-items: flex-end; }
 #hud .card { display: flex; align-items: baseline; gap: 10px; padding: 4px 16px; border-radius: 8px; background: #0b120c99; font-size: 30px; font-style: italic; }
 #hud .split { font-size: 18px; }
+#hud .pace:not(:empty) { padding: 4px 12px; border-radius: 6px; background: #0b120c99; font-size: 16px; color: #7dff8a; }
+#hud .pace.behind { color: #ff8a70; }
 #hud .lives { font-size: 26px; color: #ff5a3c; }
 #hud .objectives { max-width: 34ch; white-space: pre-line; font-size: 14px; font-weight: 500; }
 #hud .track { position: absolute; left: 33%; top: 30px; display: flex; width: 34%; }
