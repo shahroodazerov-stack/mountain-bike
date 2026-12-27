@@ -9,10 +9,11 @@ export function createChaseCamera(engine) {
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
   const eye = new THREE.Vector3(), gaze = new THREE.Quaternion(), tip = new THREE.Quaternion();
-  let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0;
+  let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0, shaking = true;
   return {
     camera,
     thump(strength) { dipV -= strength * 0.35; },
+    setShake(on) { shaking = on; },
     // Photo mode: look at `target` from yaw (around the rider, 0 = behind), pitch (up) and dist.
     orbit(target, quat, { yaw = 0, pitch = 0.2, dist = 4 }) {
       fwd.set(0, 0, -1).applyQuaternion(q.fromArray(quat)).setY(0).normalize().applyAxisAngle(UP, yaw);
@@ -45,7 +46,7 @@ export function createChaseCamera(engine) {
       want.y = Math.max(want.y, engine.height(want.x, want.z) + 1.2);
       if (snap) camera.position.copy(want);
       else camera.position.lerp(want, 1 - Math.exp(-9 * dt));
-      const shake = s.airborne ? 0 : rush ** 2 * 0.022;
+      const shake = s.airborne || !shaking ? 0 : rush ** 2 * 0.022;
       // Landing thump: the camera drops and springs back, harder after longer air.
       if (s.airborne) airFor += dt;
       else {
@@ -55,6 +56,7 @@ export function createChaseCamera(engine) {
       const h = Math.min(dt, 1 / 30); // keep the spring stable on slow frames
       dipV += (-dip * 140 - dipV * 14) * h;
       dip += dipV * h;
+      if (!shaking) dip = dipV = 0; // no landing or crash thump either
       if (first) {
         // Rides with the head, flips and spins included; a little smoothing takes the chatter out.
         q.fromArray(s.quat);
