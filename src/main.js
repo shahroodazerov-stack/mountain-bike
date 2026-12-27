@@ -140,9 +140,11 @@ function fall(message) {
 }
 
 function pause(from = mode) {
+  const controls = screens.controls();
+  controls.classList.add('extra');
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
-  hud.menu('Paused', [screens.goals(stage), screens.controls()], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ['Restart run', start], ['Quit to menu', toMenu]]);
+  hud.menu('Paused', [screens.goals(stage), controls], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ['Restart run', start], ['Quit to menu', toMenu]]);
   return resume;
 }
 
