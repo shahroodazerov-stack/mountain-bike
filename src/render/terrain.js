@@ -67,7 +67,8 @@ function groundMaterial(anisotropy, biome, wet) {
     map: tex('ground_diff', true), normalMap: tex('ground_nor'), roughness: 0.95,
   });
   const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) },
-    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 }, uReady: ready };
+    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 }, uReady: ready, uDetail: { value: 1 } };
+  mat.userData.detail = uniforms.uDetail; // the low preset turns it off
   for (const key of ['grassLo', 'grassHi', 'dirt', 'rock']) uniforms[`u_${key}`] = { value: new THREE.Vector3(...biome[key]) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -79,7 +80,7 @@ function groundMaterial(anisotropy, biome, wet) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D dirtNor; uniform sampler2D rockNor;
-        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet, uReady;
+        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet, uReady, uDetail;
         varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -108,7 +109,7 @@ function groundMaterial(anisotropy, biome, wet) {
         float rut = onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
         col *= 1.0 - 0.25 * rut;
         // up close: loose stones that catch the light. Fades out before it shimmers.
-        float near = 1.0 - smoothstep(10.0, 28.0, length(vViewPosition));
+        float near = uDetail * (1.0 - smoothstep(10.0, 28.0, length(vViewPosition)));
         vec2 tile = mod(vPos.xz, 64.0); // small numbers: the sine hash turns to dashes on big ones
         float stone = near * onTrail * smoothstep(0.66, 0.86, noise(tile * 8.0)) * smoothstep(0.35, 0.6, noise(tile / 1.7));
         col *= 1.0 + 0.55 * stone * (noise(tile * 3.0) - 0.25);
@@ -209,5 +210,6 @@ export function createTerrain(engine, trail, anisotropy) {
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  group.userData.detail = mat.userData.detail;
   return group;
 }
