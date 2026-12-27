@@ -9,7 +9,16 @@ export function createChaseCamera(engine) {
   const want = new THREE.Vector3(), look = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1);
   const fwd = new THREE.Vector3(), q = new THREE.Quaternion(), right = new THREE.Vector3();
   const eye = new THREE.Vector3(), gaze = new THREE.Quaternion(), tip = new THREE.Quaternion();
-  let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0, shaking = true;
+  let helmet = false, t = 0, roll = 0, started = false, airFor = 0, dip = 0, dipV = 0, tilt = 0, shaking = true, swing = 0, ahead = 3;
+  const trunks = (engine.obstacles ?? []).filter((o) => o.type === 'tree');
+  // is a trunk in the way of looking at the rider from (x, z) off them? The first 0.6 m is the rider's own.
+  const blocked = ([px, , pz], x, z) => {
+    const len = Math.hypot(x, z);
+    return trunks.some((o) => {
+      const at = THREE.MathUtils.clamp(((o.x - px) * x + (o.z - pz) * z) / len, 0.6, len) / len;
+      return Math.hypot(o.x - px - x * at, o.z - pz - z * at) < o.radius * 0.8 + 0.4;
+    });
+  };
   return {
     camera,
     thump(strength) { dipV -= strength * 0.35; },
@@ -46,6 +55,16 @@ export function createChaseCamera(engine) {
       // Lead by most of the follow lag below (speed / 9 metres), or the rider would shrink into the distance.
       want.x += s.vel[0] * 0.08;
       want.z += s.vel[2] * 0.08;
+      // Thrown off by a tree: swing round until no trunk is between the camera and the rider.
+      if (!s.crashed) swing = 0;
+      else {
+        const x = want.x - s.pos[0], z = want.z - s.pos[2];
+        const turned = (a) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
+        if (blocked(s.pos, ...turned(swing))) swing = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].find((a) => !blocked(s.pos, ...turned(a))) ?? swing;
+        const [tx, tz] = turned(swing);
+        want.x = s.pos[0] + tx;
+        want.z = s.pos[2] + tz;
+      }
       want.y = Math.max(want.y, engine.height(want.x, want.z) + 1.2);
       if (snap) camera.position.copy(want);
       else camera.position.lerp(want, 1 - Math.exp(-9 * dt));
@@ -89,7 +108,9 @@ export function createChaseCamera(engine) {
       // In the air, tilt down so the landing stays in view.
       const lift = THREE.MathUtils.clamp(s.pos[1] - engine.height(s.pos[0], s.pos[2]), 0, 5);
       tilt += (lift - tilt) * (snap ? 1 : 1 - Math.exp(-5 * dt));
-      camera.lookAt(look.fromArray(s.pos).addScaledVector(dir, 3).addScaledVector(UP, 0.8 - tilt * 0.55));
+      // Look up the trail while riding, at the rider themself once they are down.
+      ahead += ((s.crashed ? 0 : 3) - ahead) * (snap ? 1 : 1 - Math.exp(-6 * dt));
+      camera.lookAt(look.fromArray(s.pos).addScaledVector(dir, ahead).addScaledVector(UP, 0.8 - tilt * 0.55));
       // Bank a little with the bike.
       right.set(1, 0, 0).applyQuaternion(q.fromArray(s.quat));
       const bank = s.airborne || s.crashed ? 0 : THREE.MathUtils.clamp(right.y, -0.7, 0.7) * 0.22;
