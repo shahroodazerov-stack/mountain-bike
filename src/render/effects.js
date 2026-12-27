@@ -105,8 +105,12 @@ export function createGates(engine, night) {
     group.add(banner);
     for (let dx = -half; dx <= half; dx += 0.6) for (const dy of [-0.7, 0.66]) bulbs.push(x + dx, top + dy - (dy < 0 ? Math.sin((dx / 1.2) * Math.PI) ** 2 * 0.12 : 0), z + 0.1);
   }
-  if (night) group.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)),
-    new THREE.PointsMaterial({ color: 0xffd27a, size: 0.2, toneMapped: false })));
+  if (night) { // a hot centre and a halo, so they read as lamps and not squares
+    const glow = radial([[0, 'rgba(255,250,225,1)'], [0.2, 'rgba(255,215,130,0.95)'], [0.45, 'rgba(255,160,60,0.22)'], [1, 'rgba(255,140,40,0)']]);
+    glow.colorSpace = THREE.SRGBColorSpace;
+    group.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)),
+      new THREE.PointsMaterial({ map: glow, size: 0.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
+  }
   return group;
 }
 
@@ -142,21 +146,28 @@ export function createStreaks() {
 }
 
 // Frame-rate guard: drop render resolution when frames keep running long, so slow GPUs stay smooth.
+// Frame times are judged a second at a time, so a very slow GPU is helped as quickly as a nearly-fine one.
 export function createResolutionGuard(gl) {
   let top = Math.min(devicePixelRatio, 1.5), ratio = top, time = 0, frames = 0, warmup = 2, slow = 0, fast = 0;
+  let before = 0, futile = false; // frame time before the first drop; true once dropping proved useless
   gl.setPixelRatio(ratio);
   const guard = (dt) => {
-    if (dt >= 0.09) return false; // one-off stall (tab switch, shader compile), not a slow GPU
-    time += dt;
-    if (++frames < 60) return false;
+    time += Math.min(dt, 0.1); // a one-off stall (tab switch) counts as no more than one bad frame
+    frames++;
+    if (time < 1) return false;
     const avg = time / frames;
     time = frames = 0;
     if (warmup > 0) { warmup--; return false; } // still loading
     slow = avg > 0.021 ? slow + 1 : 0;
     fast = avg < 0.0175 ? fast + 1 : 0;
     let next = ratio;
-    if (slow >= 2) next = Math.max(0.7, ratio - 0.15);
-    else if (fast >= 5) next = Math.min(top, ratio + 0.1); // slow to climb, so it doesn't see-saw
+    const floor = Math.min(0.7, top);
+    if (slow >= 2 && !futile) {
+      before ||= avg;
+      next = Math.max(floor, ratio - 0.15);
+      // at the floor and no faster: not the pixels (a 30 Hz power saver, or a busy CPU), so stay sharp
+      if (ratio === floor && avg > before * 0.9) { futile = true; next = top; }
+    } else if (fast >= 5) next = Math.min(top, ratio + 0.1); // slow to climb, so it doesn't see-saw
     if (next === ratio) return false;
     slow = fast = 0;
     gl.setPixelRatio(ratio = next);
@@ -164,6 +175,7 @@ export function createResolutionGuard(gl) {
   };
   guard.cap = (max) => { // quality presets; the caller resizes the drawing buffer
     top = Math.min(devicePixelRatio, max);
+    before = 0; futile = false;
     gl.setPixelRatio(ratio = top);
   };
   return guard;
@@ -197,19 +209,20 @@ export function createLipMarkers(engine) {
   return chevrons.length ? new THREE.Mesh(mergeGeometries(chevrons), material) : new THREE.Group();
 }
 
-// Soft spot straight under an airborne bike, so height and landing point can be judged.
-// A soft black spot, for shade where something meets the ground.
-function blob() {
+// A round gradient, white to clear at its edge unless told otherwise.
+function radial(stops) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
-  const fade = g.createRadialGradient(32, 32, 4, 32, 32, 31);
-  fade.addColorStop(0, 'rgba(0,0,0,0.65)');
-  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  const fade = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+  for (const [at, colour] of stops) fade.addColorStop(at, colour);
   g.fillStyle = fade;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
+
+// A soft black spot, for shade where something meets the ground.
+const blob = () => radial([[0.1, 'rgba(0,0,0,0.65)'], [1, 'rgba(0,0,0,0)']]);
 
 // Contact shade under trees, rocks and props: one instanced draw for the whole course.
 export function createContacts(engine, night = false) {
