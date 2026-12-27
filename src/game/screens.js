@@ -35,9 +35,9 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   const focusRow = (i) => document.querySelectorAll('#hud .row button')[i]?.focus();
 
   function main() {
-    const { rank, points } = reputation();
+    const { rank } = reputation();
     const days = streak();
-    hud.menu('Ridgefall', [`${rank} · ${points} reputation · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}`], [
+    hud.menu('Ridgefall', [`${rank} · ★ ${totalStars()}/${STAGES.length * 3}${days ? ` · ${days} day streak` : ''}`], [
       // a shared link can point at a stage this rider has not opened yet
       unlocked(stage) ? [`Drop in: ${stage.name}`, start] : [`Drop in: ${STAGES[0].name}`, () => go(STAGES[0].id)],
       ['Career', career],
@@ -107,7 +107,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   const picked = stage.id === 'free' ? { seed: stage.seed, style: stage.style, length: stage.length } : { seed: randomSeed(), style: 0, length: 2000 };
   function freeRide(focus = 'Ride this track') {
     const seed = Object.assign(document.createElement('input'), { type: 'number', min: 1, max: 999999999, step: 1, required: true, value: picked.seed });
-    const row = Object.assign(document.createElement('label'), { textContent: 'Track seed' });
+    const row = Object.assign(document.createElement('label'), { textContent: 'Track number' });
     row.append(seed);
     const ride = () => {
       if (!seed.reportValidity()) return;
@@ -118,10 +118,10 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
     seed.addEventListener('input', () => { picked.seed = seed.value; });
     seed.addEventListener('keydown', (e) => { if (e.key === 'Enter') ride(); });
     const choice = (part, value, label) => [label, () => { picked[part] = value; freeRide(label); }, { current: picked[part] === value }];
-    hud.menu('Free ride', ['The same seed, style and length is always the same track', row], [
+    hud.menu('Free ride', ['The same number, style and length is always the same track', row], [
       ['Style', ...STYLES.map((name, i) => choice('style', i, name))],
       ['Length', ...FREE_LENGTHS.map((m) => choice('length', m, `${(m / 1000).toFixed(1)} km`))],
-      [['Random seed', () => { picked.seed = randomSeed(); freeRide('Random seed'); }], ['Ride this track', ride]],
+      [['Random number', () => { picked.seed = randomSeed(); freeRide('Random number'); }], ['Ride this track', ride]],
       back('Back', tracks),
     ]);
     [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === focus)?.focus();
@@ -148,7 +148,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ...medalLine().map(note),
       ...(settings.assist && medalTimes(stage) ? [note('Landing help is on: no medals or top times')] : []),
       ...(livesFor(stage) ? [`Limited lives: ${livesFor(stage) === 1 ? 'one crash ends the run' : `${livesFor(stage)} crashes end the run`}`] : []),
-    ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
+    // no row of locked buttons before the first perk is earned
+    ], [['Drop in', start], ...(totalStars() >= PERKS[0][2] ? [perkRow()] : []), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
     if (focus !== undefined) focusRow(focus);
   }
 
