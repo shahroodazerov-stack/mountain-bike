@@ -112,9 +112,12 @@ function groundMaterial(anisotropy, biome, wet) {
         // up close: loose stones that catch the light. Fades out before it shimmers.
         float near = uDetail * (1.0 - smoothstep(10.0, 28.0, length(vViewPosition)));
         vec2 tile = mod(vPos.xz, 64.0); // small numbers: the sine hash turns to dashes on big ones
-        float stone = near * onTrail * smoothstep(0.66, 0.86, noise(tile * 8.0)) * smoothstep(0.35, 0.6, noise(tile / 1.7));
-        col *= 1.0 + 0.55 * stone * (noise(tile * 3.0) - 0.25);
-        float bump = 0.014 * stone - 0.025 * rut * near;
+        float stony = near * onTrail * smoothstep(0.35, 0.6, noise(tile / 1.7));
+        float stone = stony * smoothstep(0.66, 0.86, noise(tile * 8.0));
+        // lit on one side and shaded on the other. Painted, not bumped: screen derivatives turn pebbles this small into blocks
+        float side = stony * (smoothstep(0.6, 0.9, noise(tile * 8.0 + 0.3)) - smoothstep(0.6, 0.9, noise(tile * 8.0 - 0.3)));
+        col *= 1.0 + 0.55 * stone * (noise(tile * 3.0) - 0.25) + 0.45 * side;
+        float bump = -0.025 * rut * near;
         // pale packed lips and shaded hollows so jumps read from a distance
         col *= 1.0 + onTrail * (vCrest > 0.0 ? 0.55 : 0.35) * vCrest;
         // ledge faces and gap walls show bare rock, so drops are unmistakable
