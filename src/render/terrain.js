@@ -76,14 +76,14 @@ function groundMaterial(anisotropy, biome, wet) {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute float aTrail; attribute float aCrest; varying float vCrest; varying float vTrail; varying float vUp; varying vec3 vPos;`)
+        attribute float aTrail; attribute float aCrest; attribute float aPit; varying float vPit; varying float vCrest; varying float vTrail; varying float vUp; varying vec3 vPos;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vTrail = aTrail; vCrest = aCrest; vUp = normal.y; vPos = position;`);
+        vTrail = aTrail; vCrest = aCrest; vPit = aPit; vUp = normal.y; vPos = position;`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D dirtNor; uniform sampler2D rockNor;
         uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet, uReady, uDetail, uTime;
-        varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
+        varying float vTrail; varying float vCrest; varying float vPit; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -134,6 +134,9 @@ function groundMaterial(anisotropy, biome, wet) {
         // drifts of snow on the flats, thin on the trail
         float snow = uSnow * smoothstep(0.42, 0.62, noise(vPos.xz / 9.0) + n * 0.3) * smoothstep(0.75, 0.92, vUp) * (1.0 - onTrail * 0.85);
         col = mix(col, vec3(0.8, 0.84, 0.92) * (0.9 + 0.1 * grass.g * 3.0), snow);
+        // the floor of a gap jump lies in deep shade, so the hole reads from the air
+        float pit = vPit * onTrail * (0.85 + 0.3 * n);
+        col = mix(col, rock * 0.22, pit);
         // rain darkens everything and pools in the trail
         float puddle = uWet * onTrail * smoothstep(0.52, 0.66, noise(vPos.xz / 2.6)) * smoothstep(0.86, 0.95, vUp);
         col *= (1.0 - 0.3 * uWet) * (1.0 - 0.35 * puddle);
@@ -183,6 +186,9 @@ export function createTerrain(engine, trail, anisotropy) {
   const clamp = THREE.MathUtils.clamp;
   let farIndex;
   const hidden = underWall(engine);
+  // how deep into a gap jump's ditch a point `s` metres down the course is (the boss gap is the long one)
+  const gaps = (engine.features ?? []).filter((f) => f.type === 'gap');
+  const inGap = (s) => gaps.reduce((most, f) => Math.max(most, clamp(Math.min(s - f.s - 0.5, f.s + (f.boss ? 19 : 10.5) - s) / 1.5, 0, 1)), 0);
   for (let cx = x0; cx < x1; cx += CHUNK) for (let cz = z0; cz < z1; cz += CHUNK) {
     let near = false;
     for (let z = cz; z <= cz + CHUNK; z += 8) {
@@ -195,7 +201,7 @@ export function createTerrain(engine, trail, anisotropy) {
     const geo = new THREE.PlaneGeometry(full, full, cells + 2, cells + 2).rotateX(-Math.PI / 2)
       .translate(cx + CHUNK / 2, 0, cz + CHUNK / 2);
     const p = geo.attributes.position, uv = geo.attributes.uv, n = geo.attributes.normal;
-    const d = new Float32Array(p.count), crest = new Float32Array(p.count);
+    const d = new Float32Array(p.count), crest = new Float32Array(p.count), pit = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
       const rx = p.getX(i), rz = p.getZ(i), e = 0.4;
       const x = clamp(rx, cx, cx + CHUNK), z = clamp(rz, cz, cz + CHUNK);
@@ -212,10 +218,12 @@ export function createTerrain(engine, trail, anisotropy) {
         const c = engine.height(x, z) - (engine.height(x, z + 3) + engine.height(x, z - 3)) / 2;
         crest[i] = clamp(c * 2.2, -1, 1);
       }
+      pit[i] = inGap(-z);
       uv.setXY(i, x / 4, -z / 4);
     }
     geo.setAttribute('aTrail', new THREE.BufferAttribute(d, 1));
     geo.setAttribute('aCrest', new THREE.BufferAttribute(crest, 1));
+    geo.setAttribute('aPit', new THREE.BufferAttribute(pit, 1));
     geo.computeBoundingSphere();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.userData.full = geo.index;
