@@ -61,11 +61,11 @@
 #hud .split { font-size: 18px; }
 #hud .pace:not(:empty) { padding: 4px 12px; border-radius: 6px; background: #0b120c99; font-size: 16px; color: #7dff8a; }
 #hud .pace.behind { color: #ff8a70; }
-#hud .lives { font-size: 26px; color: #ff5a3c; }
+#hud .lives { transform-origin: left; font-size: 26px; color: #ff5a3c; }
 #hud .objectives { max-width: 34ch; white-space: pre-line; font-size: 14px; font-weight: 500; }
 #hud .objectives:not(:empty) { padding: 6px 12px; border-radius: 8px; background: #0b120c80; }
 #hud .track { position: absolute; left: 33%; top: 30px; display: flex; width: 34%; }
-#hud .combo { font-size: 22px; font-style: italic; color: #ffd36a; text-align: right; }
+#hud .combo { transform-origin: right; font-size: 22px; font-style: italic; color: #ffd36a; text-align: right; }
 #hud .combo i { display: block; height: 4px; margin-top: 2px; border-radius: 2px; background: currentColor; transform-origin: right; }
 #hud .charge { position: absolute; left: 50%; bottom: 10%; width: 160px; margin-left: -80px; }
 /* speed gauge: a three-quarter ring that fills with --v */

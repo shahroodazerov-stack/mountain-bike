@@ -176,6 +176,7 @@ function fall(message) {
   const saved = tricks.bail();
   if (saved) hud.toast(`Ironroot held on to +${saved}`);
   audio.crash();
+  hud.hurt();
   input.rumble(1, 1, 500); // both motors, long
   // said once a run, where a rider who wants to start over will be looking
   hud.toast(run.crashes === 1 && stage.id !== 'tour' ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
