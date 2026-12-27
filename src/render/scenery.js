@@ -238,7 +238,7 @@ export function createScenery(engine, trail, night = false) {
   // In the larch valley every sixth tree is a birch.
   const isBirch = (it) => biome.birch > 0 && Math.abs(Math.sin(it.x * 41.3 + it.z * 17.7) * 43758.5) % 1 < biome.birch;
   const birches = all.filter(isBirch);
-  const pale = new THREE.MeshLambertMaterial({ color: 0xd9d5c8 });
+  const pale = new THREE.MeshLambertMaterial({ color: night ? 0x8a877f : 0xd9d5c8 });
   batches(group, all.filter((it) => !isBirch(it)), trunk, bark, stem, true);
   batches(group, birches, new THREE.CylinderGeometry(0.22, 0.6, 7.5, 7, 1, true).translate(0, 3.6, 0), pale, stem, true);
   // No two trees quite the same green, and the odd one turning gold.
@@ -250,6 +250,7 @@ export function createScenery(engine, trail, night = false) {
   };
   batches(group, trees.filter((it) => !isBirch(it)), foliageGeometry(11, 6), needles, crown, true, 430, green);
   const leaves = new THREE.MeshLambertMaterial({ map: leafTexture(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true });
+  if (night) leaves.color.setScalar(0.4); // pale crowns glow under the lamp otherwise
   leaves.onBeforeCompile = (s) => {
     sway(s, 10, 0.22);
     s.fragmentShader = s.fragmentShader

@@ -68,8 +68,9 @@ export function createDust(dirt = 0x9a7b5c) {
 }
 
 // Start and finish arches, posts well clear of the trail.
-export function createGates(engine) {
+export function createGates(engine, night) {
   const group = new THREE.Group();
+  const bulbs = []; // strung along the arches after dark
   const boss = (engine.features ?? []).find((f) => f.boss);
   const half = engine.trackHalfWidth + 1.4;
   const post = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.5 });
@@ -99,7 +100,10 @@ export function createGates(engine) {
     banner.position.set(x, top, z);
     banner.castShadow = true;
     group.add(banner);
+    for (let dx = -half; dx <= half; dx += 0.6) for (const dy of [-0.7, 0.66]) bulbs.push(x + dx, top + dy - (dy < 0 ? Math.sin((dx / 1.2) * Math.PI) ** 2 * 0.12 : 0), z + 0.1);
   }
+  if (night) group.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)),
+    new THREE.PointsMaterial({ color: 0xffd27a, size: 0.2, toneMapped: false })));
   return group;
 }
 

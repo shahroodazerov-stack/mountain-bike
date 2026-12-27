@@ -204,6 +204,7 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     group.add(mesh);
   };
   if (night) {
+    ends.forEach((s) => spill(trail.centre(-s), -s - 4, 10)); // floodlit start and finish
     camps.forEach((p) => spill(p.x, p.z, 6));
     cabins.forEach((p) => spill(p.x + Math.sin(p.turn) * 3, p.z, 5));
   }
