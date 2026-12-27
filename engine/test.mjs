@@ -202,3 +202,23 @@ for (const [seed, length] of [[1, 1200], [2, 1600], [3, 2000], [12, 3000], [5, 1
 console.log('boss ok');
 for (const seed of [1, 2, 3]) assert.ok(drive(await createEngine(seed, { wet: true }), 250, 14).finishedAt, `wet seed ${seed}`);
 console.log('wet ok');
+
+// bikes: each one finishes every style and clears the boss; they differ the way the menu says
+const bikes = {};
+for (const bike of ['enduro', 'downhill', 'hardtail']) {
+  for (const [seed, length] of [[1, 1200], [2, 1600], [3, 2000], [12, 3000]]) {
+    const e = await createEngine(seed, { length, boss: true });
+    e.setBike(bike);
+    const boss = e.features.find((f) => f.boss);
+    const r = drive(e, length / 6, 16);
+    assert.ok(r.finishedAt, `${bike} finishes seed ${seed}`);
+    assert.ok(!r.crashAt.some((s) => s > boss.s - 10 && s < boss.s + 60), `${bike} lands the boss, seed ${seed}: ${r.crashAt}`);
+    assert.ok(r.crashes <= 3, `${bike} can ride seed ${seed}: ${r.crashAt}`);
+  }
+  const e = await createEngine(1);
+  e.setBike(bike);
+  for (let i = 0; i < 180; i++) e.step(1 / 60, { throttle: 1 });
+  bikes[bike] = e.state().progress;
+}
+assert.ok(bikes.hardtail > bikes.enduro && bikes.enduro > bikes.downhill, `off the line: ${JSON.stringify(bikes)}`);
+console.log('bikes ok');
