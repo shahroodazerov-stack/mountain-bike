@@ -228,6 +228,10 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
     stunt() { if (ctx) tone(1200, ctx.currentTime, 0.18, 0.3, 'triangle', 1800); },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
+    // menus: a tick as the focus moves, a rising blip on a press
+    ui(press) { if (ctx) tone(press ? 660 : 1500, ctx.currentTime, press ? 0.08 : 0.025, press ? 0.15 : 0.05, 'triangle', press ? 990 : 1500); },
+    // a new best or a finished tour, in the song's key
+    fanfare() { if (ctx) [0, 4, 7, 12, 7, 12].forEach((s, i) => tone(hz(24 + s), ctx.currentTime + i * 0.11, i === 5 ? 0.8 : 0.16, 0.22)); },
     // the tune for a landed trick; the thud comes from update()
     land(points) {
       if (!ctx) return;
