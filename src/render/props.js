@@ -1,6 +1,7 @@
 // Off-trail set dressing from licensed models (see CREDITS.md). Decoration only: the engine does
 // not collide with these, so they keep clear of the racing line.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { deckTest } from './features.js';
 import { gltfLoader, unpack } from './bike.js';
 
@@ -92,6 +93,42 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
   // fence panels are 2.3 heights wide
   place('fence', ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 9 }, (_, i) =>
     at(s - 12 + i * 2.7, side * (half + 3.2), 1.15, Math.PI / 2)))), { dress: (mat) => mat.color.setRGB(8, 5.5, 3.5) }); // weathered texture, warmed to fresh timber
+
+  // Sponsor boards on every other fence panel: made-up makers, one canvas, one draw call per end.
+  const sheet = document.createElement('canvas');
+  sheet.width = sheet.height = 512;
+  const ink = sheet.getContext('2d');
+  ink.font = 'italic 900 60px system-ui, sans-serif';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  [['RIDGEFALL', '#e8481c', '#fff'], ['TALUS TYRES', '#15161a', '#ffd21a'], ['SCREE & CO', '#1f6f8b', '#fff'], ['MARMOT BREW', '#f1ead8', '#2b4a2f']].forEach(([name, back, text], row) => {
+    ink.fillStyle = back;
+    ink.fillRect(0, row * 128, 512, 128);
+    ink.fillStyle = text;
+    ink.fillText(name, 256, row * 128 + 68, 470);
+  });
+  const boards = new THREE.CanvasTexture(sheet);
+  boards.colorSpace = THREE.SRGBColorSpace;
+  boards.anisotropy = 4;
+  const painted = new THREE.MeshLambertMaterial({ map: boards });
+  ends.forEach((end, e) => {
+    const panels = [-1, 1].flatMap((side) => [0, 2, 4, 6, 8].map((i) => {
+      const z = -(end - 12 + i * 2.7), x = trail.centre(z) + side * (half + 3.05), row = (i / 2 + e + (side > 0 ? 2 : 0)) % 4;
+      const geo = new THREE.PlaneGeometry(2.3, 0.575, 4, 1).rotateY(-side * Math.PI / 2).translate(x, 0.62, z);
+      const at3 = geo.attributes.position, uv = geo.attributes.uv;
+      for (let k = 0; k < at3.count; k++) {
+        at3.setY(k, at3.getY(k) + engine.height(at3.getX(k), at3.getZ(k))); // follow the slope, as the fence does
+        uv.setY(k, (uv.getY(k) + 3 - row) / 4);
+      }
+      return geo;
+    }));
+    const mesh = new THREE.Mesh(mergeGeometries(panels), painted);
+    mesh.geometry.computeBoundingSphere();
+    mesh.boundingSphere = mesh.geometry.boundingSphere;
+    mesh.userData.range = 200;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  });
 
   // Spectators behind the fences at both ends and beside every third big jump.
   const time = { value: 0 }, rider = { value: new THREE.Vector3(1e9, 0, 0) };
