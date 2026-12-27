@@ -8,6 +8,7 @@ import { sample, replay } from './game/ghost.js';
 import { createTricks, GRABS } from './game/tricks.js';
 import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
+import { bound, keyName } from './game/binds.js';
 import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally, speedText } from './game/hud.js';
 import { coarse } from './game/touch.js';
@@ -164,7 +165,7 @@ function photoMode(from) {
   hud.hideMenu();
   hud.showRide(false);
   hud.clear();
-  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : coarse ? 'Buttons move the camera. II leaves' : 'Steer, tuck and pedal keys move. Enter saves, Esc leaves');
+  hud.toast(input.padded ? 'Stick and triggers move. A saves, B leaves' : coarse ? 'Buttons move the camera. II leaves' : `${['tuck', 'manual', 'left', 'right', 'pedal', 'brake'].map((id) => keyName(bound(id))).join(' ')} move. Enter saves, Esc leaves`);
 }
 
 function savePhoto() {
