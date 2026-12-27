@@ -277,6 +277,11 @@ export function createScenery(engine, trail, night = false, contacts) {
       o.rotation.z = (it.s - 0.5) * 0.35;
       o.scale.set(r, r * (it.falls ? 1.5 : 0.6 + it.s * 0.6), r); // waterfall crags tower
     };
+    // In clear weather the far crags keep their colour: fogged out entirely they stand as pale boxes on the darker ranges.
+    if (!night && !engine.wet) mat.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>',
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(smoothstep(fogNear, fogFar, vFogDepth), 0.45));');
+    };
     batches(group, crags, geo, tinted(mat, biome.crag), stand, false);
     for (const it of crags.filter((c) => c.falls)) {
       const rock = new THREE.Mesh(geo, mat);
