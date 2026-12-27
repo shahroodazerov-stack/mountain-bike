@@ -102,6 +102,7 @@ export function createInput(target = window) {
         grab: [['grab1', 2], ['grab2', 3], ['grab3', 1], ['grab4', 5], ['grab5', 20], ['grab6', 21]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
         actions: queued,
         pad: padded,
+        scroll: axis(pad?.axes[3] ?? 0, 0.25), // the right stick, for menus taller than the window
       };
       queued = [];
       return out;

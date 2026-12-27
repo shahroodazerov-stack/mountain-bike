@@ -164,6 +164,7 @@ export function createHud() {
       el.stepUp(dir);
       el.dispatchEvent(new Event('input'));
     },
+    scroll(by) { if (by) menu.scrollTop += by; },
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     back() { menu.querySelector('[data-back]')?.click(); },
     textSize(large) { root.style.setProperty('--text', large ? 1.25 : 1); },

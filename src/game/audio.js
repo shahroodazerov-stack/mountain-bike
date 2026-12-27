@@ -111,6 +111,8 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
 
   return {
     volume,
+    // some browsers do not count a gamepad press as the gesture that may start sound
+    blocked: () => ctx?.state === 'suspended',
     // the game's sound as audio tracks, for recording; none before the first user gesture
     tracks() {
       if (!ctx) return [];
