@@ -1,7 +1,7 @@
 // Stages, unlocks, stars and reputation. Every engine seed is its own track;
 // seeds cycle through flowing, tight and steep.
 import * as g from './goals.js';
-import { load, save, settings } from './store.js';
+import { load, save, settings, sameTypes } from './store.js';
 
 export const STYLES = ['Flowing', 'Tight and rocky', 'Steep'];
 export const REGIONS = [['Larch Valley', 0], ['Stonecut Hills', 4], ['High Timber', 10], ['The Crown', 17]]; // [name, stars to unlock]
@@ -74,7 +74,10 @@ export function freeStage(code) {
   return { id: 'free', key: `free.${code}`, seed: Number(seed), style: Number(style), length: Number(length), name: `Free ride ${seed}`, goals: [], lives: 0, night: false, wet: false, region: -1 };
 }
 export const done = (stage) => load(`goals.${stage.key}`, []);
-export const best = (stage) => load(`best.${stage.key}`);
+export const best = (stage) => {
+  const b = load(`best.${stage.key}`);
+  return Number.isFinite(b?.score) ? b : null;
+};
 export const starLine = (stage) => stage.goals.map((_, i) => (done(stage).includes(i) ? '★' : '☆')).join('');
 export const totalStars = () => STAGES.reduce((n, s) => n + done(s).length, 0);
 export const unlocked = (stage) => stage.region < 0 || totalStars() >= REGIONS[stage.region][1];
@@ -166,7 +169,10 @@ export function unlocks(before, after) {
 }
 
 // Lifetime totals and records, updated once per run that reaches an end.
-export const stats = () => ({ runs: 0, finishes: 0, crashes: 0, distance: 0, gaps: 0, tricks: 0, topSpeed: 0, longestAir: 0, combo: 0, bestJump: 0, book: {}, ...load('stats') });
+export const stats = () => {
+  const none = { runs: 0, finishes: 0, crashes: 0, distance: 0, gaps: 0, tricks: 0, topSpeed: 0, longestAir: 0, combo: 0, bestJump: 0, book: {} };
+  return { ...none, ...sameTypes(none, load('stats')) };
+};
 export const addStats = (run, distance) => save('stats', addRun(stats(), run, distance));
 // adds `run` to the totals `s`, in place
 export function addRun(s, run, distance) {

@@ -22,7 +22,7 @@ const RESERVED = ['Escape', 'Enter', 'Tab', 'Backspace', 'KeyM', 'KeyN', 'KeyP',
 
 // '' when a newer action's default is a key the player already gave to something else
 export function bound(id) {
-  if (settings.keys?.[id] !== undefined) return settings.keys[id];
+  if (typeof settings.keys?.[id] === 'string') return settings.keys[id];
   const code = ACTIONS.find((a) => a[0] === id)[2];
   return Object.values(settings.keys ?? {}).includes(code) ? '' : code;
 }
