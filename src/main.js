@@ -19,10 +19,25 @@ const STEP = 1 / 120;
 
 const wanted = new URLSearchParams(location.search).get('stage');
 const stage = wanted === 'daily' ? dailyStage() : STAGES.find((s) => s.id === wanted) ?? STAGES[0];
-const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss, wet: stage.wet });
+// on the public page a new player should see what is happening, not a black screen
+const boot = Object.assign(document.createElement('p'), { textContent: 'Loading Ridgefall…', role: 'status' });
+boot.style.cssText = 'position:fixed;inset:45% 10% auto;margin:0;color:#fff;font:18px system-ui,sans-serif;text-align:center';
+document.body.append(boot);
+const fail = (error) => {
+  boot.role = 'alert';
+  boot.textContent = 'Ridgefall could not start. Check your connection and reload. It needs WebGL and WebAssembly, so try a current Chrome, Edge, Firefox or Safari.';
+  throw error;
+};
+const engine = await createEngine(stage.seed, { length: stage.length, boss: stage.boss, wet: stage.wet }).catch(fail);
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
-const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
+let renderer;
+try {
+  renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
+} catch (error) {
+  fail(error);
+}
+boot.remove();
 renderer.setCamera?.(settings.camera ?? 'chase');
 const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
 // replay angles, cut every 4 s; null is the chase camera
