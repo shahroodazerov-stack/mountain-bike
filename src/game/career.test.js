@@ -4,7 +4,7 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, freeStage, styleOf, STYLES } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, topTimes, freeStage, styleOf, STYLES } = await import('./career.js');
 
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
@@ -81,4 +81,11 @@ test('a free ride link picks the track, and junk in it is ignored', () => {
 test('a stage never finished holds no medal', () => {
   assert.equal(fastest(STAGES[7]), null);
   assert.equal(medal(STAGES[7], fastest(STAGES[7])), null);
+});
+
+test('the five quickest times are kept, fastest first', () => {
+  const stage = freeStage('99.0.1200');
+  for (const time of [70, 65, 80, 62, 75, 90, 64]) record(stage, { score: 1, time, splits: [] });
+  assert.deepEqual(topTimes(stage), [62, 64, 65, 70, 75]);
+  assert.equal(fastest(stage), 62);
 });

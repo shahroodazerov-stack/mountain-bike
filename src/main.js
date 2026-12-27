@@ -12,7 +12,7 @@ import { createAudio } from './game/audio.js';
 import { createHud, fmt, tally, speedText } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, freeStage, PRACTICE } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, PRACTICE } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -208,18 +208,20 @@ function finish() {
   mode = 'finished';
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
+  const rows = () => [buttons[0], buttons.slice(1)]; // one row under "Ride again", so the results fit short windows
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
   hud.clear(); // the results list the new stars, so their toasts would only cover it
   if (lessons) { // nothing is scored or saved here
-    showResults = () => hud.menu('Practice', [lessons.done ? 'All lessons done' : 'Ride again to carry on with the lessons'], buttons.filter(([label]) => label !== 'Career'));
+    buttons.splice(2, 1); // no Career from the practice track
+    showResults = () => hud.menu('Practice', [lessons.done ? 'All lessons done' : 'Ride again to carry on with the lessons'], rows());
     showResults();
     return;
   }
   const opened = [unlocks(starsAtStart, totalStars()).join(' · ')].filter(Boolean); // one line, to fit
   if (!run.finished) {
     const reached = `You made it ${Math.round(engine.state().progress * 100)}% of the way down`;
-    showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...opened], buttons);
+    showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...opened], rows());
     showResults();
     return;
   }
@@ -236,9 +238,9 @@ function finish() {
   audio.land(score);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...timesResult(), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
-    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
+    ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], rows());
   showResults();
 }
 
@@ -249,6 +251,13 @@ function medalResult() {
   const won = medal(stage, time);
   const next = (won ? MEDALS.indexOf(won) : 3) - 1;
   return [[won && `${won} medal`, next >= 0 && `${MEDALS[next].toLowerCase()} is under ${clock(times[next])}`].filter(Boolean).join(' · ')];
+}
+
+// where this run stands among the quickest; one time alone is already in the headline
+function timesResult() {
+  const times = topTimes(stage);
+  const place = times.indexOf(time);
+  return times.length < 2 ? [] : [`Top times: ${times.map((t, i) => `${fmt(t)}${i === place ? ' (this run)' : ''}`).join(' · ')}`];
 }
 
 // the engine respawns the bike by itself a few seconds after a crash
