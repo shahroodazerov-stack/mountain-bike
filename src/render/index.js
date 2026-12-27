@@ -163,8 +163,8 @@ export function createRenderer(canvas, engine, colours) {
         drops.update(dt, height * gl.getPixelRatio());
       }
       env.update(bike.focus, chase.camera);
-      // after a crash the rider may lie under a tree: see through everything up to them
-      scenery.userData.clear.value = s.crashed && !s.photo ? Math.max(3.5, chase.camera.position.distanceTo(bike.focus) + 1.5) : 3.5;
+      // a rider lying under a tree after a crash, or framed by a replay or photo camera: see through the foliage up to them
+      scenery.userData.clear.value = s.crashed || s.view || s.photo ? Math.max(3.5, chase.camera.position.distanceTo(bike.focus) + 1.5) : 3.5;
       if (!s.photo) {
         air.update(dt, chase.camera, height * gl.getPixelRatio() * 0.8);
         birds.update(dt, bike.focus);

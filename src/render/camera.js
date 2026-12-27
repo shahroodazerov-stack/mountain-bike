@@ -28,6 +28,16 @@ export function createChaseCamera(engine) {
       fwd.set(0, 0, -1).applyQuaternion(q.fromArray(quat)).setY(0).normalize().applyAxisAngle(UP, yaw);
       look.copy(target).addScaledVector(UP, 0.8);
       camera.position.copy(look).addScaledVector(fwd, -Math.cos(pitch) * dist).addScaledVector(UP, Math.sin(pitch) * dist);
+      // a trunk at the lens fills the frame with bark: come in to just in front of it
+      const ax = camera.position.x - look.x, az = camera.position.z - look.z, len = Math.hypot(ax, az);
+      let keep = 1;
+      for (const o of trunks) {
+        const along = ((o.x - look.x) * ax + (o.z - look.z) * az) / len, r = o.radius * 0.8 + 0.3;
+        if (along > len - 1.5 - r && along < len + r && Math.abs((o.x - look.x) * az - (o.z - look.z) * ax) / len < r) {
+          keep = Math.min(keep, Math.max(1, along - r - 0.3) / len);
+        }
+      }
+      camera.position.sub(look).multiplyScalar(keep).add(look);
       // lift the camera until it sees over whatever is in between: a bank, or the deck of a wall ride
       const { x, z } = camera.position;
       for (let k = 3; k <= 10; k++) {
