@@ -14,11 +14,18 @@ export const ACTIONS = [
   ['grab2', 'No-Footer', 'KeyK'],
   ['grab3', 'No-Hander', 'KeyL'],
   ['grab4', 'Whip', 'KeyI'],
+  ['grab5', 'Superman', 'KeyU'],
+  ['grab6', 'X-up', 'KeyO'],
   ['camera', 'Chase / helmet camera', 'KeyC'],
 ];
 const RESERVED = ['Escape', 'Enter', 'Tab', 'Backspace', 'KeyM', 'KeyN', 'KeyP', 'KeyR'];
 
-export const bound = (id) => settings.keys?.[id] ?? ACTIONS.find((a) => a[0] === id)[2];
+// '' when a newer action's default is a key the player already gave to something else
+export function bound(id) {
+  if (settings.keys?.[id] !== undefined) return settings.keys[id];
+  const code = ACTIONS.find((a) => a[0] === id)[2];
+  return Object.values(settings.keys ?? {}).includes(code) ? '' : code;
+}
 
 // Gives `code` to action `id`, swapping with whatever held it. False if the key is reserved.
 export function bind(id, code) {
