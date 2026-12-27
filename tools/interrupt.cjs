@@ -179,6 +179,48 @@ const assert = require('assert');
       await choose('Ride again'); await tick(150); await finish();
       await choose('Career'); await at('Career'); await tap(B); await at('Ridgefall');
     });
+    const load = async (go) => { // picking a track loads it: a new page
+      await Promise.all([p.waitForEvent('load'), go()]);
+      await p.waitForSelector('#hud .menu button', { timeout: 60000 });
+      await tick(2);
+    };
+    const offer = (i) => p.locator('#hud .menu').getByRole('button', { name: /pays ×/ }).nth(i);
+    const lives = async () => (await hud('lives')).length;
+    const dropIn = async () => { await click('Drop in'); await tick(150); await riding('tour leg'); };
+    await step('tour: a whole one, mouse and keys', async () => {
+      await click('Tour'); await click('Start tour'); await at('Tour · leg 1 of 5');
+      await load(() => offer(0).click());
+      await dropIn(); assert.equal(await lives(), 5);
+      await press('Backspace'); assert.equal(await lives(), 4, 'restart costs a life'); await tick(120);
+      await press('Escape'); await click('Quit to menu'); await click('Continue tour'); await dropIn();
+      assert.equal(await lives(), 3, 'quitting does not give the leg back');
+      for (let leg = 1; leg <= 5; leg++) {
+        await finish(); await at(leg < 5 ? 'Leg clear' : 'Tour complete');
+        await press('Backspace'); assert.match(await title(), /Leg clear|Tour complete/, 'no restart after the line');
+        if (leg === 5) break;
+        await click('Continue tour'); await at('Camp');
+        if (leg === 1) { // this camp and pick with the gamepad
+          await p.evaluate(() => { __pad.on = true; });
+          await choose('+1 life'); await at('Tour · leg 2 of 5');
+          await pick(/pays ×.*life/);
+          await load(async () => { await set(A, 1); await tick(1); });
+        } else {
+          await click(/^Armour/);
+          await load(() => offer(leg < 4 ? 1 : 0).click());
+        }
+        await dropIn();
+      }
+      await click('Tour screen'); await at('Tour');
+      assert.match(await p.locator('#hud .menu').textContent(), /Best tour: \d+ pts, completed/);
+    });
+    await step('tour: running out of lives ends it', async () => {
+      await click('Start tour'); await load(() => offer(0).click()); await dropIn();
+      for (let i = 0; i < 4; i++) { await press('Backspace'); await tick(120); }
+      assert.equal(await lives(), 1);
+      await press('Backspace'); await at('Tour');
+      assert.match(await p.locator('#hud .menu').textContent(), /Out of lives/);
+      await click('Back'); await at('Ridgefall');
+    });
   } catch (error) {
     errs.push(error.message);
   }
