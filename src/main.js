@@ -22,7 +22,7 @@ const STEP = 1 / 120;
 const params = new URLSearchParams(location.search);
 const wanted = params.get('stage');
 const free = freeStage(params.get('free') ?? '');
-const stage = free ?? (wanted === 'daily' ? dailyStage() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === wanted) ?? STAGES[0]);
+const stage = free ?? (wanted === 'daily' ? dailyStage() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === (wanted ?? load('last'))) ?? STAGES[0]); // the menu offers the stage last ridden
 // on the public page a new player should see what is happening, not a black screen
 const boot = Object.assign(document.createElement('p'), { textContent: 'Loading Ridgefall…', role: 'status' });
 boot.style.cssText = 'position:fixed;inset:45% 10% auto;margin:0;color:#fff;font:18px system-ui,sans-serif;text-align:center';
@@ -76,7 +76,7 @@ let mode, time, countdown, crashed, bail = 0, lives, finishing, run, splits, spl
 function listObjectives() {
   const open = stage.goals.filter((_, i) => !done(stage).includes(i))
     .map(([label, , gone]) => `${gone?.(run, time) ? '✗' : '☆'} ${label}`);
-  objectives = [...open, ...(bonusWon ? [] : [`Sponsor: ${bonus[0]}`])].join('\n');
+  objectives = [...open, ...(bonusWon ? [] : [`Sponsor: ${bonus[0]} (+${BONUS_POINTS})`])].join('\n');
 }
 
 function checkGoals() {
@@ -121,6 +121,7 @@ function start() {
   trace = []; // this run, raced against next time
   ghost = load(`ghost.${stage.key}`, []);
   target = chase(stage);
+  if (stage.region >= 0) save('last', stage.id);
   bonus = sponsor();
   bonusWon = !!lessons; // no sponsor on the practice track
   lives = stage.lives;

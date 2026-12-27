@@ -18,7 +18,7 @@ export const STAGES = [
   ['Cinder Drop', [g.finish, g.gaps(5), g.speed(90)], 3],
   ['Birch Switchbacks', [g.manual(3), g.wallRide, g.under(130)]],
   ['Raven Teeth', [g.closeCalls(8), g.clean, g.points(60000)], 0, true], // by night
-  ['Furnace Line', [g.flip, g.spin, g.under(134)], 3],
+  ['Furnace Line', [g.flip, g.spin, g.under(140)], 3],
   ['Long Meadow', [g.combo(6), g.under(162), g.points(90000)]],
   ['Shale Maze', [g.pumps(6), g.closeCalls(12), g.clean]],
   ['The Ridgefall', [g.finish, g.combo(4), g.points(60000)], 1],
