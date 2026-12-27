@@ -213,6 +213,7 @@ function finish() {
   const speedy = Math.max(0, Math.round((PAR - time) * 300));
   const extra = bonusWon ? BONUS_POINTS : 0;
   const score = tricks.score + speedy + extra;
+  const old = best(stage);
   const isBest = record(stage, { score, time, splits });
   if (isBest) {
     if (stage.id === 'daily') drop('ghost.day'); // a past day cannot be replayed, and its ghost fills storage
@@ -222,7 +223,7 @@ function finish() {
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
   const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}`, ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
   showResults();
