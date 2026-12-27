@@ -83,8 +83,13 @@ export const medalTimes = (stage) => {
 };
 // the medal a finish in `time` earns, or null (also when there is no finish yet)
 export const medal = (stage, time) => (time == null ? null : MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null);
-// the quickest finish, which need not be the best-scoring run kept in `best`
-export const fastest = (stage) => load(`fastest.${stage.key}`, best(stage)?.time ?? null);
+// The five quickest finishes, fastest first; they need not be the best-scoring run kept in `best`.
+// Saves from before the list kept only one time.
+export const topTimes = (stage) => {
+  const list = load(`times.${stage.key}`, []).filter(Number.isFinite);
+  return list.length ? list : [load(`fastest.${stage.key}`, best(stage)?.time)].filter(Number.isFinite);
+};
+export const fastest = (stage) => topTimes(stage)[0] ?? null;
 
 // What the stars earned between `before` and `after` opened up, for the results screen.
 export function unlocks(before, after) {
@@ -127,7 +132,7 @@ export function award(stage, run) {
 
 // Keeps the higher score. Returns true for a new best.
 export function record(stage, result) {
-  save(`fastest.${stage.key}`, Math.min(result.time, fastest(stage) ?? Infinity));
+  save(`times.${stage.key}`, [...topTimes(stage), result.time].sort((a, b) => a - b).slice(0, 5));
   const old = best(stage);
   if (old && old.score >= result.score) return false;
   save(`best.${stage.key}`, result);
