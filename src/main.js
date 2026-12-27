@@ -494,6 +494,7 @@ function frame(now) {
   last = now;
   const c = input.poll(mode !== 'riding' && mode !== 'countdown');
 
+  if (c.actions.length) hud.pad(c.pad);
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
@@ -611,7 +612,8 @@ addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 // menus answer the rider; no tick for the focus a new screen takes by itself. Capture: a press redraws the menu
-addEventListener('focusin', (e) => { if (e.relatedTarget && e.target.matches('#hud .menu :focus-visible')) audio.ui(); }); // a mouse press gets the blip alone
+addEventListener('focusin', (e) => { if (e.relatedTarget && e.target.matches('#hud .menu :focus-visible, #hud.pad .menu :focus')) audio.ui(); }); // a mouse press gets the blip alone
+addEventListener('pointerdown', () => hud.pad(false));
 addEventListener('click', (e) => { if (e.target.closest('#hud .menu button')) audio.ui(true); }, true);
 // in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) pause(); });

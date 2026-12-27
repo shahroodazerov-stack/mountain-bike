@@ -113,6 +113,13 @@ const assert = require('assert');
       const from = await title();
       await choose(button); await at(name); await inside(); await tap(B); await at(from);
     };
+    await step('pad: the highlight shows after the mouse was used', async () => {
+      await p.mouse.click(2, 2);
+      await p.evaluate(() => { __pad.on = true; });
+      await tap(13);
+      await p.waitForTimeout(300); // the background fades in
+      assert.equal(await p.evaluate(() => getComputedStyle(document.activeElement).backgroundColor), 'rgb(255, 176, 32)');
+    });
     await step('pad: every menu', async () => {
       await p.evaluate(() => { __pad.on = true; });
       await at('Ridgefall');

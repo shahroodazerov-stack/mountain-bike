@@ -20,7 +20,7 @@
 @media (prefers-reduced-motion: reduce) { #hud .menu.enter > * { animation: none; } #hud button { transition: none; } }
 /* the underline marks the chosen one without relying on the colour */
 #hud button[aria-current] { border-color: #ffb020; text-decoration: underline 3px; text-underline-offset: 5px; }
-#hud button:hover, #hud button:focus-visible { background: #ffb020; color: #111; text-shadow: none; outline: 3px solid #fff; }
+#hud button:hover, #hud button:focus-visible, #hud.pad button:focus { background: #ffb020; color: #111; text-shadow: none; outline: 3px solid #fff; }
 #hud .trick.warn { color: #ff5a3c; font-size: 40px; font-style: italic; }
 #hud table { flex: none; border-collapse: collapse; margin: 4px 0 8px; font-weight: 400; text-align: left; }
 #hud caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -53,7 +53,7 @@
 #hud label { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: min(420px, 100%); }
 #hud input { accent-color: #ffb020; width: 180px; }
 #hud input[type=checkbox] { width: 20px; height: 20px; }
-#hud input:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#hud input:focus-visible, #hud.pad input:focus { outline: 3px solid #fff; outline-offset: 3px; }
 #hud .corner { position: absolute; top: 16px; display: flex; flex-direction: column; gap: 8px; }
 #hud .corner.left { left: 24px; align-items: flex-start; }
 #hud .corner.right { right: 24px; align-items: flex-end; }
