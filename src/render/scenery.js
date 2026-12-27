@@ -325,12 +325,13 @@ export function createScenery(engine, trail, night = false, contacts) {
     const k = 0.6 + Math.abs(Math.sin(at.getX(i) * 12.9 + at.getY(i) * 78.2 + at.getZ(i) * 37.7)) * 0.7;
     at.setXYZ(i, at.getX(i) * k, at.getY(i) * k, at.getZ(i) * k);
   }
-  batches(group, grit, chip, new THREE.MeshLambertMaterial({ color: new THREE.Color(biome.dust).multiplyScalar(0.8), flatShading: true }),
+  batches(group, grit, chip, // half way to grey: in the dirt's own colour the canyon's lit faces glow orange
+    new THREE.MeshLambertMaterial({ color: new THREE.Color(biome.dust).lerp(new THREE.Color(0x77706a), 0.5).multiplyScalar(0.75), flatShading: true }),
     (o, it) => {
       o.position.set(it.x, ground(it.x, it.z) + 0.008, it.z); // proud of the dirt, so it shows a lit and a shaded side
       o.rotation.set((it.s * 29) % 0.6 - 0.3, it.s * 40, (it.s * 53) % 0.6 - 0.3);
       o.scale.set(0.035 + it.s ** 3 * 0.07, 0.028 + it.s ** 2 * 0.022, 0.035 + it.s ** 2 * 0.055);
-    }, false, 45, (it) => shade.setScalar(0.55 + ((it.s * 17) % 1) * 0.6));
+    }, false, 45, (it) => shade.setScalar(0.6 + ((it.s * 17) % 1) * 0.45));
 
   // Wildflowers in loose drifts.
   const bloom = new THREE.CircleGeometry(1, 6).rotateX(-Math.PI / 2);
