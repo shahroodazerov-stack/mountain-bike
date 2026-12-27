@@ -103,7 +103,7 @@ function start() {
   splits = [];
   split = '';
   trace = []; // this run, raced against next time
-  ghost = load(`ghost.${stage.key}`);
+  ghost = load(`ghost.${stage.key}`, []);
   bonus = sponsor();
   bonusWon = false;
   lives = stage.lives;
