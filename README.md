@@ -55,6 +55,9 @@ Touch screens get on-screen buttons.
 - **Practice track**: six short lessons (grabs, whip, pumps, spins, flips, wall rides).
 - **After a run**: replay with several cameras, save it as a video clip, race your ghost next time.
   Photo mode is in the pause menu.
+- **Bikes**: enduro (all-round), downhill (faster and planted, slower to spin) and hardtail (lively, rougher
+  landings). Pick before a run or under Rider. Each bike has its own top times, and medal times follow the
+  bike: 3% quicker on the downhill, 1.5% slower on the hardtail. Stars, best scores and ghosts are shared.
 - **Rider**: lifetime records, fifteen achievements, jersey and frame colours.
 - **Music**: made in the browser, a different tune in each region. Going flat out adds a driving bass, and a
   combo brings in the lead and more drums.

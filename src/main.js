@@ -15,7 +15,7 @@ import { createHud, fmt, tally, speedText, copies, note } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, bike, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 import * as tour from './game/tour.js';
 
@@ -40,7 +40,7 @@ const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bo
 const canvas = document.getElementById('game');
 let renderer;
 try {
-  renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
+  renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, bike: bike()[0], quality: settings.quality, night: stage.night });
 } catch (error) {
   fail(error);
 }
@@ -132,6 +132,7 @@ function start() {
   audio.unlock();
   engine.reset();
   engine.setPerk(onTour ? onTour.perk : perk()?.[0] ?? null);
+  engine.setBike(bike()[0]);
   tricks.reset();
   stunts.reset();
   run = newRun();
@@ -304,7 +305,7 @@ function finish() {
   // the score first, then what it was made of, then what it earned
   showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [
     tally(score),
-    `${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`,
+    `${stage.name} in ${fmt(time)} on the ${bike()[1]}${isBest ? '' : ` · your best is ${old.score} pts`}`,
     ...medalResult(),
     ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []),
     ...(days ? [`${days} day streak`] : []),
@@ -371,7 +372,7 @@ function timesResult() {
 // today's run as a few lines of text to share
 const resultCard = (score, days) => [
   `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`,
-  `${fmt(time)} · ${score} pts · ${starLine(stage)}${run.assisted ? ' · landing help' : ''}`,
+  `${fmt(time)} · ${score} pts · ${starLine(stage)} · ${bike()[1]} bike${run.assisted ? ' · landing help' : ''}`,
   `${days} day streak`,
   `${location.origin}${location.pathname}?stage=daily`,
 ].join('\n');

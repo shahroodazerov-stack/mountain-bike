@@ -69,7 +69,7 @@ export const unlocked = (stage) => stage.region < 0 || totalStars() >= REGIONS[s
 
 // Finishing the last stage ends the career: it opens a jersey and hard mode.
 // (saves from before the flag only have the time)
-export const champion = () => !!load('champion') || topTimes(STAGES.at(-1), false).length > 0;
+export const champion = () => !!load('champion') || BIKES.some(([id]) => topTimes(STAGES.at(-1), false, id).length > 0);
 export const hardOn = (stage) => !!settings.hard && stage.region >= 0 && champion();
 // crashes that end the run, 0 for no limit
 export const livesFor = (stage) => (hardOn(stage) ? (stage.lives ? 1 : 3) : stage.lives);
@@ -95,17 +95,30 @@ export const PERKS = [
 // the chosen perk, or null when none is picked or its stars are gone
 export const perk = () => PERKS.find(([id, , need]) => id === settings.perk && totalStars() >= need) ?? null;
 
+// Bikes, ids as engine.setBike takes them: [id, name, what it does, medal time factor].
+// A faster bike has tighter medal limits and every bike keeps its own top times. The factors are
+// autopilot finish times against the enduro on all twelve stages.
+export const BIKES = [
+  ['enduro', 'Enduro', 'all-round, the standard handling', 1],
+  ['downhill', 'Downhill', 'fast and planted, takes hard hits, slow to spin', 0.97],
+  ['hardtail', 'Hardtail', 'lively to pedal, hop and spin, lands rougher', 1.015],
+];
+export const bikeOf = (id) => BIKES.find(([name]) => name === id) ?? BIKES[0];
+export const bike = () => bikeOf(settings.bike);
+
 // Gold medal time per stage, in seconds; silver and bronze allow 9% and 20% more.
 const GOLD = [76, 79, 78, 100, 104, 103, 126, 129, 128, 158, 169, 188];
 export const MEDALS = ['Gold', 'Silver', 'Bronze'];
 // [gold, silver, bronze] in whole seconds, or null off the career
-export const medalTimes = (stage) => {
+export const medalTimes = (stage, id = bike()[0]) => {
   const gold = GOLD[STAGES.indexOf(stage)];
-  const tighter = hardOn(stage) ? 0.95 : 1;
+  const tighter = (hardOn(stage) ? 0.95 : 1) * bikeOf(id)[3];
   return gold ? [1, 1.09, 1.2].map((slack) => Math.round(gold * slack * tighter)) : null;
 };
 // the medal a finish in `time` earns, or null (also when there is no finish yet)
-export const medal = (stage, time) => (time == null ? null : MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null);
+export const medal = (stage, time, id) => (time == null ? null : MEDALS[medalTimes(stage, id)?.findIndex((limit) => time < limit)] ?? null);
+// the best medal held on a stage, whichever bike won it
+export const medalWon = (stage) => MEDALS.find((name) => BIKES.some(([id]) => medal(stage, fastest(stage, id), id) === name)) ?? null;
 // the medal to chase, as [name, seconds]: the next one not yet won, or gold; null off the career
 export function chase(stage) {
   const times = medalTimes(stage);
@@ -117,12 +130,15 @@ export function chase(stage) {
 
 // The five quickest finishes, fastest first; they need not be the best-scoring run kept in `best`.
 // Saves from before the list kept only one time. Hard mode medals need a hard mode run, so it has its own list.
-export const topTimes = (stage, hard = hardOn(stage)) => {
-  const list = load(`times.${hard ? 'hard.' : ''}${stage.key}`);
+const timesKey = (stage, hard, id) => `times.${hard ? 'hard.' : ''}${id === 'enduro' ? '' : `${id}.`}${stage.key}`;
+export const topTimes = (stage, hard = hardOn(stage), id = bike()[0]) => {
+  const list = load(timesKey(stage, hard, id));
   if (Array.isArray(list)) return list.filter(Number.isFinite);
-  return hard ? [] : [load(`fastest.${stage.key}`, best(stage)?.time)].filter(Number.isFinite);
+  if (hard || id !== 'enduro') return [];
+  const old = best(stage); // a `best` that names its bike is from after the lists
+  return [load(`fastest.${stage.key}`, old?.bike ? null : old?.time)].filter(Number.isFinite);
 };
-export const fastest = (stage) => topTimes(stage)[0] ?? null;
+export const fastest = (stage, id) => topTimes(stage, undefined, id)[0] ?? null;
 
 // What the stars earned between `before` and `after` opened up, for the results screen.
 export function unlocks(before, after) {
@@ -167,15 +183,16 @@ export function award(stage, run) {
 // Keeps the higher score. Returns true for a new best. A run with landing help counts for the
 // score and the career, but not for top times, so it cannot win a medal.
 export function record(stage, result, assisted = false) {
+  const id = bike()[0];
   // a hard mode run is a run too: it goes on both lists
   for (const hard of hardOn(stage) ? [false, true] : [false]) {
     // saved even when assisted, so that the time is never read back from `best` below
-    const times = [...topTimes(stage, hard), ...(assisted ? [] : [result.time])];
-    save(`times.${hard ? 'hard.' : ''}${stage.key}`, times.sort((a, b) => a - b).slice(0, 5));
+    const times = [...topTimes(stage, hard, id), ...(assisted ? [] : [result.time])];
+    save(timesKey(stage, hard, id), times.sort((a, b) => a - b).slice(0, 5));
   }
   if (stage === STAGES.at(-1)) save('champion', true);
   const old = best(stage);
   if (old && old.score >= result.score) return false;
-  save(`best.${stage.key}`, result);
+  save(`best.${stage.key}`, { ...result, bike: id });
   return true;
 }
