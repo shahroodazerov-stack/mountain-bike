@@ -407,7 +407,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
   last = now;
-  const c = input.poll();
+  const c = input.poll(mode !== 'riding' && mode !== 'countdown');
 
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
@@ -504,7 +504,10 @@ addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 // in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) pause(); });
+// nobody should lose a run to a hidden tab or another window
+const away = () => { if (mode === 'riding' || mode === 'countdown') pause(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+addEventListener('blur', away);
 toMenu();
 if (wanted || free) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
 requestAnimationFrame(frame);

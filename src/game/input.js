@@ -19,9 +19,11 @@ export function createInput(target = window) {
   let backAt = 0; // when the pad's Back button went down
   let capture = null; // waiting for a key to bind
   let busy = 0; // surface rumble waits until then
+  const spent = new Set(); // pad buttons pressed in a menu, ignored by the bike until let go
   let padded = false; // the gamepad was used more recently than the keyboard
   target.addEventListener('keydown', (e) => {
     padded = false;
+    if (e.metaKey && !e.code.startsWith('Meta')) return; // a browser shortcut, and macOS never reports its release
     if (capture) {
       e.preventDefault();
       const take = capture;
@@ -39,8 +41,12 @@ export function createInput(target = window) {
     if (e.code.startsWith('Arrow')) queued.push(e.code.slice(5).toLowerCase());
     if (e.code === bound('camera')) queued.push('camera');
   });
-  target.addEventListener('keyup', (e) => keys.delete(e.code));
-  target.addEventListener('blur', () => keys.clear());
+  target.addEventListener('keyup', (e) => {
+    if (e.code.startsWith('Meta')) keys.clear();
+    else keys.delete(e.code);
+  });
+  // the key-up goes elsewhere once the window loses focus or a right-click menu opens
+  for (const type of ['blur', 'contextmenu']) target.addEventListener(type, () => keys.clear());
 
   const down = (id) => keys.has(bound(id));
   // arrow keys also steer unless the rider gave them another job
@@ -59,7 +65,8 @@ export function createInput(target = window) {
       const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.vibrationActuator);
       pad?.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {});
     },
-    poll() {
+    // `menu`: a menu is open, so A or B pressed now is a click, not a hop or a grab
+    poll(menu = false) {
       const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.mapping === 'standard');
       const b = pad ? pad.buttons.map((x) => x.value) : [];
       // a pad left plugged in does not count until it is touched
@@ -72,7 +79,12 @@ export function createInput(target = window) {
         b[15] ||= pad.axes[0] > 0.6 ? 1 : 0;
       }
       for (const [i, name] of Object.entries(PAD_ACTIONS)) if (b[i] > 0.5 && !(padWas[i] > 0.5)) queued.push(name);
-      padWas = b;
+      padWas = b.slice();
+      for (const i of [0, 1, 2, 3, 5]) {
+        if (!(b[i] > 0.5)) spent.delete(i);
+        else if (menu) spent.add(i);
+        if (spent.has(i)) b[i] = 0;
+      }
       // the right stick is two more grab buttons
       const flick = pad?.axes[3] ?? 0;
       b[20] = flick < -0.6 ? 1 : 0;
