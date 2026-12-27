@@ -319,12 +319,18 @@ export function createScenery(engine, trail, night = false, contacts) {
     const z = 20 - rnd() * (engine.length + 60);
     return { x: trail.centre(z) + (rnd() * 2 - 1) * engine.trackHalfWidth, z, s: rnd() };
   }).filter((p) => !onDeck(p.x, p.z));
-  batches(group, grit, new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: new THREE.Color(biome.dust).multiplyScalar(0.8), flatShading: true }),
+  const chip = new THREE.IcosahedronGeometry(1, 0);
+  const at = chip.attributes.position; // knocked out of round, the same way for every copy of a shared corner
+  for (let i = 0; i < at.count; i++) {
+    const k = 0.6 + Math.abs(Math.sin(at.getX(i) * 12.9 + at.getY(i) * 78.2 + at.getZ(i) * 37.7)) * 0.7;
+    at.setXYZ(i, at.getX(i) * k, at.getY(i) * k, at.getZ(i) * k);
+  }
+  batches(group, grit, chip, new THREE.MeshLambertMaterial({ color: new THREE.Color(biome.dust).multiplyScalar(0.8), flatShading: true }),
     (o, it) => {
-      o.position.set(it.x, ground(it.x, it.z), it.z);
-      o.rotation.y = it.s * 40;
-      o.scale.set(0.03 + it.s ** 3 * 0.09, 0.02, 0.03 + it.s ** 2 * 0.07);
-    }, false, 45);
+      o.position.set(it.x, ground(it.x, it.z) + 0.008, it.z); // proud of the dirt, so it shows a lit and a shaded side
+      o.rotation.set((it.s * 29) % 0.6 - 0.3, it.s * 40, (it.s * 53) % 0.6 - 0.3);
+      o.scale.set(0.035 + it.s ** 3 * 0.07, 0.028 + it.s ** 2 * 0.022, 0.035 + it.s ** 2 * 0.055);
+    }, false, 45, (it) => shade.setScalar(0.55 + ((it.s * 17) % 1) * 0.6));
 
   // Wildflowers in loose drifts.
   const bloom = new THREE.CircleGeometry(1, 6).rotateX(-Math.PI / 2);
