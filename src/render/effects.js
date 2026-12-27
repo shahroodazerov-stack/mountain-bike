@@ -16,12 +16,20 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { scale: { value: 500 }, colour: { value: new THREE.Color(dirt) }, pale: { value: water ? 0 : 0.3 } },
-    vertexShader: `attribute float aSize; attribute float aAlpha; uniform float scale; varying float vA;
-      void main() { vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = aSize * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 colour; uniform float pale; varying float vA;
-      void main() { float d = length(gl_PointCoord - 0.5) * 2.0;
-        gl_FragColor = vec4(mix(colour, vec3(1.0, 0.9, 0.75), pale * step(0.05, colour.r)), vA * smoothstep(1.0, 0.2, d)); // airborne dust catches the light; not at night
+    // every particle gets its own random number: ragged puffs of differing size, and (off a dry tyre) some flying clods
+    vertexShader: `attribute float aSize; attribute float aAlpha; uniform float scale, pale; varying float vA, vR, vClod;
+      void main() { vR = fract(sin(float(gl_VertexID) * 12.9898) * 43758.5453);
+        vClod = pale > 0.0 && vR > 0.82 ? 1.0 : 0.0;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float size = aSize * mix(0.65 + vR * 0.8, 0.14, vClod);
+        vA = vClod > 0.5 ? min(aAlpha * 2.2, 1.0) : aAlpha * (1.4 - vR * 0.8);
+        mv.y += aSize * 0.22; // sit on the ground instead of being cut in half by it
+        gl_PointSize = size * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 colour; uniform float pale; varying float vA, vR, vClod;
+      void main() { vec2 p = (gl_PointCoord - 0.5) * 2.0;
+        float d = length(p) + 0.22 * sin(p.x * 5.0 + vR * 40.0) * sin(p.y * 6.0 + vR * 70.0);
+        vec3 lit = mix(colour, vec3(1.0, 0.9, 0.75), pale * step(0.05, colour.r)); // airborne dust catches the light; not at night
+        gl_FragColor = vec4(mix(lit, colour * 0.5, vClod), vA * smoothstep(1.0, mix(0.2, 0.7, vClod), d));
         #include <colorspace_fragment>
       }`,
   });
@@ -64,7 +72,7 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
         age[i] += dt;
         const life = age[i] / (water ? 0.55 : 0.9);
         alpha[i] = life < 1 ? (water ? 0.7 : 0.55) * (1 - life) : 0;
-        size[i] = water ? 0.06 + life * 0.16 : 0.18 + life * 1.1;
+        size[i] = water ? 0.06 + life * 0.16 : 0.32 + life * 1.0;
         for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
         vel[i * 3 + 1] -= (water ? 8 : 2.5) * dt;
       }
