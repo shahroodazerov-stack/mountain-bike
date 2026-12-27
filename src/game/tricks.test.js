@@ -90,3 +90,37 @@ test('a sketchy landing pays less and is never clean', () => {
   jump(t, 1, () => t.update(1 / 120, { ...AIR, sketchy: 1 }, -1));
   assert.equal(t.update(1 / 120, { ...GROUND, sketchy: 1 }, -1, 0).clean, true);
 });
+
+test('hop spam builds no combo', () => {
+  const t = createTricks();
+  for (let i = 0; i < 20; i++) {
+    jump(t, 0.7, (s) => t.update(1 / 120, AIR, s < 0.4 ? i % 6 : -1));
+    t.update(1 / 120, { ...GROUND, pumps: i + 1 }, -1, 0);
+  }
+  assert.equal(t.chain + t.pot, 0);
+  assert.ok(t.score < 20 * 800, `${t.score} from 20 hops`);
+});
+
+test('an endless manual pays once, for five seconds, and lets the combo bank', () => {
+  const t = createTricks();
+  land(t);
+  let bank = null;
+  jump(t, 60, (s) => { bank = t.update(1 / 120, { ...GROUND, manual: s }, -1) ?? bank; });
+  assert.equal(bank.type, 'bank');
+  assert.equal(t.update(1 / 120, GROUND, -1).points, 1000);
+  jump(t, 5, (s) => t.update(1 / 120, { ...GROUND, manual: s }, -1));
+  assert.equal(t.update(1 / 120, GROUND, -1), null, 'no second manual without a jump');
+  land(t);
+  jump(t, 2, (s) => t.update(1 / 120, { ...GROUND, manual: s }, -1));
+  assert.equal(t.update(1 / 120, GROUND, -1).type, 'manual');
+});
+
+test('riding back over ground already covered scores nothing', () => {
+  const t = createTricks(), at = (d, more) => ({ ...more, pos: [0, 0, -d] });
+  t.update(1 / 120, at(100, GROUND), -1);
+  jump(t, 1, () => t.update(1 / 120, at(60, AIR), 0));
+  assert.equal(t.update(1 / 120, at(60, GROUND), -1), null);
+  assert.equal(t.score + t.pot, 0);
+  jump(t, 1, (s) => t.update(1 / 120, at(101, AIR), s < 0.6 ? 0 : -1));
+  assert.equal(t.update(1 / 120, at(101, GROUND), -1).label, 'Tabletop');
+});
