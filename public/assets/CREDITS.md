@@ -7,9 +7,9 @@ Files in the table below are from [Poly Haven](https://polyhaven.com), licence [
 | sky/sky.hdr | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | 1k |
 | sky/mist.hdr | https://polyhaven.com/a/kloofendal_misty_morning_puresky | 1k |
 | sky/sunset.hdr | https://polyhaven.com/a/qwantani_sunset_puresky | 1k |
-| textures/ground_* | https://polyhaven.com/a/forrest_ground_01 | 1k |
-| textures/dirt_* | https://polyhaven.com/a/dirt_floor | 1k |
-| textures/rock_* | https://polyhaven.com/a/rock_face | 1k |
+| textures/ground_* | https://polyhaven.com/a/forrest_ground_01 | 1k, normal map 512 |
+| textures/dirt_* | https://polyhaven.com/a/dirt_floor | 1k, normal map 512 |
+| textures/rock_* | https://polyhaven.com/a/rock_face | 1k, normal map 512 |
 | textures/bark_* | https://polyhaven.com/a/pine_bark | 512 |
 | textures/plank_* | https://polyhaven.com/a/weathered_brown_planks | 1k |
 | models/rock_moss_set_01.glb | https://polyhaven.com/a/rock_moss_set_01 | 1k, simplified with gltf-transform |
