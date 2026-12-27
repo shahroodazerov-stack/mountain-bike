@@ -63,7 +63,7 @@ Touch screens get on-screen buttons.
 - **Crews** (in Loadout): ride for Skylarks (flips, spins and grabs pay 10% more), Longline (combos stay
   open a second longer) or Ironroot (a crash still banks half your combo). Each has a goal that counts over
   its runs and unlocks a jersey, then a frame colour.
-- **Rider**: lifetime records, fifteen achievements, jersey and frame colours.
+- **Rider**: lifetime records, eighteen achievements, jersey and frame colours.
 - **Music**: made in the browser, a different tune in each region. Going flat out adds a driving bass, and a
   combo brings in the lead and more drums.
 

@@ -1,8 +1,10 @@
-// Fifteen things to brag about, kept in this browser. Each is read off the lifetime
+// Things to brag about, kept in this browser. Each is read off the lifetime
 // stats (with the run in progress added), the career, or the run itself.
 import { load, save } from './store.js';
 import { stats, addRun, totalStars, champion, streak, medalWon, STAGES } from './career.js';
 import { GRABS } from './tricks.js';
+import * as tour from './tour.js';
+import { CREWS, rank } from './crews.js';
 
 // [id, name, what to do, test({ s: stats, run, stage })]
 export const ACHIEVEMENTS = [
@@ -21,6 +23,9 @@ export const ACHIEVEMENTS = [
   ['stars', 'Halfway there', 'Earn 18 stars', () => totalStars() >= 18],
   ['champion', 'Ridgefall', 'Finish The Ridgefall', () => champion()],
   ['streak', 'Regular', 'Finish the daily track 3 days running', () => streak() >= 3],
+  ['weekly', 'This week’s line', 'Finish a weekly challenge', ({ run, stage }) => stage.id === 'weekly' && run.finished],
+  ['tour', 'Grand tour', 'Complete a tour', () => tour.record()?.wins > 0],
+  ['crew', 'Full colours', 'Earn both colours of a crew', () => CREWS.some((c) => rank(c.id) === c.need.length)],
 ];
 
 export const earned = () => load('achievements', []);
