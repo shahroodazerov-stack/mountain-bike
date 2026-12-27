@@ -16,6 +16,16 @@ export const copies = (text, done, failed) => ({ target }) => {
   navigator.clipboard.writeText(text).then(() => { target.textContent = done; }, fail);
 };
 
+// a quiet second line on a menu
+export const note = (text) => Object.assign(document.createElement('p'), { textContent: text, className: 'note' });
+
+// label and value pairs
+export function statList(rows) {
+  const list = Object.assign(document.createElement('dl'), { className: 'stats' });
+  for (const [label, value] of rows) list.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));
+  return list;
+}
+
 // rows: [name, keys, ...more]; the second column is drawn as keycaps
 export function controlsTable(rows, caption = 'Controls', headings = ['Action', 'Keys', 'Gamepad']) {
   const table = document.createElement('table');
@@ -133,12 +143,15 @@ export function createHud() {
         return row;
       });
       menu.classList.toggle('peek', peek); // panel at the side, the rider stays in view
+      // a new screen slides in; a redraw of the same one stays still
+      menu.classList.toggle('enter', menu.dataset.title !== title);
+      menu.dataset.title = title;
       menu.replaceChildren(h, ...ps, ...bs);
       menu.hidden = false;
       menu.scrollTop = 0;
       menu.querySelector('button:not(:disabled), input')?.focus();
     },
-    hideMenu() { menu.replaceChildren(); menu.hidden = true; menu.classList.remove('peek'); },
+    hideMenu() { menu.replaceChildren(); menu.hidden = true; menu.classList.remove('peek'); delete menu.dataset.title; },
     peeking: () => menu.classList.contains('peek'),
     move(dir) {
       const all = [...menu.querySelectorAll('button:not(:disabled), input')];
