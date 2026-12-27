@@ -35,13 +35,13 @@ function glove({ geometry, skeleton, bindMatrix }) {
     [0, 1, 2, 3].reduce((sum, k) => sum + (parts[at % 2][i.getComponent(at >> 1, k)] ? w.getComponent(at >> 1, k) : 0), 0));
   geometry.setAttribute('glove', new THREE.BufferAttribute(flag, 2));
   // And where each vertex sits down a leg, for the shorts, knee pads and socks: x counts thigh lengths
-  // from the knee (negative above it), y is how much it is hips or leg (shoes left out).
+  // from the knee (negative above it), y is how much it is torso, hips or leg (shoes left out).
   const joint = (re) => V(0, 0, 0).setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.findIndex((b) => re.test(b.name))].clone().invert());
   const legs = ['Left', 'Right'].map((side) => {
     const hip = joint(new RegExp(`${side}UpLeg`)), knee = joint(new RegExp(`${side}Leg_`)), ankle = joint(new RegExp(`${side}Foot`));
     return { knee, down: ankle.sub(hip).normalize(), thigh: hip.distanceTo(knee) };
   });
-  const cloth = skeleton.bones.map((b) => /Hips|Leg/.test(b.name)), v = V(0, 0, 0);
+  const cloth = skeleton.bones.map((b) => /Hips|Leg|Spine/.test(b.name)), v = V(0, 0, 0);
   const leg = new Float32Array(position.count * 2);
   for (let n = 0; n < position.count; n++) {
     v.fromBufferAttribute(position, n).applyMatrix4(bindMatrix);
@@ -70,8 +70,13 @@ function paintJersey(material, colour, armsOnly, mud) {
       if (vMapUv.y < 0.5 && vMapUv.y > (vMapUv.x < 0.52 ? 0.362 : 0.325) && lo > 0.1 && hi - lo < 0.3 * hi)
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove.x));
-      // the model wears plain black leggings: make them baggy-short olive, knee pads, and socks to match the jersey
-      if (vLeg.y > 0.5 && hi < 0.15) {
+      // the model wears a crop top: tuck a jersey in over the bare middle and belt
+      if (vLeg.y > 0.5 && vLeg.x < -1.18 && vLeg.x > -1.75 && (hi < 0.15 || skin > 0.5)) {
+        diffuseColor.rgb = mix(vec3(0.55), uTint.rgb * 0.8, uTint.a);
+        skin = 0.0;
+      }
+      // and plain black leggings: make them olive shorts, knee pads, and socks to match the jersey
+      if (vLeg.y > 0.5 && vLeg.x >= -1.18 && hi < 0.15) {
         if (vLeg.x < -0.12) diffuseColor.rgb = vec3(0.075, 0.09, 0.055) + hi * 0.3;
         else if (vLeg.x < 0.3) diffuseColor.rgb = vec3(abs(vLeg.x - 0.09) > 0.17 ? 0.22 : 0.012);
         else if (vLeg.x > 0.62) diffuseColor.rgb = mix(vec3(0.55), uTint.rgb * 0.8, uTint.a);
