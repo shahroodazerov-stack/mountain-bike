@@ -11,7 +11,7 @@ const assert = require('assert');
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await context.route(/\/src\/render\/index\.js(\?.*)?$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export function createRenderer() { return { draw() {}, setLook() {}, setQuality() {}, setCamera() {}, setShake() {} }; }' }));
+  await context.route(/\/src\/render\/index\.js(\?.*)?$/, (r) => r.fulfill({ contentType: 'text/javascript', body: 'export function createRenderer() { return { draw() {}, setLook() {}, setQuality() {}, setCamera() {}, setShake() {}, setBike(id) { window.__look = id; } }; }' }));
   await context.route(/\/src\/engine\.js(\?.*)?$/, async (r) => {
     const res = await r.fetch();
     const body = (await res.text()).replace(/return \{(\s*)length,/, 'return window.__engine = {$1length,');
@@ -232,6 +232,7 @@ const assert = require('assert');
     });
     await step('bike: picked, kept and ridden', async () => {
       await click('Rider'); await click('Bike: Enduro'); await click('Downhill');
+      assert.equal(await p.evaluate(() => window.__look), 'downhill', 'the renderer shows the new bike');
       await load(() => p.evaluate(() => location.reload())); // the tour's page, so it opens the tour screen
       await click('Back'); await click('Rider'); await click('Bike: Downhill'); await click('Back'); await click('Back');
       await p.evaluate(() => { const set = __engine.setBike; __engine.setBike = (id) => { window.__bike = id; set(id); }; });
