@@ -68,7 +68,8 @@ export const totalStars = () => STAGES.reduce((n, s) => n + done(s).length, 0);
 export const unlocked = (stage) => stage.region < 0 || totalStars() >= REGIONS[stage.region][1];
 
 // Finishing the last stage ends the career: it opens a jersey and hard mode.
-export const champion = () => topTimes(STAGES.at(-1), false).length > 0;
+// (saves from before the flag only have the time)
+export const champion = () => !!load('champion') || topTimes(STAGES.at(-1), false).length > 0;
 export const hardOn = (stage) => !!settings.hard && stage.region >= 0 && champion();
 // crashes that end the run, 0 for no limit
 export const livesFor = (stage) => (hardOn(stage) ? (stage.lives ? 1 : 3) : stage.lives);
@@ -117,8 +118,9 @@ export function chase(stage) {
 // The five quickest finishes, fastest first; they need not be the best-scoring run kept in `best`.
 // Saves from before the list kept only one time. Hard mode medals need a hard mode run, so it has its own list.
 export const topTimes = (stage, hard = hardOn(stage)) => {
-  const list = load(`times.${hard ? 'hard.' : ''}${stage.key}`, []).filter(Number.isFinite);
-  return list.length || hard ? list : [load(`fastest.${stage.key}`, best(stage)?.time)].filter(Number.isFinite);
+  const list = load(`times.${hard ? 'hard.' : ''}${stage.key}`);
+  if (Array.isArray(list)) return list.filter(Number.isFinite);
+  return hard ? [] : [load(`fastest.${stage.key}`, best(stage)?.time)].filter(Number.isFinite);
 };
 export const fastest = (stage) => topTimes(stage)[0] ?? null;
 
@@ -162,12 +164,16 @@ export function award(stage, run) {
   return won;
 }
 
-// Keeps the higher score. Returns true for a new best.
-export function record(stage, result) {
+// Keeps the higher score. Returns true for a new best. A run with landing help counts for the
+// score and the career, but not for top times, so it cannot win a medal.
+export function record(stage, result, assisted = false) {
   // a hard mode run is a run too: it goes on both lists
   for (const hard of hardOn(stage) ? [false, true] : [false]) {
-    save(`times.${hard ? 'hard.' : ''}${stage.key}`, [...topTimes(stage, hard), result.time].sort((a, b) => a - b).slice(0, 5));
+    // saved even when assisted, so that the time is never read back from `best` below
+    const times = [...topTimes(stage, hard), ...(assisted ? [] : [result.time])];
+    save(`times.${hard ? 'hard.' : ''}${stage.key}`, times.sort((a, b) => a - b).slice(0, 5));
   }
+  if (stage === STAGES.at(-1)) save('champion', true);
   const old = best(stage);
   if (old && old.score >= result.score) return false;
   save(`best.${stage.key}`, result);

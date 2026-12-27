@@ -23,7 +23,7 @@ const controls = () => controlsTable([
 ]);
 
 // stage: the track that is loaded. go(id) loads another one. start() drops in.
-export function createScreens({ hud, audio, input, stage, start, renderer }) {
+export function createScreens({ hud, audio, input, stage, start, renderer, setAssist }) {
   const goals = (s, won = []) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i), won.includes(label)]));
   const go = (id) => {
     // the daily track changes at midnight UTC, so a page left open must load the new one
@@ -146,6 +146,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ...(free || practice ? [] : [goals(stage)]),
       ...(practice ? [] : [b ? `Best ${b.score} pts in ${clock(b.time)}` : 'No finish yet']),
       ...medalLine().map(note),
+      ...(settings.assist && medalTimes(stage) ? [note('Landing help is on: no medals or top times')] : []),
       ...(livesFor(stage) ? [`Limited lives: ${livesFor(stage) === 1 ? 'one crash ends the run' : `${livesFor(stage)} crashes end the run`}`] : []),
     ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copies(location.href, 'Link copied', 'Copy the address bar to share')]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? tracks : career)]);
     if (focus !== undefined) focusRow(focus);
@@ -276,6 +277,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       slider('Effects volume', settings.sfx, change('sfx')),
       toggle('Show speed in mph', settings.mph, change('mph')),
       toggle('Show riding hints', settings.hints, change('hints')),
+      toggle('Landing help (no medals or top times)', settings.assist, (on) => { change('assist')(on); setAssist(on); }),
       toggle('Large text', settings.large, (on) => { change('large')(on); hud.textSize(on); }),
       toggle('Camera shake', settings.shake, (on) => { change('shake')(on); renderer.setShake?.(on); }),
       toggle('Controller rumble', settings.rumble, change('rumble')),
