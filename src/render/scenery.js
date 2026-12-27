@@ -321,16 +321,21 @@ export function createScenery(engine, trail, night = false) {
     o.scale.setScalar(0.035 + it.s * 0.025);
   }, false, 55, (it) => shade.set([0xffe14d, 0xf4f1ff, 0xc77dff, 0xff7a59][Math.floor(it.hue * 4)]));
 
-  const scatter = (list, variants, scale, wide = 1) => variants.forEach((v, k) => {
+  const scatter = (list, variants, scale, wide = 1, sink = 0) => variants.forEach((v, k) => {
     v.mat.side = THREE.DoubleSide;
     batches(group, list.filter((_, i) => i % variants.length === k), v.geo, v.mat, (o, it) => {
-      o.position.set(it.x, ground(it.x, it.z) - 0.03, it.z);
-      o.rotation.y = it.s * 40;
       const s = scale(it);
+      o.position.set(it.x, ground(it.x, it.z) - 0.03 - sink * s, it.z);
+      o.rotation.y = it.s * 40;
       o.scale.set(s * wide, s, s * wide);
     }, false, 45); // the heaviest triangles in the scene, and specks beyond this
   });
-  loadVariants('fern_02').then((v) => scatter(plants(1800 * biome.plants, 6, 26), v, (p) => 0.45 + p.s * 0.45));
+  loadVariants('fern_02').then((all) => {
+    // Only the two full clumps: the sparse ones lose their fine stems at a distance and look airborne.
+    const v = all.slice(0, 2);
+    v.forEach(({ mat }) => mat.color.setScalar(1.35)); // the authored green reads as black against the grass
+    scatter(plants(1800 * biome.plants, 6, 26), v, (p) => 0.45 + p.s * 0.45, 1, 0.15);
+  });
   loadVariants('shrub_03').then((v) => scatter(plants(700 * biome.plants, 6.5, 30), v, (p) => 0.22 + p.s * 0.2, 2.2)); // squat and wide: a single stem stretched into a bush
 
   loadVariants('rock_moss_set_01').then((variants) => variants.forEach((v, k) => {

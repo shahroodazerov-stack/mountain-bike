@@ -419,7 +419,8 @@ export function createConfetti() {
         for (let i = 0; i < N; i++) {
           const side = i % 12 < 6 ? 1 : -1, x = -fwd.z * side, z = fwd.x * side; // right of the rider, mirrored
           const inward = Math.random() * 10 - 1, up = 2 + Math.random() * 9, on = 2 + Math.random() * 12;
-          pos.set([s.pos[0] + fwd.x * 6 + x * 3, s.pos[1], s.pos[2] + fwd.z * 6 + z * 3], i * 3);
+          const j = () => (Math.random() - 0.5) * 1.6; // a cloud from the first frame, not a lump
+          pos.set([s.pos[0] + fwd.x * 6 + x * 3 + j(), s.pos[1] + j(), s.pos[2] + fwd.z * 6 + z * 3 + j()], i * 3);
           vel.set([fwd.x * on - x * inward, up, fwd.z * on - z * inward], i * 3);
         }
         age = 0;
