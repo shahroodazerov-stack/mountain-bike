@@ -192,6 +192,7 @@ const assert = require('assert');
       await click('Tour'); await click('Start tour'); await at('Tour · leg 1 of 5');
       await load(() => offer(0).click());
       await dropIn(); assert.equal(await lives(), 5);
+      await press('Backspace'); assert.equal(await lives(), 5, 'one stray press costs nothing'); await riding('after one press');
       await press('Backspace'); assert.equal(await lives(), 4, 'restart costs a life'); await tick(120);
       await press('Escape'); await click('Quit to menu'); await click('Continue tour'); await dropIn();
       assert.equal(await lives(), 3, 'quitting does not give the leg back');
@@ -224,9 +225,9 @@ const assert = require('assert');
     });
     await step('tour: running out of lives ends it', async () => {
       await click('Start tour'); await load(() => offer(0).click()); await dropIn();
-      for (let i = 0; i < 4; i++) { await press('Backspace'); await tick(120); }
+      for (let i = 0; i < 4; i++) { await press('Backspace'); await press('Backspace'); await tick(120); }
       assert.equal(await lives(), 1);
-      await press('Backspace'); await at('Tour');
+      await press('Backspace'); await press('Backspace'); await at('Tour');
       assert.match(await p.locator('#hud .menu').textContent(), /Out of lives/);
       await click('Back'); await at('Ridgefall');
     });
