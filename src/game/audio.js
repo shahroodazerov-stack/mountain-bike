@@ -212,7 +212,7 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
     },
     // a landing only just saved
     wobble() { if (ctx) for (let i = 0; i < 4; i++) tone(i % 2 ? 190 : 140, ctx.currentTime + i * 0.07, 0.08, 0.3); },
-    stunt() { if (ctx) tone(1200, ctx.currentTime, 0.12, 0.15, 'triangle', 1800); },
+    stunt() { if (ctx) tone(1200, ctx.currentTime, 0.18, 0.3, 'triangle', 1800); },
     pump() { if (ctx) tone(200, ctx.currentTime, 0.25, 0.35, 'sine', 600); },
     beep(high) { if (ctx) tone(high ? 880 : 440, ctx.currentTime, 0.25, 0.4); },
     // the tune for a landed trick; the thud comes from update()
