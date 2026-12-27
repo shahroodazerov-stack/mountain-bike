@@ -11,7 +11,7 @@ const LOOKS = [
 const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a };
 
 // engine.wet: a low grey ceiling in place of whatever the biome's sky was, and the fog closes in.
-const RAIN = { sky: 'mist', dim: 0.42, haze: 0x6f7a84, near: 14, far: 230, sun: 0xc8d4e0, power: 0.8, fill: 0.65, ridges: [0x55626c, 0x6d7983], snow: 0xa4adb4 };
+const RAIN = { sky: 'mist', dim: 0.42, haze: 0x6f7a84, near: 14, far: 230, sun: 0xc8d4e0, power: 0.8, fill: 0.65, ridges: [0x55626c, 0x6d7983], snow: 0xa4adb4, veil: 0.7 };
 
 function stars() {
   const pos = new Float32Array(1800 * 3);
@@ -68,12 +68,13 @@ function mountains(look) {
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({
       color: new THREE.Color(look.ridges[k]).multiplyScalar(0.5), fog: false,
-      emissive: haze, emissiveIntensity: fade * 0.12,
+      emissive: haze, emissiveIntensity: fade * 0.12 + (look.veil ?? 0) * 0.2,
     });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, {
         uSnow: { value: new THREE.Color(look.snow).multiplyScalar(0.75) }, uHaze: { value: haze },
-        uWoods: { value: new THREE.Color(look.woods) }, uTall: { value: tall }, uFade: { value: fade },
+        uWoods: { value: new THREE.Color(look.woods) }, uTall: { value: tall },
+        uFade: { value: fade * 0.6 + (look.veil ?? 0) * (1 - fade * 0.6) }, // how far into the haze
       });
       s.vertexShader = 'varying vec3 vAt; varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n vAt = position; vUp = normal.y;');
@@ -94,7 +95,7 @@ function mountains(look) {
         float snow = smoothstep(0.42, 0.5, high + (noise(vAt.xz / 22.0) - 0.5) * 0.3 + (grain - 0.5) * 0.15)
           * smoothstep(0.42, 0.66, vUp + (grain - 0.5) * 0.3);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSnow, snow);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uHaze, uFade * 0.6);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uHaze, uFade);`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
@@ -112,7 +113,7 @@ function mountains(look) {
 // Sky, image-based light, sun with a shadow that follows the bike, fog and a distant ridge line.
 export function createEnvironment(scene, style = 0, night = false, wet = false) {
   const day = LOOKS[style] ?? LOOKS[0];
-  const look = night ? (wet ? { ...NIGHT, far: 150 } : NIGHT) : wet ? { ...day, ...RAIN } : day;
+  const look = night ? (wet ? { ...NIGHT, far: 150, veil: 0.7 } : NIGHT) : wet ? { ...day, ...RAIN } : day;
   scene.background = new THREE.Color(look.haze);
   scene.fog = new THREE.Fog(look.haze, look.near, look.far);
   const sun = new THREE.DirectionalLight(look.sun, look.power);
