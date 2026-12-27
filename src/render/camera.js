@@ -24,7 +24,10 @@ export function createChaseCamera(engine) {
     thump(strength) { dipV -= strength * 0.35; },
     setShake(on) { shaking = on; },
     // Photo mode: look at `target` from yaw (around the rider, 0 = behind), pitch (up) and dist.
-    orbit(target, quat, { yaw = 0, pitch = 0.2, dist = 4 }) {
+    orbit(target, quat, { yaw = 0, pitch = 0.2, dist = 4, shift = 0 }) {
+      // `shift` moves the picture right by that much of the width, out from under a side panel
+      if (shift && camera.aspect > 1) camera.setViewOffset(1, 1, -shift, 0, 1, 1);
+      else if (camera.view) camera.view.enabled = false;
       fwd.set(0, 0, -1).applyQuaternion(q.fromArray(quat)).setY(0).normalize().applyAxisAngle(UP, yaw);
       look.copy(target).addScaledVector(UP, 0.8);
       camera.position.copy(look).addScaledVector(fwd, -Math.cos(pitch) * dist).addScaledVector(UP, Math.sin(pitch) * dist);
@@ -51,6 +54,7 @@ export function createChaseCamera(engine) {
     },
     update(dt, s, first = false) {
       t += dt;
+      if (camera.view) camera.view.enabled = false;
       // Follow the direction of travel so flips and spins don't swing the view; heading when nearly stopped.
       if (Math.hypot(s.vel[0], s.vel[2]) > 2) fwd.fromArray(s.vel);
       else fwd.set(0, 0, -1).applyQuaternion(q.fromArray(s.quat));

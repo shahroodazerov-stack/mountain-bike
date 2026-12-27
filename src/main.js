@@ -48,7 +48,7 @@ try {
 boot.remove();
 renderer.setCamera?.(settings.camera ?? 'chase');
 renderer.setShake?.(settings.shake);
-const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
+const PREVIEW = { yaw: 2.2, pitch: 0.12, dist: 3.4, shift: 0.1 }; // Bikes and Rider style: a turntable beside the panel
 const calm = matchMedia('(prefers-reduced-motion: reduce)'); // holds the menu camera still
 // replay angles, cut every 4 s; null is the chase camera
 const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch: 0.55, dist: 8 }, { yaw: 2.7, pitch: 0.1, dist: 3.5 }];
@@ -584,9 +584,11 @@ function frame(now) {
     renderer.draw(dt, { ...film.frame, view: film.view });
   } else {
     audio.update(s, c, mode === 'riding', tricks.chain);
-    // behind the menus the camera swings slowly round the rider
-    const view = mode === 'menu' && !hud.peeking() ? { yaw: calm.matches ? 0.6 : Math.sin(now / 9000) * 0.9, pitch: 0.22, dist: 6 } : null;
-    renderer.draw(dt, { ...drawn, ghost: rival, view, photo: mode === 'photo' ? shot : hud.peeking() ? PREVIEW : null });
+    // behind the menus the camera swings slowly round the rider; behind the results it faces the celebration
+    const sway = calm.matches ? 0 : Math.sin(now / 3000);
+    const view = mode === 'menu' && !hud.peeking() ? { yaw: calm.matches ? 0.6 : Math.sin(now / 9000) * 0.9, pitch: 0.22, dist: 6 }
+      : mode === 'finished' ? { yaw: 2.5 + sway * 0.4, pitch: 0.14, dist: 4.5 } : null;
+    renderer.draw(dt, { ...drawn, ghost: rival, view, photo: mode === 'photo' ? shot : hud.peeking() ? { ...PREVIEW, yaw: PREVIEW.yaw + sway * 0.9 } : null });
   }
   if (snap) { snap = false; savePhoto(); } // same task as the render, so the buffer is still there
   requestAnimationFrame(frame);
