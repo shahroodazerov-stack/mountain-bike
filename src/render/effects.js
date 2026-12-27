@@ -105,8 +105,12 @@ export function createGates(engine, night) {
     group.add(banner);
     for (let dx = -half; dx <= half; dx += 0.6) for (const dy of [-0.7, 0.66]) bulbs.push(x + dx, top + dy - (dy < 0 ? Math.sin((dx / 1.2) * Math.PI) ** 2 * 0.12 : 0), z + 0.1);
   }
-  if (night) group.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)),
-    new THREE.PointsMaterial({ color: 0xffd27a, size: 0.2, toneMapped: false })));
+  if (night) { // a hot centre and a halo, so they read as lamps and not squares
+    const glow = radial([[0, 'rgba(255,250,225,1)'], [0.2, 'rgba(255,215,130,0.95)'], [0.45, 'rgba(255,160,60,0.22)'], [1, 'rgba(255,140,40,0)']]);
+    glow.colorSpace = THREE.SRGBColorSpace;
+    group.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3)),
+      new THREE.PointsMaterial({ map: glow, size: 0.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
+  }
   return group;
 }
 
@@ -197,19 +201,20 @@ export function createLipMarkers(engine) {
   return chevrons.length ? new THREE.Mesh(mergeGeometries(chevrons), material) : new THREE.Group();
 }
 
-// Soft spot straight under an airborne bike, so height and landing point can be judged.
-// A soft black spot, for shade where something meets the ground.
-function blob() {
+// A round gradient, white to clear at its edge unless told otherwise.
+function radial(stops) {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const g = c.getContext('2d');
-  const fade = g.createRadialGradient(32, 32, 4, 32, 32, 31);
-  fade.addColorStop(0, 'rgba(0,0,0,0.65)');
-  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  const fade = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+  for (const [at, colour] of stops) fade.addColorStop(at, colour);
   g.fillStyle = fade;
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
+
+// A soft black spot, for shade where something meets the ground.
+const blob = () => radial([[0.1, 'rgba(0,0,0,0.65)'], [1, 'rgba(0,0,0,0)']]);
 
 // Contact shade under trees, rocks and props: one instanced draw for the whole course.
 export function createContacts(engine, night = false) {
