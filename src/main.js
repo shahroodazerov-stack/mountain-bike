@@ -59,6 +59,7 @@ const passed = (e) => {
 const stunts = createStunts(engine);
 const audio = createAudio(stage.seed, stage.night, stage.wet, stage.region);
 const hud = createHud();
+hud.textSize(settings.large);
 // the renderer's models and sky arrive after the first frame
 DefaultLoadingManager.onProgress = (url, loaded, total) => hud.loading(loaded, total);
 DefaultLoadingManager.onLoad = () => hud.loading();

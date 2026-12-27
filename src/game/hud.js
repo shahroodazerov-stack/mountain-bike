@@ -153,6 +153,7 @@ export function createHud() {
     },
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     back() { menu.querySelector('[data-back]')?.click(); },
+    textSize(large) { root.style.setProperty('--text', large ? 1.25 : 1); },
     showRide(on) { ride.hidden = !on; },
     update({ time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, pace, objectives, ghost, hint }) {
       text(el.time, fmt(time));
