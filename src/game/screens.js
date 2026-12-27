@@ -65,12 +65,12 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
   function tourScreen(ended) {
     const t = tour.active();
     if (!t) {
-      const best = tour.record();
+      const kept = tour.record();
       return hud.menu('Tour', [
         ...(ended ? [`Out of lives. The tour ended on leg ${ended.legs + 1} with ${ended.score} pts`] : []),
         `${tour.LEGS} legs on one pool of ${tour.MAX_LIVES} lives, ending on a boss jump. Pick your track each leg, and a perk or a spare life between them. Clearing a leg gives a life back, a risky one two.`,
-        ...(best?.score ? [`Best tour: ${best.score} pts, ${best.won ? `completed in ${clock(best.time)}` : `${best.legs} of ${tour.LEGS} legs`}`] : []),
-        ...(best?.wins ? [`Tours completed: ${best.wins}`] : []),
+        ...(kept?.score ? [`Best tour: ${kept.score} pts, ${kept.won ? `completed in ${clock(kept.time)}` : `${kept.legs} of ${tour.LEGS} legs`}`] : []),
+        ...(kept?.wins ? [`Tours completed: ${kept.wins}`] : []),
       ], [['Start tour', () => { tour.begin(1 + Math.floor(Math.random() * 1e9)); tourScreen(); }], back('Back', main)]);
     }
     const status = `${hearts(t.lives)} · ${t.score} pts`;
@@ -138,7 +138,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
           settings.hard = !settings.hard;
           saveSettings();
           career();
-          [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent.startsWith('Hard mode'))?.focus();
+          focusLabel(`Hard mode: ${settings.hard ? 'on' : 'off'}`);
         }], back('Back', main)]
         : back('Back', main),
     ]);
@@ -185,7 +185,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       [['Random number', () => { picked.seed = randomSeed(); freeRide('Random number'); }], ['Ride this track', ride]],
       back('Back', tracks),
     ]);
-    [...document.querySelectorAll('#hud .menu button')].find((b) => b.textContent === focus)?.focus();
+    focusLabel(focus);
   }
 
   function medalLine() {
