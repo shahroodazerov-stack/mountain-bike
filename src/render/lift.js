@@ -30,6 +30,12 @@ export function createLift(engine, trail) {
     box(0.08, 0.7, 0.08, -0.7, -2.05, -0.1), box(0.08, 0.7, 0.08, 0.7, -2.05, -0.1)]);
   const length = (tops.length - 1) * SPAN, count = Math.floor(length / EVERY) * 2;
   const chairs = new THREE.InstancedMesh(chair, paint, count);
+  // every fourth climbing chair carries someone's bike up, across its front
+  const tube = (length, angle, x, y) => new THREE.BoxGeometry(length, 0.07, 0.07).rotateZ(angle).translate(x, y - 2.75, -0.42);
+  const wheel = (x) => new THREE.TorusGeometry(0.34, 0.05, 4, 10).translate(x, -2.75, -0.42);
+  const bikes = new THREE.InstancedMesh(mergeGeometries([wheel(-0.58), wheel(0.58), tube(0.75, 0.05, -0.02, 0.36),
+    tube(0.72, -0.62, -0.28, 0.14), tube(0.55, 1.25, 0.1, 0.2), tube(0.65, -1.15, 0.46, 0.2), tube(0.55, -0.1, 0.32, 0)]),
+  new THREE.MeshLambertMaterial({ color: 0xd8452c }), Math.ceil(count / 8));
   let t = 0;
   const update = (dt) => {
     t += dt;
@@ -42,12 +48,14 @@ export function createLift(engine, trail) {
       o.rotation.y = up ? 0 : Math.PI;
       o.updateMatrix();
       chairs.setMatrixAt(i, o.matrix);
+      if (i % 8 === 0) bikes.setMatrixAt(i / 8, o.matrix); // chairs 0, 8, 16… all ride the climbing rope
       o.rotation.y = 0;
     }
-    chairs.instanceMatrix.needsUpdate = true;
+    chairs.instanceMatrix.needsUpdate = bikes.instanceMatrix.needsUpdate = true;
   };
   update(0);
   chairs.computeBoundingSphere();
-  group.add(pylons, cable, chairs);
+  bikes.computeBoundingSphere();
+  group.add(pylons, cable, chairs, bikes);
   return { object: group, update };
 }
