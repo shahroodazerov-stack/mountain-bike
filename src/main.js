@@ -84,7 +84,7 @@ let mode, time, countdown, crashed, bail = 0, lives, finishing, run, splits, spl
 function listObjectives() {
   const open = stage.goals.filter((_, i) => !done(stage).includes(i))
     .map(([label, , gone]) => `${gone?.(run, time) ? '✗' : '☆'} ${label}`);
-  objectives = [...open, ...(bonusWon ? [] : [`Sponsor: ${bonus[0]} (+${BONUS_POINTS})`])].join('\n');
+  objectives = [...open, ...(bonusWon ? [] : [`Challenge: ${bonus[0]} (+${BONUS_POINTS})`])].join('\n');
 }
 
 function checkGoals() {
@@ -97,7 +97,7 @@ function checkGoals() {
   };
   if (!bonusWon && bonus[1](run)) {
     bonusWon = true;
-    earned(`Sponsor paid: +${BONUS_POINTS}`);
+    earned(`Challenge done: +${BONUS_POINTS}`);
   }
   for (const label of award(stage, run)) {
     run.won.push(label);
@@ -130,9 +130,9 @@ function start() {
   split = '';
   trace = []; // this run, raced against next time
   ghost = load(`ghost.${stage.key}`, []);
-  target = chase(stage);
+  target = topTimes(stage).length ? chase(stage) : null; // no pace warning on a first ride
   if (stage.region >= 0) save('last', stage.id);
-  bonus = sponsor();
+  bonus = sponsor(Math.random(), stage.goals);
   bonusWon = !!lessons; // no sponsor on the practice track
   lives = livesFor(stage);
   time = 0; lost = 0; crashed = false; bail = 0; adrift = 0;
@@ -290,7 +290,7 @@ function finish() {
     ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []),
     ...(days ? [`${days} day streak`] : []),
     ...[
-      `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+      `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + challenge ${extra}` : ''}`,
       `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
       ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []),
       ...timesResult(),
@@ -375,7 +375,7 @@ function ride(c, dt) {
     run.tricks.push(e.label);
     passed(e);
     if (e.clean) run.cleans++;
-    if (e.points > (run.biggest?.points ?? 0)) run.biggest = e;
+    if (e.label !== 'Air' && e.points > (run.biggest?.points ?? 0)) run.biggest = e; // a plain hop is no best jump
     if (e.label.includes('Pump')) audio.pump();
   } else if (e?.type === 'manual') {
     hud.toast(`Manual ${e.seconds.toFixed(1)} s  +${e.points}`);
