@@ -2,7 +2,7 @@
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
 import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage } from './career.js';
-import { controlsTable, goalList, slider, toggle } from './hud.js';
+import { controlsTable, goalList, slider, toggle, speedText } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
 
@@ -26,6 +26,8 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
   const goals = (s, won = []) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i), won.includes(label)]));
   const go = (id) => { if (id === stage.id) briefing(); else location.search = `?stage=${id}`; };
   const back = (label, to) => [label, to, { back: true }];
+  // a redraw keeps the focus on the button that was pressed
+  const focusRow = (i) => document.querySelectorAll('#hud .row button')[i]?.focus();
 
   function main() {
     const { rank, points } = reputation();
@@ -40,14 +42,18 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     ]);
   }
 
+  function stageButton(s) {
+    const won = medal(s, fastest(s));
+    const marks = `${s.lives ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}`;
+    return [`${s.name} ${starLine(s)}${marks}${won ? ` · ${won}` : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) }];
+  }
+
   function career() {
     const stars = totalStars();
     hud.menu('Career', [`★ ${stars}/${STAGES.length * 3}`], [
       ...REGIONS.map(([name, need], r) => [
         stars >= need ? name : `${name} · needs ★${need}`,
-        ...STAGES.filter((s) => s.region === r).map((s) => [
-          `${s.name} ${starLine(s)}${s.lives ? ' ♥' : ''}${s.night ? ' ☾' : ''}${s.wet ? ' ☂' : ''}${s.boss ? ' ⚑' : ''}${medal(s, fastest(s)) ? ` · ${medal(s, fastest(s))}` : ''}`, () => go(s.id), { current: s.id === stage.id, disabled: !unlocked(s) },
-        ]),
+        ...STAGES.filter((s) => s.region === r).map(stageButton),
       ]),
       back('Back', main),
     ]);
@@ -104,7 +110,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ...medalLine(),
       ...(stage.lives ? [`Limited lives: ${stage.lives === 1 ? 'one crash ends the run' : `${stage.lives} crashes end the run`}`] : []),
     ], [['Drop in', start], perkRow(), ...(free ? [['Copy link to this track', copyLink]] : []), back('Back', free ? () => freeRide() : stage.region < 0 ? main : career)]);
-    if (focus !== undefined) document.querySelectorAll('#hud .row button')[focus]?.focus();
+    if (focus !== undefined) focusRow(focus);
   }
 
   function perkRow() {
@@ -130,17 +136,16 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       }, { current: (settings[part] ?? null) === hex, disabled: stars < need }];
     })];
     hud.menu('Rider style', [`★ ${stars} earned`], [row('jersey', 'Jersey'), row('frame', 'Frame'), back('Back', main)], true);
-    document.querySelectorAll('#hud .row button')[focus]?.focus();
+    focusRow(focus);
   }
 
   function record() {
     const s = stats();
-    const speed = settings.mph ? `${Math.round(s.topSpeed * 2.237)} mph` : `${Math.round(s.topSpeed * 3.6)} km/h`;
     const distance = settings.mph ? `${(s.distance / 1609).toFixed(1)} miles` : `${(s.distance / 1000).toFixed(1)} km`;
     hud.menu('Rider record', [
       `${s.runs} runs · ${s.finishes} finished · ${s.crashes} crashes`,
       `${distance} ridden · ${s.tricks} tricks · ${s.gaps} gaps cleared`,
-      `Top speed ${speed} · longest air ${s.longestAir.toFixed(1)} s`,
+      `Top speed ${speedText(s.topSpeed, settings.mph)} · longest air ${s.longestAir.toFixed(1)} s`,
       `Best combo x${s.combo} · best jump ${s.bestJump} points`,
     ], [back('Back', main)]);
   }
@@ -194,27 +199,28 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function trickBook() {
     const { book } = stats();
+    const how = (button, ...ids) => (input.padded ? button : key(...ids));
     const spins = Object.entries(book).reduce((n, [name, count]) => n + (name.endsWith(' Spin') ? count : 0), 0);
     hud.menu('Trick book', [
       controlsTable([
-        ['Backflip', key('manual'), '1000 a turn', book.Backflip ?? 0],
-        ['Frontflip', key('tuck'), '1000 a turn', book.Frontflip ?? 0],
-        ['Spin', key('left', 'right'), '250 a half turn', spins],
-        ...GRABS.map((name, i) => [name, key(`grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
-        ['Pump', key('hop'), '150, tap at touchdown', book.Pump ?? 0],
-      ], 'Tricks', ['Trick', 'Keys', 'Points', 'Landed']),
+        ['Backflip', how('Stick↓', 'manual'), '1000 a turn', book.Backflip ?? 0],
+        ['Frontflip', how('Stick↑', 'tuck'), '1000 a turn', book.Frontflip ?? 0],
+        ['Spin', how('Stick←→', 'left', 'right'), '500 a full turn', spins],
+        ...GRABS.map((name, i) => [name, how(['X', 'Y', 'B', 'RB'][i], `grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
+        ['Pump', how('A', 'hop'), '150, tap at touchdown', book.Pump ?? 0],
+      ], 'Tricks', ['Trick', input.padded ? 'Pad' : 'Keys', 'Points', 'Landed']),
       'Do flips, spins and grabs in the air. Let go of a grab before you land.',
       'Tricks in one jump and jumps in a row multiply. The same trick twice pays half. A straight landing pays extra.',
     ], [back('Back', howTo)]);
   }
 
-  // leave: where Back goes (the main menu, or the pause menu mid-run)
   function fullscreen() {
     // a gamepad press does not count as the click browsers ask for, so say what will work
     const blocked = () => hud.toast('Fullscreen needs a mouse click or Enter');
     (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(blocked);
   }
 
+  // leave: where Back goes (the main menu, or the pause menu mid-run)
   function options(leave = main) {
     const change = (key) => (value) => { settings[key] = value; saveSettings(); audio.volume(); };
     hud.menu('Settings', [
@@ -243,7 +249,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     for (let i = 0; i < rows.length; i += 2) pairs.push(rows.slice(i, i + 2));
     hud.menu('Keys', [message], [...pairs, ['Restore defaults', () => { input.capture(null); resetBinds(); keys(leave, 'Defaults restored.'); }],
       back('Back', () => { input.capture(null); options(leave); })]); // or the next key press would still be taken
-    document.querySelectorAll('#hud .row button')[focus]?.focus();
+    focusRow(focus);
   }
 
   return { main, career, briefing, options, goals, controls, go };

@@ -21,7 +21,7 @@ export function createTricks() {
     const out = [];
     const flips = Math.floor((Math.abs(pitch) + 1) / TAU); // ~57 deg of slack
     if (flips) out.push([`${flips > 1 ? flips + 'x ' : ''}${pitch > 0 ? 'Back' : 'Front'}flip`, 1000 * flips]);
-    const halves = Math.floor((Math.abs(yaw) + 0.7) / Math.PI);
+    const halves = Math.floor((Math.abs(yaw) + 0.95) / Math.PI); // the engine lands up to 0.9 rad short
     if (halves) out.push([`${halves * 180} Spin`, 250 * halves]);
     grabTime.forEach((t, i) => { if (t > 0.15) out.push([GRABS[i], Math.round(300 + 400 * t)]); });
     return out;

@@ -19,11 +19,11 @@ const fill = (keys) => keys.replace(/\{(\w+)\}/g, (_, id) => (coarse ? TOUCH_NAM
 
 // Practice track lessons, one at a time: [name, keyboard, gamepad, passed by this landing or stunt]
 const landed = (word) => (e) => e.type === 'land' && word.test(e.label);
-export const LESSONS = [
+const LESSONS = [
   ['Grabs', 'Hop off a lip, hold {grab1}, {grab2} or {grab3}, let go before you land', 'Hop off a lip, hold X, Y or B, let go before you land', landed(/Tabletop|No-Footer|No-Hander/)],
   ['Whip', 'In the air, hold {grab4} while steering to one side, let go before you land', 'In the air, hold RB while steering to one side, let go before you land', landed(/Whip/)],
   ['Pumps', 'Tap {hop} just before your wheels touch down', 'Tap A just before your wheels touch down', landed(/Pump/)],
-  ['Spins', 'In the air, hold {left} or {right} for half a turn, then let go', 'In the air, hold the left stick sideways for half a turn, then let go', landed(/Spin/)],
+  ['Spins', 'In the air, hold {left} or {right} for a full turn, then let go', 'In the air, hold the left stick sideways for a full turn, then let go', landed(/Spin/)],
   ['Flips', 'On a big jump, press {manual} after take-off for a full backflip, then let go', 'On a big jump, pull the stick back after take-off for a full backflip, then let go', landed(/flip/)],
   ['Wall rides', 'Steer up a wooden wall on a bend and stay on it', 'Steer up a wooden wall on a bend and stay on it', (e) => e.type === 'wall'],
 ];

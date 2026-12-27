@@ -37,7 +37,7 @@ test('every grab scores and names itself', () => {
 });
 
 test('engine flip and spin radians name the trick', () => {
-  for (const [jumpState, label] of [[{ flip: 6 }, 'Backflip'], [{ flip: -6 }, 'Frontflip'], [{ spin: -6.2 }, '360 Spin']]) {
+  for (const [jumpState, label] of [[{ flip: 6 }, 'Backflip'], [{ flip: -6 }, 'Frontflip'], [{ spin: -6.2 }, '360 Spin'], [{ spin: 5.4 }, '360 Spin']]) {
     const t = createTricks();
     jump(t, 1, () => t.update(1 / 120, { ...AIR, ...jumpState }, -1));
     assert.equal(t.update(1 / 120, GROUND, -1).label, label);
