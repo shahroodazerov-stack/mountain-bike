@@ -15,7 +15,7 @@ import { createHud, fmt, tally, speedText, copies, note } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, bike, freeStage, streak, countDay, starLine, PRACTICE, DATED, champion, livesFor } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, bike, freeStage, streak, countDay, starLine, PRACTICE, DATED, reputation, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 import * as tour from './game/tour.js';
 import { crew, credit } from './game/crews.js';
@@ -279,7 +279,9 @@ function finish() {
     return;
   }
   const crewNews = credit(run);
-  const opened = () => [unlocks(starsAtStart, totalStars()).join(' · '), won.length ? `Achievement: ${won.join(' · ')}` : '', crewNews.join(' · ')].filter(Boolean); // a line each, to fit
+  const rankBefore = reputation().rank;
+  const risen = () => (reputation().rank === rankBefore ? [] : [`New rank: ${reputation().rank}`]);
+  const opened = () => [[...risen(), ...unlocks(starsAtStart, totalStars())].join(' · '), won.length ? `Achievement: ${won.join(' · ')}` : '', crewNews.join(' · ')].filter(Boolean); // a line each, to fit
   if (!run.finished) {
     won.push(...achieve({ run, stage }));
     const lines = opened();
@@ -338,8 +340,8 @@ function finishLeg() {
   const result = run.finished ? tour.clear(tricks.score + speedy + (bonusWon ? BONUS_POINTS : 0), time) : { summary: tour.end(false) };
   const { summary, points, back } = result;
   if (run.finished) audio.land(points);
+  const crewNews = credit(run); // first, so its colours count for the achievements
   won.push(...achieve({ run, stage }));
-  const crewNews = credit(run);
   const buttons = [['Watch replay', watch], ['Main menu', toMenu]];
   if (clipType()) buttons.splice(1, 0, ['Save clip', saveClip]);
   const next = [summary ? 'Tour screen' : 'Continue tour', () => { toMenu(); screens.tour(); }];
