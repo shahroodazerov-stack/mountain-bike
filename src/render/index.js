@@ -1,6 +1,6 @@
 // Renderer. Owner: graphics thread.
 // Contract: createRenderer(canvas, engine, {jersey, frame, quality, night}?) -> { draw(dt, state), setLook({jersey, frame}),
-// setQuality('high' | 'low'), setCamera('chase' | 'helmet') }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
+// setQuality('high' | 'low'), setCamera('chase' | 'helmet'), setShake(boolean, default true) }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
 // Optional state: ghost {pos, quat} | null
 //   photo {yaw, pitch, dist} | null: freezes the scene and orbits the rider
 //   view {yaw, pitch, dist} | null: replay camera, framed like photo but everything keeps moving
@@ -86,6 +86,7 @@ export function createRenderer(canvas, engine, colours) {
     setLook: bike.setLook,
     setQuality,
     setCamera(mode) { helmetCam = mode === 'helmet'; },
+    setShake(on) { chase.setShake(on); },
     draw(dt, s) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (guard(dt) || w !== width || h !== height) {
