@@ -110,7 +110,9 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
     const link = (text, href) => Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener' });
     const line = (...parts) => { const p = document.createElement('p'); p.append(...parts); return p; };
     const model = (title, author, id, changes) => line(link(`"${title}" by ${author}`, `https://sketchfab.com/3d-models/${id}`), `. Changes: ${changes}.`);
-    hud.menu('Credits', [
+    const models = document.createElement('div');
+    models.className = 'credits'; // columns, so the list fits one screen
+    models.append(
       model('Mountainbike', 'lessers91', '90ed20a578854f30940265b23a5bdee1', 'split into moving parts, textures baked to vertex colours, simplified, cables and spokes removed'),
       model('[Sarah] Female Character', 'Voogiefab', '6c71840197aa4c418126c40d87e2e622', 'textures resized, posed in code'),
       model('Full Face MTB Helmet', 'chett33', '2b0bb690bbca4453b6d385e4ee0f3294', 'simplified, textures resized'),
@@ -135,6 +137,9 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       model('RAF Taxi Van low-poly', 'robinmikart', 'fa7d006173df4c3fbe0bfd1fc514bfaa', 'textures resized'),
       model('Pickup', 'cracker542', '32db2fd03c724d29bed08c02dec82993', 'simplified, textures resized'),
       model('Windmill', 'yanix', '747c168a3adc47528e8cd6483f0dabba', 'simplified, textures resized'),
+    );
+    hud.menu('Credits', [
+      models,
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
     ], [back('Back', main)]);
   }
