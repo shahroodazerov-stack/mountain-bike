@@ -69,7 +69,7 @@ Progress and settings are stored in the browser (`localStorage`). There is no ac
 ```sh
 npm run check          # engine self-check, unit tests, build
 npm run playtest       # one full run by autopilot; needs `npm run dev -- --port 5198` and Playwright
-npm run smoke          # a full run in every mode; same needs
+npm run smoke          # a full run in every mode, then pause, restart, replay and the rest; same needs
 sh engine/build.sh     # rebuild the WASM (LLVM clang + wasm-ld), only if engine/engine.cpp changed
 ```
 
