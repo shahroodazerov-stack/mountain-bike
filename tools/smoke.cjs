@@ -1,4 +1,5 @@
-// A full run in every mode, through tools/playtest.cjs. Same needs: a dev server and a global Playwright.
+// A full run in every mode, through tools/playtest.cjs, then tools/interrupt.cjs (pause, restart, quit,
+// replay, photo, settings). Same needs: a dev server and a global Playwright.
 // Args: [base url], default http://localhost:5198/
 const { spawnSync } = require('child_process');
 const base = process.argv[2] || 'http://localhost:5198/';
@@ -22,4 +23,7 @@ const failed = MODES.filter(([name, query, save = {}]) => {
   return run.status !== 0;
 });
 console.log(failed.length ? `${failed.length} of ${MODES.length} modes failed` : `all ${MODES.length} modes finished a run`);
-process.exitCode = failed.length ? 1 : 0;
+const broken = spawnSync(process.execPath, [`${__dirname}/interrupt.cjs`, base], { encoding: 'utf8', timeout: 6e5 });
+console.log(`${broken.status === 0 ? 'ok  ' : 'FAIL'} interruptions`);
+if (broken.status !== 0) console.log(broken.stdout?.slice(-1500), broken.stderr?.slice(-1500));
+process.exitCode = failed.length || broken.status !== 0 ? 1 : 0;
