@@ -64,7 +64,12 @@ hud.textSize(settings.large);
 // the renderer's models and sky arrive after the first frame
 DefaultLoadingManager.onProgress = (url, loaded, total) => hud.loading(loaded, total);
 DefaultLoadingManager.onLoad = () => hud.loading();
-const screens = createScreens({ hud, audio, input, stage, start, renderer });
+// landing help, switchable mid-run from the pause menu; one assisted moment marks the whole run
+function setAssist(on) {
+  engine.setAssist(on);
+  if (on && run) run.assisted = true;
+}
+const screens = createScreens({ hud, audio, input, stage, start, renderer, setAssist });
 
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
@@ -116,6 +121,7 @@ function start() {
   tricks.reset();
   stunts.reset();
   run = newRun();
+  setAssist(!!settings.assist);
   starsAtStart = totalStars();
   won = [];
   tape = [];
@@ -262,7 +268,7 @@ function finish() {
   const score = tricks.score + speedy + extra;
   const old = best(stage);
   const wasChampion = champion();
-  const isBest = record(stage, { score, time, splits });
+  const isBest = record(stage, { score, time, splits }, run.assisted);
   if (isBest) {
     // ghosts fill storage, so keep one daily and one free ride
     if (stage.region < 0) drop(stage.id === 'daily' ? 'ghost.day' : 'ghost.free');
@@ -297,7 +303,7 @@ function finish() {
 
 // how far ahead of an even pace to the target medal; riders hold a near even pace down these tracks
 function pace(progress) {
-  if (!target || progress < 0.05) return ''; // the standing start says nothing yet
+  if (!target || run.assisted || progress < 0.05) return ''; // the standing start says nothing yet
   const gap = target[1] * progress - time;
   return `${target[0]} pace: ${Math.abs(gap).toFixed(1)} s ${gap < 0 ? 'behind' : 'ahead'}`;
 }
@@ -306,6 +312,7 @@ function pace(progress) {
 function medalResult() {
   const times = medalTimes(stage);
   if (!times) return [];
+  if (run.assisted) return ['Landing help was on: no medal or top time'];
   const won = medal(stage, time);
   const next = (won ? MEDALS.indexOf(won) : 3) - 1;
   return [[won && `${won} medal`, next >= 0 && `${MEDALS[next].toLowerCase()} is under ${clock(times[next])}`].filter(Boolean).join(' · ')];
@@ -313,7 +320,7 @@ function medalResult() {
 
 // where this run stands among the quickest; one time alone is already in the headline
 function timesResult() {
-  const times = topTimes(stage);
+  const times = run.assisted ? [] : topTimes(stage);
   const place = times.indexOf(time);
   return times.length < 2 ? [] : [`Top times: ${times.map((t, i) => `${fmt(t)}${i === place ? ' (this run)' : ''}`).join(' · ')}`];
 }
@@ -321,7 +328,7 @@ function timesResult() {
 // today's run as a few lines of text to share
 const resultCard = (score, days) => [
   `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`,
-  `${fmt(time)} · ${score} pts · ${starLine(stage)}`,
+  `${fmt(time)} · ${score} pts · ${starLine(stage)}${run.assisted ? ' · landing help' : ''}`,
   `${days} day streak`,
   `${location.origin}${location.pathname}?stage=daily`,
 ].join('\n');

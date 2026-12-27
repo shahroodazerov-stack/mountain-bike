@@ -1,6 +1,7 @@
 // Full run through the real game: fake clock, drawing skipped except for snapshots, keyboard autopilot.
 // Start `npm run dev -- --port 5198` first. Needs a global Playwright: NODE_PATH=$(npm root -g) npm run playtest
-// Args: [url]. Env: K = chunks of 10 s to ride, P = screenshot prefix in /tmp.
+// Args: [url]. Env: K = chunks of 10 s to ride, P = screenshot prefix in /tmp, SAVE = localStorage
+// entries to start with, as JSON. Exits 1 on an error or if the run never reaches its results.
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -50,6 +51,7 @@ const { chromium } = require('playwright');
       return { progress: +s.progress.toFixed(3), speed: +s.speed.toFixed(1), finished: s.finished, hud: document.getElementById('hud').innerText.replace(/\n/g, ' | ').slice(0, 300) };
     };
   });
+  await p.addInitScript((save) => { for (const [k, v] of Object.entries(save)) localStorage.setItem(k, v); }, JSON.parse(process.env.SAVE || '{}'));
   await p.goto(process.argv[2] || 'http://localhost:5198/', { waitUntil: 'load' });
   await p.waitForFunction(() => document.querySelector('#hud button'), null, { timeout: 60000 });
   await p.waitForTimeout(4000); // asset loads
@@ -68,10 +70,15 @@ const { chromium } = require('playwright');
     if (k === 1 || k === 5) await snap('mid' + k);
     if (r.finished) break;
   }
+  await p.evaluate(() => __tick(90)); // the beat at the line, then the results
+  const results = await p.evaluate(() => document.querySelector('#hud .menu:not([hidden]) h1')?.textContent);
+  console.log('results', results);
+  if (!results || results === 'Run over') errs.push('run did not finish');
   await snap('end');
   const peak = await p.evaluate(() => __peak);
   console.log('peak gl', peak);
   if (peak.calls > 400 || peak.tris > 1e6) errs.push('over frame budget (400 draws, 1M triangles)');
   console.log('errors:', errs.slice(0, 8));
+  process.exitCode = errs.length ? 1 : 0;
   await b.close();
 })();
