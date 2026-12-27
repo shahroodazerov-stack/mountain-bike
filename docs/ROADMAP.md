@@ -35,3 +35,11 @@ The four milestones are in. Next, the things Descenders has that we do not:
 | Whip | none | bike kicked sideways and back | fourth grab-style trick |
 
 After these: bug hunting and balance. Same rules and budget.
+
+## Round 3 onwards (from 03:00 UTC)
+
+Done: landing help, README, smoke run of every mode, scoring exploits, gamepad-only play, sound
+levels, long sessions, Tour mode (chained tracks on shared lives), more music, rider poses and
+crash tumbles. In progress: three bike types (enduro, downhill, hardtail). Still open: the public web
+link needs GitHub Pages switched on in the repository settings; feel, sound and frame rate have not
+been judged by a person.
