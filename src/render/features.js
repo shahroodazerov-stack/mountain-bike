@@ -39,10 +39,13 @@ export function createFeatures(engine, anisotropy) {
     return t;
   };
   const wood = new THREE.MeshStandardMaterial({
-    map: tex('plank_diff', true), normalMap: tex('plank_nor'), roughness: engine.wet ? 0.3 : 0.85, color: engine.wet ? 0x999999 : 0xffffff,
+    map: tex('plank_diff', true), normalMap: tex('plank_nor'), roughness: engine.wet ? 0.3 : 0.85,
     polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide,
   });
+  // fresh-sawn timber: the weathered texture alone read as tarmac, most of all in the rain
+  wood.color.setRGB(1.9, 1.45, 1).multiplyScalar(engine.wet ? 0.6 : 1);
   const timber = new THREE.MeshLambertMaterial({ color: 0x6b4a2c });
+  const paint = new THREE.MeshLambertMaterial({ color: 0xf2b61c, polygonOffset: true, polygonOffsetFactor: -4 });
   const group = new THREE.Group();
   const centre = (s) => engine.trackPoint(s / engine.length)[0];
   const at = (s, d) => {
@@ -71,6 +74,17 @@ export function createFeatures(engine, anisotropy) {
     }
     geo.computeVertexNormals();
     add(geo, wood, false);
+
+    if (!k.wall) { // a painted line along the take-off edge, so the lip can be judged at speed
+      const stripe = new THREE.PlaneGeometry(1, 1, 16, 1);
+      const q = stripe.attributes.position;
+      for (let n = 0; n < q.count; n++) {
+        const v = at(k.s1 - (n < 17 ? 0.3 : 0.75), k.d0 + ((k.d1 - k.d0) * (n % 17)) / 16);
+        q.setXYZ(n, v.x, v.y + 0.015, v.z);
+      }
+      stripe.computeVertexNormals();
+      add(stripe, paint, false);
+    }
 
     // Edge beams: both sides of a ramp, the top of a wall. Posts hold up the wall's top rail.
     const edges = k.wall ? [k.wall > 0 ? k.d1 : k.d0] : [k.d0, k.d1];
