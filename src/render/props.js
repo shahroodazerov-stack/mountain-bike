@@ -125,11 +125,16 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
   const beside = (s, i, off) => at(s, (i % 2 ? 1 : -1) * off, 1); // alternate sides
   const every = (gap, first, off) => Array.from({ length: Math.ceil((engine.length - first) / gap) }, (_, i) =>
     beside(first + i * gap, i, off + rnd() * 6));
-  // the forest is thick: slide along the hill until a cabin fits
+  // how far the ground rises and falls across a cabin's footprint
+  const tilt = (q) => {
+    const h = [[-3, -3], [3, -3], [-3, 3], [3, 3]].map(([x, z]) => engine.height(q.x + x, q.z + z));
+    return Math.max(...h) - Math.min(...h);
+  };
+  // the forest is thick and the hills steep: slide along until a cabin fits, on the flattest such spot
   const cabins = every(330, 90, 17).map((p) => Array.from({ length: 20 }, (_, k) => {
     const side = Math.sign(p.x - trail.centre(p.z));
     return at(-p.z + k * 5, side * (15 + (k % 4) * 4), 5, -side * Math.PI / 2);
-  }).find((q) => clear(q, 4) && trail.distance(q.x, q.z) > 11)).filter(Boolean);
+  }).filter((q) => clear(q, 4) && trail.distance(q.x, q.z) > 11).sort((a, b) => tilt(a) - tilt(b))[0]).filter(Boolean);
   // snow settles on the roofs up on the slate; the canyon's dust turns the moss brown
   const snowy = (mat) => {
     mat.onBeforeCompile = (s) => {
@@ -139,7 +144,8 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
         '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.8, 0.88), smoothstep(0.35, 0.6, vSky));');
     };
   };
-  place('cabin', cabins, { sink: 0.06, range: 240, dress: biomeIndex === 1 ? snowy : undefined, tint: biomeIndex === 2 ? 0xffa878 : undefined });
+  const rusty = (mat) => mat.map && mat.color.set(0xffa878); // the painted walls only, not the chimney or its smoke
+  place('cabin', cabins, { sink: 0.06, range: 240, dress: [undefined, snowy, rusty][biomeIndex] });
   const camps = every(420, 260, 11).filter((p) => clear(p, 3) && trail.distance(p.x, p.z) > 8);
   place('campfire', camps.map((p) => ({ ...p, height: 0.6 })), { range: 100 });
   place('bench', camps.flatMap((p) => [-1, 1].map((d) => ({ ...p, z: p.z + d * 2.4, height: 0.9, turn: rnd() - 0.5 }))), { range: 100 });
