@@ -188,7 +188,8 @@ assert.ok(shortcuts >= 4, `found ${shortcuts} shortcuts`);
 console.log('shortcuts ok', shortcuts);
 
 // boss: every style, shortest and longest course, is cleared cleanly by a rider at trail speed
-for (const [seed, length] of [[1, 1200], [2, 1600], [3, 2000], [12, 3000], [5, 1200], [9, 2600]]) {
+// 9 and 31 once landed off the trail beside the ramp, thrown there by a jump just before it
+for (const [seed, length] of [[1, 1200], [2, 1600], [3, 2000], [12, 3000], [5, 1200], [9, 2600], [9, 2000], [31, 2000]]) {
   const e = await createEngine(seed, { length, boss: true });
   const boss = e.features.find((f) => f.boss);
   assert.ok(boss.type === 'gap' && boss.s === length - 90, 'boss sits near the finish');

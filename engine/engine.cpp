@@ -433,7 +433,7 @@ EXPORT("init") void init(unsigned seed, int style, double length, int boss, int 
     jumps[i] = {90 + i * 70 + rnd() * 25, st.jumpMin + rnd() * st.jumpVar, (int)(rnd() * 3)};
   jumps[0].type = TABLE;  // a friendly first one
   if (bossAt > 0) {  // the last jump becomes a huge gap, with a clear run-up
-    while (njumps > 1 && jumps[njumps - 1].s > bossAt - 45) jumps[--njumps] = {-1000, 0, TABLE};
+    while (njumps > 1 && jumps[njumps - 1].s > bossAt - 120) jumps[--njumps] = {-1000, 0, TABLE};
     jumps[njumps++] = {bossAt, 2.4, GAP};
   }
   ndrops = 0;
