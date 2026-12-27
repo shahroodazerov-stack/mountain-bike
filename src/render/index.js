@@ -1,6 +1,7 @@
 // Renderer. Owner: graphics thread.
 // Contract: createRenderer(canvas, engine, {jersey, frame, quality, night}?) -> { draw(dt, state), setLook({jersey, frame}),
-// setQuality('high' | 'low'), setCamera('chase' | 'helmet'), setShake(boolean, default true) }. 'low' is for weak GPUs: no shadows, 1x pixels, shorter scenery distance.
+// setQuality('high' | 'low'), setCamera('chase' | 'helmet'), setShake(boolean, default true) }. 'low' is for weak GPUs: no shadows, 1x pixels, no
+// anti-aliasing (if chosen at load), no trail detail, shorter scenery distance.
 // Optional state: ghost {pos, quat} | null
 //   photo {yaw, pitch, dist} | null: freezes the scene and orbits the rider
 //   view {yaw, pitch, dist} | null: replay camera, framed like photo but everything keeps moving
@@ -32,7 +33,8 @@ function gradeTones([exposure, saturation, contrast, ...tint]) {
 }
 
 export function createRenderer(canvas, engine, colours) {
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // anti-aliasing is fixed once the context exists, so a mid-session switch of preset leaves it as it was
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: colours?.quality !== 'low', powerPreference: 'high-performance' });
   const guard = createResolutionGuard(gl);
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
@@ -93,6 +95,7 @@ export function createRenderer(canvas, engine, colours) {
   function setQuality(quality) {
     const low = quality === 'low';
     env.sun.castShadow = !low;
+    terrain.userData.detail.value = low ? 0 : 1;
     guard.cap(low ? 1 : 1.5);
     reach = low ? 0.6 : 1;
     width = 0; // resize on the next frame
