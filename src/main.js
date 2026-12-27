@@ -387,7 +387,8 @@ function frame(now) {
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
-    else if (a === 'restart' && mode !== 'menu') start();
+    // not in the beat after the line, or the run just finished would never be saved
+    else if (a === 'restart' && mode !== 'menu' && mode !== 'finishing') start();
     else if (mode === 'replay') {
       if (a === 'pause' || a === 'back') endReplay();
       else if (a === 'confirm') reel.skip++;

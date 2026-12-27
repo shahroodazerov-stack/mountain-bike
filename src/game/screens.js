@@ -24,7 +24,11 @@ const controls = () => controlsTable([
 // stage: the track that is loaded. go(id) loads another one. start() drops in.
 export function createScreens({ hud, audio, input, stage, start, renderer }) {
   const goals = (s, won = []) => goalList(s.goals.map(([label], i) => [label, done(s).includes(i), won.includes(label)]));
-  const go = (id) => { if (id === stage.id) briefing(); else location.search = `?stage=${id}`; };
+  const go = (id) => {
+    // the daily track changes at midnight UTC, so a page left open must load the new one
+    if (id === stage.id && (id !== 'daily' || stage.key === dailyStage().key)) briefing();
+    else location.search = `?stage=${id}`;
+  };
   const back = (label, to) => [label, to, { back: true }];
   // a redraw keeps the focus on the button that was pressed
   const focusRow = (i) => document.querySelectorAll('#hud .row button')[i]?.focus();
