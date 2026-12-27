@@ -141,7 +141,7 @@ function buildRider(dress, look) {
     const bone = (re) => bones.find((b) => re.test(b.name));
     const side = (s) => ({
       arm: bone(new RegExp(`${s}Arm_`)), fore: bone(new RegExp(`${s}ForeArm`)), hand: bone(new RegExp(`${s}Hand_`)),
-      finger: bone(new RegExp(`${s}HandIndex1`)), up: bone(new RegExp(`${s}UpLeg`)), leg: bone(new RegExp(`${s}Leg_`)),
+      finger: bone(new RegExp(`${s}HandIndex1`)), curl: bones.filter((b) => new RegExp(`${s}HandIndex[1-3]_`).test(b.name)), up: bone(new RegExp(`${s}UpLeg`)), leg: bone(new RegExp(`${s}Leg_`)),
       foot: bone(new RegExp(`${s}Foot`)), toe: bone(new RegExp(`${s}ToeBase`)),
     });
     const r = { hips: bone(/Hips_/), neck: bone(/Neck_/), head: bone(/Head_/), top: bone(/HeadTop/), sides: [side('Left'), side('Right')] };
@@ -193,11 +193,12 @@ function buildRider(dress, look) {
     r.sides.forEach((s, i) => {
       const x = i ? 1 : -1;
       root.setFromMatrixPosition(s.arm.matrixWorld);
-      end.copy(world(hands[i]));
+      end.copy(world(va.copy(hands[i]).add(vb.set(0, 0.035, 0.065)))); // the wrist sits behind the grip, the palm on it
       joint(knee, root, end, r.upperArm, r.foreArm, dir(x, -0.25, 0.55));
       aim(s.arm, s.fore, knee);
       aim(s.fore, s.hand, end);
-      aim(s.hand, s.finger, end.add(dir(-x * 0.03, -0.06, -0.07)));
+      aim(s.hand, s.finger, end.add(dir(-x * 0.03, -0.03, -0.08)));
+      for (const f of s.curl) f.rotateX(0.8); // close the fist round the bar
       root.setFromMatrixPosition(s.up.matrixWorld);
       end.copy(world(feet[i]));
       joint(knee, root, end, r.thigh, r.shin, dir(x * 0.3, 0.25, -1));
