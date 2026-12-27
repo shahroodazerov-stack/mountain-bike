@@ -94,15 +94,18 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
     at(s - 12 + i * 2.7, side * (half + 3.2), 1.15, Math.PI / 2)))), { dress: (mat) => mat.color.setRGB(8, 5.5, 3.5) }); // weathered texture, warmed to fresh timber
 
   // Spectators behind the fences at both ends and beside every third big jump.
-  const time = { value: 0 };
+  const time = { value: 0 }, rider = { value: new THREE.Vector3(1e9, 0, 0) };
   const crowd = (mat) => {
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTime = time;
-      // hop on the spot, each to their own beat
-      s.vertexShader = 'uniform float uTime; varying float vHigh, vWho;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      s.uniforms.uRider = rider;
+      // hop on the spot, each to their own beat; as the bike comes past they all go wild
+      s.vertexShader = 'uniform float uTime; uniform vec3 uRider; varying float vHigh, vWho;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         float beat = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
         vHigh = position.y; vWho = fract(sin(beat) * 43758.5453);
-        transformed.y += max(sin(uTime * 7.0 + beat), 0.0) * 0.05 * step(0.0, sin(uTime * 0.8 + beat * 0.3));`);
+        float wild = 1.0 - smoothstep(10.0, 28.0, distance(instanceMatrix[3].xyz, uRider));
+        transformed.y += max(sin(uTime * (7.0 + 3.0 * step(0.5, wild)) + beat), 0.0) * (0.05 + 0.08 * wild) * max(step(0.0, sin(uTime * 0.8 + beat * 0.3)), step(0.5, wild));
+        transformed.x += sin(uTime * 9.0 + beat) * 0.05 * wild * smoothstep(0.55, 1.0, position.y); // arms waving`);
       // one model, many people: the blue shirt takes the instance colour; skin, hair (or a beanie) and trousers vary
       s.fragmentShader = 'varying float vHigh, vWho;\n' + s.fragmentShader.replace('#include <color_fragment>', `
         vec3 base = diffuseColor.rgb;
@@ -229,6 +232,7 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
   }
 
   group.userData.time = time;
+  group.userData.rider = rider.value;
   group.userData.cull = (eye, reach = 1) => {
     for (const m of group.children) {
       const ball = m.boundingSphere ?? m.geometry.boundingSphere; // the glow patches are plain meshes
