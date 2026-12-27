@@ -251,6 +251,7 @@ export function createBike(engine, ghost) {
       rag.axis.set(-1, 0, (Math.random() - 0.5) * 0.8).normalize().applyQuaternion(rag.start);
       rag.angle = 0;
       rag.spin = 4 + Math.min(rag.vel.length() * 0.35, 5);
+      rag.sprawl = Array.from({ length: 4 }, () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)); // no two falls end alike
     }
     rag.vel.y -= 9.8 * dt;
     rag.pos.addScaledVector(rag.vel, dt);
@@ -277,8 +278,8 @@ export function createBike(engine, ghost) {
     hip.set(0, 1.08, 0.2);
     neck.set(Math.sin(t * 7) * 0.08 * wild, 1.55, 0.12);
     [-1, 1].forEach((side, i) => {
-      hands[i].set(side * (0.55 + Math.sin(t * 11 + i * 2) * 0.15 * wild), 1.35 + Math.sin(t * 9 + i * 3) * 0.45 * wild, 0.05 + Math.cos(t * 8 + i) * 0.3 * wild);
-      feet[i].set(side * 0.24, 0.35 + Math.max(0, Math.sin(t * 10 + i * 3.1)) * 0.35 * wild, 0.2 + Math.sin(t * 9 + i * 3.1) * 0.35 * wild);
+      hands[i].set(side * (0.55 + Math.sin(t * 11 + i * 2) * 0.15 * wild), 1.35 + Math.sin(t * 9 + i * 3) * 0.45 * wild, 0.05 + Math.cos(t * 8 + i) * 0.3 * wild).addScaledVector(rag.sprawl[i], 0.6);
+      feet[i].set(side * 0.24, 0.35 + Math.max(0, Math.sin(t * 10 + i * 3.1)) * 0.35 * wild, 0.2 + Math.sin(t * 9 + i * 3.1) * 0.35 * wild).addScaledVector(rag.sprawl[i + 2], 0.35);
     });
     r.pose(hip, neck, hands, feet);
   }
