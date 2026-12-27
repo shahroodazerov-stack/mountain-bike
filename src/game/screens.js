@@ -61,7 +61,11 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function career() {
     const stars = totalStars();
-    hud.menu('Career', [`★ ${stars}/${STAGES.length * 3}`], [
+    hud.menu('Career', [
+      `★ ${stars}/${STAGES.length * 3}`,
+      note('Each track has three goals worth a star. Stars open regions, perks and paint.'),
+      note('♥ limited lives · ⚑ boss jump · ☂ rain · ☾ night'),
+    ], [
       ...REGIONS.map(([name, need], r) => [
         stars >= need ? name : `${name} · needs ★${need}`,
         ...STAGES.filter((s) => s.region === r).map(stageButton),
