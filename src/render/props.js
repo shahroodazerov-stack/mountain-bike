@@ -189,9 +189,9 @@ export function createProps(engine, trail, biomeIndex, night = false) {
   flame.computeBoundingSphere();
   flame.userData.range = 150;
   if (camps.length) group.add(flame);
-  const spill = (x, z, radius) => {
+  const spill = (x, z, radius, power = 1) => {
     const geo = new THREE.PlaneGeometry(radius * 2, radius * 2, 12, 12).rotateX(-Math.PI / 2);
-    const at3 = geo.attributes.position, warm = new THREE.Color(0xff8a30), colours = [];
+    const at3 = geo.attributes.position, warm = new THREE.Color(0xff8a30).multiplyScalar(power), colours = [];
     for (let i = 0; i < at3.count; i++) {
       const px = at3.getX(i), pz = at3.getZ(i), glow = Math.max(0, 1 - Math.hypot(px, pz) / radius) ** 2;
       at3.setXYZ(i, x + px, engine.height(x + px, z + pz) + 0.08, z + pz);
@@ -204,7 +204,7 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     group.add(mesh);
   };
   if (night) {
-    ends.forEach((s) => spill(trail.centre(-s), -s - 4, 10)); // floodlit start and finish
+    ends.forEach((s) => spill(trail.centre(-s), -s - 4, 10, 0.3)); // floodlit start and finish; the helmet lamp adds on top
     camps.forEach((p) => spill(p.x, p.z, 6));
     cabins.forEach((p) => spill(p.x + Math.sin(p.turn) * 3, p.z, 5));
   }
