@@ -333,10 +333,13 @@ export function createScenery(engine, trail, night = false) {
   loadVariants('fern_02').then((all) => {
     // Only the two full clumps: the sparse ones lose their fine stems at a distance and look airborne.
     const v = all.slice(0, 2);
-    v.forEach(({ mat }) => mat.color.setScalar(1.35)); // the authored green reads as black against the grass
+    v.forEach(({ mat }) => tinted(mat, biome.leaf).color.multiplyScalar(1.35)); // the authored green reads as black against the grass
     scatter(plants(1800 * biome.plants, 6, 26), v, (p) => 0.45 + p.s * 0.45, 1, 0.15);
   });
-  loadVariants('shrub_03').then((v) => scatter(plants(700 * biome.plants, 6.5, 30), v, (p) => 0.22 + p.s * 0.2, 2.2)); // squat and wide: a single stem stretched into a bush
+  loadVariants('shrub_03').then((v) => {
+    v.forEach(({ mat }) => tinted(mat, biome.leaf)); // frosted in the snow, dry in the canyon
+    scatter(plants(700 * biome.plants, 6.5, 30), v, (p) => 0.22 + p.s * 0.2, 2.2); // squat and wide: a single stem stretched into a bush
+  });
 
   loadVariants('rock_moss_set_01').then((variants) => variants.forEach((v, k) => {
     batches(group, rocks.filter((_, i) => i % variants.length === k), v.geo, tinted(v.mat, biome.stone), (o, it) => {

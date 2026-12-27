@@ -26,15 +26,27 @@ const STEER_AXIS = V(0, 0.946, 0.325);
 const BB = V(0, 0.2886, 0.1053);
 const CRANK_LEVEL = -0.442; // the model's cranks are tilted by this much
 
+// Gloves: flag the vertices that mostly follow a hand or finger bone, for the jersey shader to darken.
+function glove({ geometry, skeleton }) {
+  const hand = skeleton.bones.map((b) => /Hand/.test(b.name));
+  const { skinIndex: i, skinWeight: w, position } = geometry.attributes;
+  const flag = Float32Array.from({ length: position.count }, (_, v) =>
+    [0, 1, 2, 3].reduce((sum, k) => sum + (hand[i.getComponent(v, k)] ? w.getComponent(v, k) : 0), 0));
+  geometry.setAttribute('glove', new THREE.BufferAttribute(flag, 1));
+}
+
 // Career colours, patched into the models' shaders so they can change live. w = 0 keeps the authored look.
 // Jersey: the pale cloth in the shirt and sleeve areas of the rider's texture.
 function paintJersey(material, colour) {
   material.onBeforeCompile = (s) => {
     s.uniforms.uTint = colour;
-    s.fragmentShader = 'uniform vec4 uTint;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    s.vertexShader = 'attribute float glove;\nvarying float vGlove;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vGlove = glove;`);
+    s.fragmentShader = 'uniform vec4 uTint;\nvarying float vGlove;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float hi = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b), lo = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
       if (vMapUv.y < 0.5 && vMapUv.y > (vMapUv.x < 0.52 ? 0.362 : 0.325) && lo > 0.1 && hi - lo < 0.3 * hi)
-        diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove));`);
   };
   material.customProgramCacheKey = () => 'jersey';
 }
@@ -124,6 +136,7 @@ function buildRider(dress, look) {
     model.traverse((o) => {
       if (o.isBone) bones.push(o);
       if (o.isMesh) { o.frustumCulled = false; paintJersey(o.material, look.jersey); }
+      if (o.isSkinnedMesh) glove(o);
     });
     const bone = (re) => bones.find((b) => re.test(b.name));
     const side = (s) => ({
