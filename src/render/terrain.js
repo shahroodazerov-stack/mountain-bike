@@ -85,6 +85,12 @@ function groundMaterial(anisotropy, biome, wet) {
         float noise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+        }
+        // three's own bump mapping, for a height in metres worked out here
+        vec3 bumped(vec3 at, vec3 n, float height, float facing) {
+          vec3 sx = dFdx(at), sy = dFdy(at), r1 = cross(sy, n), r2 = cross(n, sx);
+          float det = dot(sx, r1) * facing;
+          return normalize(abs(det) * n - sign(det) * (dFdx(height) * r1 + dFdy(height) * r2));
         }`)
       .replace('#include <map_fragment>', `
         vec3 grass = mix(vec3(0.17, 0.2, 0.09), texture2D(map, vPos.xz / 4.0).rgb, uReady) * mix(u_grassLo, u_grassHi, noise(vPos.xz / 17.0));
@@ -99,7 +105,14 @@ function groundMaterial(anisotropy, biome, wet) {
         float damp = onTrail * smoothstep(0.5, 0.85, noise(vPos.xz / 3.5));
         col *= 1.0 - 0.3 * damp;
         col *= 1.0 + 0.22 * onTrail * (noise(vec2(vPos.x * 3.0, vPos.z * 0.35)) - 0.5);
-        col *= 1.0 - 0.25 * onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
+        float rut = onTrail * (1.0 - smoothstep(0.15, 0.6, abs(vTrail - 1.3 - noise(vPos.xz / 9.0)))); // wheel ruts
+        col *= 1.0 - 0.25 * rut;
+        // up close: loose stones that catch the light. Fades out before it shimmers.
+        float near = 1.0 - smoothstep(10.0, 28.0, length(vViewPosition));
+        vec2 tile = mod(vPos.xz, 64.0); // small numbers: the sine hash turns to dashes on big ones
+        float stone = near * onTrail * smoothstep(0.66, 0.86, noise(tile * 8.0)) * smoothstep(0.35, 0.6, noise(tile / 1.7));
+        col *= 1.0 + 0.55 * stone * (noise(tile * 3.0) - 0.25);
+        float bump = 0.014 * stone - 0.025 * rut * near;
         // pale packed lips and shaded hollows so jumps read from a distance
         col *= 1.0 + onTrail * (vCrest > 0.0 ? 0.55 : 0.35) * vCrest;
         // ledge faces and gap walls show bare rock, so drops are unmistakable
@@ -120,7 +133,8 @@ function groundMaterial(anisotropy, biome, wet) {
         vec3 relief = mix(mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(rockNor, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).xyz, steep),
           texture2D(dirtNor, vec2(vPos.x, -vPos.z) / 3.0).xyz, onTrail) * 2.0 - 1.0;
         relief.xy *= normalScale * (1.0 - 0.7 * snow) * (1.0 - puddle);
-        normal = normalize(tbn * mix(vec3(0.0, 0.0, 1.0), relief, uReady));`);
+        normal = normalize(tbn * mix(vec3(0.0, 0.0, 1.0), relief, uReady));
+        normal = bumped(-vViewPosition, normal, bump * (1.0 - snow) * (1.0 - puddle), faceDirection);`);
   };
   return mat;
 }
