@@ -381,6 +381,8 @@ function frame(now) {
 addEventListener('gamepaddisconnected', () => { if (mode === 'riding' || mode === 'countdown') resume = pause(); });
 addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
+// in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
 toMenu();
 if (wanted) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
