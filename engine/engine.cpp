@@ -43,6 +43,7 @@ constexpr Style STYLES[3] = {{0.19, 0.85, 0.8, 0.7, 0.12, 2.5},
 Style st = STYLES[0];
 double bossAt;  // s of the boss jump, 0 when the course has none
 int wet, perk;  // perk: 1 tyres (grip), 2 armour (harder to crash), 3 spin (faster air rotation)
+int assist;     // forgiving landings
 enum { KICKER, TABLE, GAP };
 struct Jump { double s, h; int type; } jumps[JUMPS];
 struct Drop { double s, h; } drops[DROPS];
@@ -338,7 +339,8 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
     }
     if (lean == 0) {
       double land = slopePitch(b.x, b.z, b.yaw);
-      b.pitch += clamp(wrap(land - b.pitch), -1.1 * dt, 1.1 * dt);
+      double settle = assist ? 2.5 : 1.1;
+      b.pitch += clamp(wrap(land - b.pitch), -settle * dt, settle * dt);
     }
     b.roll *= 1 - clamp(3 * dt, 0, 1);
 
@@ -353,7 +355,7 @@ void substep(double dt, double steer, double throttle, double brake, int jump, d
       b.y = ground;
       b.vy = gx * b.vx + gz * b.vz;
       b.air = 0;
-      double tough = perk == 2 ? 1.25 : 1;
+      double tough = (perk == 2 ? 1.25 : 1) * (assist ? 1.5 : 1);
       if (b.airTime > 0.2 && (impact > 12 * tough || pitchErr > 0.75 * tough || yawErr > 0.9 * tough)) crash();
       else {
         double keep = 1 - 0.15 * clamp(pitchErr + yawErr, 0, 1);
@@ -406,6 +408,7 @@ void addObstacle(double s, double side, double r, int type) {
 }  // namespace
 
 EXPORT("setPerk") void setPerk(int p) { perk = p; }
+EXPORT("setAssist") void setAssist(int on) { assist = on; }
 EXPORT("init") void init(unsigned seed, int style, double length, int boss, int rain) {
   rng = seed * 2654435761u + 1;
   if (!rng) rng = 1;
