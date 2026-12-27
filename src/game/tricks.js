@@ -15,9 +15,11 @@ const TAU = Math.PI * 2;
 // when the chain timer runs out and is lost on a crash.
 export function createTricks() {
   let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked, pumps, sketches, wheelie, wheelied, furthest;
+  let boost, open, keep; // the crew's bonus for this run
   const clearJump = () => { air = 0; grabTime = GRABS.map(() => 0); pitch = 0; yaw = 0; sinceGrab = 1; };
   const clearCombo = () => { chain = 0; pot = 0; left = 0; };
-  const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; pumps = 0; sketches = 0; wheelie = 0; wheelied = false; furthest = 0; };
+  // boost: trick pay, linger: extra seconds a combo stays open, keep: share of the pot a crash banks
+  const reset = (crew = {}) => { boost = crew.boost ?? 1; open = CHAIN_TIME + (crew.linger ?? 0); keep = crew.keep ?? 0; clearJump(); clearCombo(); lastLabel = ''; banked = 0; pumps = 0; sketches = 0; wheelie = 0; wheelied = false; furthest = 0; };
   reset();
 
   function parts() {
@@ -41,7 +43,7 @@ export function createTricks() {
     get score() { return banked; },
     get pot() { return pot; },
     get chain() { return chain; },
-    get comboLeft() { return left / CHAIN_TIME; },
+    get comboLeft() { return left / open; },
     get label() { return parts().map((p) => p[0]).join(' + '); },
     reset,
     bank,
@@ -49,10 +51,11 @@ export function createTricks() {
     extra(points, link) {
       if (!chain) { banked += points; return points; }
       pot += points * chain;
-      if (link) left = CHAIN_TIME;
+      if (link) left = open;
       return points * chain;
     },
-    bail() { clearJump(); clearCombo(); wheelie = 0; },
+    // returns what was saved from the pot
+    bail() { const saved = Math.round(pot * keep); banked += saved; clearJump(); clearCombo(); wheelie = 0; return saved; },
     // grab: index into GRABS, or -1. off: landing misalignment in radians.
     // Returns null, {type:'bail'}, {type:'land',...}, {type:'manual',...} or {type:'bank',points}.
     update(dt, { pos, airborne, spin, flip, manual = 0, pumps: count = 0, sketchy: saves = 0 }, grab, off = Infinity) {
@@ -85,8 +88,9 @@ export function createTricks() {
         if (real) wheelied = false;
         const mult = chains ? list.length * chain : 1;
         const base = list.reduce((sum, p) => sum + p[1], Math.round(air * 100));
-        const points = Math.round(base * mult * (repeat ? 0.5 : 1) * (clean ? 1.5 : sketchy ? 0.75 : 1) * (list.length && !real ? 0.5 : 1));
-        if (chains) { pot += points; left = CHAIN_TIME; } else banked += points;
+        const bonus = list.some(([name]) => name !== 'Pump') ? boost : 1;
+        const points = Math.round(base * mult * bonus * (repeat ? 0.5 : 1) * (clean ? 1.5 : sketchy ? 0.75 : 1) * (list.length && !real ? 0.5 : 1));
+        if (chains) { pot += points; left = open; } else banked += points;
         clearJump();
         return { type: 'land', label, points, mult, repeat, clean, sketchy };
       }

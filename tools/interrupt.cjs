@@ -118,7 +118,7 @@ const assert = require('assert');
       await at('Ridgefall');
       await visit(/^Career/, 'Career');
       await visit('More tracks', 'More tracks', () => visit('Free ride', 'Free ride', () => choose('Random number')));
-      await visit('Rider', 'Rider', async () => { await visit(/^Bike/, 'Bikes'); await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
+      await visit('Rider', 'Rider', async () => { await visit(/^Bike/, 'Bikes'); await visit(/^Crew/, 'Crews', () => choose('Ironroot')); await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
       await visit('How to ride', 'How to ride', () => visit('Trick book', 'Trick book'));
     });
     await step('pad: every setting', () => visit('Settings', 'Settings', async () => {
@@ -239,6 +239,15 @@ const assert = require('assert');
       await click(/^Drop in/); await tick(2);
       assert.equal(await p.evaluate(() => window.__bike), 'downhill');
       await press('Escape'); await click('Quit to menu');
+    });
+    await step('crew: picked, counted and rewarded', async () => {
+      await click('Rider'); await click(/^Crew/); await click('Ironroot'); await click('Back'); await click('Back');
+      await p.evaluate(() => localStorage.setItem('ridgefall.crews', '{"ironroot":1}'));
+      await click(/^Drop in/); await tick(150); await finish();
+      assert.match(await p.locator('#hud .menu').textContent(), /Ironroot: \+1 \(2\/12\) · New jersey colour: Ironroot/);
+      await click('Main menu'); await click('Rider'); await click('Jersey and frame');
+      await p.locator('#hud .row button').filter({ hasText: /^Ironroot$/ }).first().click(); await tick(2);
+      await click('Back'); await click('Back'); await at('Ridgefall');
     });
     const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('ridgefall.tour')));
     await step('tour: back button and a second tab change nothing', async () => {
