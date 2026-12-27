@@ -2,6 +2,7 @@
 import { clock } from './goals.js';
 import { GRABS } from './tricks.js';
 import { STAGES, REGIONS, PAINT, PERKS, perk, styleOf, done, best, starLine, totalStars, unlocked, reputation, dailyStage, stats, MEDALS, medalTimes, medal, fastest, STYLES, FREE_LENGTHS, freeStage, streak, champion, hardOn, livesFor } from './career.js';
+import { ACHIEVEMENTS, earned } from './achievements.js';
 import { controlsTable, goalList, slider, toggle, speedText, copies, note, statList } from './hud.js';
 import { settings, saveSettings } from './store.js';
 import { ACTIONS, bound, bind, resetBinds, keyName } from './binds.js';
@@ -188,7 +189,12 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       ['Longest air', `${s.longestAir.toFixed(1)} s`],
       ['Best combo', `x${s.combo}`],
       ['Best jump', `${s.bestJump} points`],
-    ])], [['Jersey and frame', () => style()], back('Back', main)]);
+    ])], [['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)]);
+  }
+
+  function achievements() {
+    const have = earned();
+    hud.menu('Achievements', [statList(ACHIEVEMENTS.map(([id, name, what]) => [`${have.includes(id) ? '★' : '☆'} ${name}`, what]))], [back('Back', rider)]);
   }
 
   // CC BY 4.0 needs title, author, source, licence and changes; keep in step with public/assets/CREDITS.md
