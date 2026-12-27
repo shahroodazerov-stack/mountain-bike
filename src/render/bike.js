@@ -214,7 +214,7 @@ export function createBike(engine, ghost) {
 
   const hip = V(0, 1.08, 0.2), neck = V(0, 1.45, -0.1);
   const hands = [V(0, 0, 0), V(0, 0, 0)], feet = [V(0, 0, 0), V(0, 0, 0)];
-  const ease = { whip: 0, table: 0, nofoot: 0, nohand: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
+  const ease = { pop: 0, rock: 0, whip: 0, table: 0, nofoot: 0, nohand: 0, crouch: 0, squash: 0, squashV: 0, steer: 0, crash: 0, manual: 0, tuck: 0, foot: 0, cheer: 0, travelF: 0, travelR: 0 };
   const rag = { pos: V(0, 0, 0), vel: V(0, 0, 0), axis: V(1, 0, 0), angle: 0, spin: 0, start: new THREE.Quaternion() };
   const focus = V(0, 0, 0), tmp = V(0, 0, 0), RAG_HIP = V(0, 1.08, 0.2);
   let pedal = 0, wasAir = false, airFor = 0, t = 0, firstPerson = false;
@@ -303,7 +303,12 @@ export function createBike(engine, ghost) {
       wasAir = s.airborne;
       const h = Math.min(dt, 1 / 30);
       ease.squashV += (-ease.squash * 160 - ease.squashV * 16) * h;
-      ease.squash = THREE.MathUtils.clamp(ease.squash + ease.squashV * h, -0.03, 0.12);
+      ease.squash = THREE.MathUtils.clamp(ease.squash + ease.squashV * h, -0.03, 0.18); // long air folds the rider up
+
+      // stand tall off the lip on the way up, gather the legs again on the way down
+      to('pop', s.airborne ? THREE.MathUtils.clamp((s.vel[1] ?? 0) / 4, -0.4, 1) : 0);
+      const pedalling = !s.airborne && s.speed > 0.5 && s.speed < 8;
+      to('rock', pedalling ? 1 : 0); // the bike swings under a rider stamping on the pedals
 
       // suspension: each wheel follows the bumps, the body drops on landings
       const grounded = !s.airborne && !s.crashed;
@@ -314,7 +319,7 @@ export function createBike(engine, ghost) {
       b.wheelR.position.y = WHEEL + ease.travelR;
 
       for (const w of [b.wheelF, b.wheelR]) w.rotation.x -= (s.speed * dt) / WHEEL;
-      if (!s.airborne && s.speed > 0.5 && s.speed < 8) pedal += dt * 6;
+      if (pedalling) pedal += dt * 6;
       else pedal += (Math.round(pedal / Math.PI) * Math.PI - pedal) * k; // level cranks to coast
       b.cranks.rotation.x = CRANK_LEVEL - pedal;
       b.steer.quaternion.setFromAxisAngle(STEER_AXIS, -ease.steer * (s.airborne ? 0.5 : 0.22));
@@ -323,6 +328,7 @@ export function createBike(engine, ghost) {
       lean.rotation.set(0, ease.whip * 0.95, ease.table * 1.1 + ease.whip * 0.75 + down * 1.45);
       lean.position.copy(BARS).sub(kick.copy(BARS).applyEuler(lean.rotation)).multiplyScalar(Math.abs(ease.whip));
       lean.position.y += down * 0.14;
+      lean.rotation.z += Math.sin(pedal) * 0.09 * ease.rock;
       focus.copy(root.position);
 
       if (s.crashed) {
@@ -333,11 +339,11 @@ export function createBike(engine, ghost) {
       r.rider.position.copy(root.position);
       r.rider.quaternion.copy(root.quaternion);
 
-      const low = ease.crouch * 0.14 + ease.squash;
+      const low = ease.crouch * 0.2 + ease.squash - ease.pop * 0.1; // deep preload, legs out on the pop
       // Body english: hips swing out, shoulders dip into the turn; back off the rear in a manual.
       const sway = s.airborne ? 0 : ease.steer;
-      const bob = !s.airborne && s.speed > 0.5 && s.speed < 8 ? Math.sin(pedal * 2) * 0.012 : 0;
-      hip.set(-ease.table * 0.22 - sway * 0.07, 1.08 - low + bob - ease.manual * 0.08 - ease.tuck * 0.06, 0.2 + ease.crouch * 0.05 + ease.manual * 0.2 + ease.tuck * 0.06);
+      const bob = Math.sin(pedal * 2) * 0.03 * ease.rock;
+      hip.set(-ease.table * 0.22 - sway * 0.07 - Math.sin(pedal) * 0.03 * ease.rock, 1.08 - low + bob - ease.manual * 0.08 - ease.tuck * 0.06, 0.2 + ease.crouch * 0.09 + ease.manual * 0.2 + ease.tuck * 0.06 - ease.pop * 0.07);
       neck.set(-ease.table * 0.1 + sway * 0.06, 1.45 - low * 1.2 + bob + ease.nohand * 0.12 - ease.tuck * 0.17 + ease.cheer * 0.1, -0.1 + ease.nohand * 0.14 + ease.manual * 0.14 - ease.tuck * 0.1 + ease.cheer * 0.1);
       root.updateMatrixWorld(true);
       r.rider.updateMatrixWorld(true);
