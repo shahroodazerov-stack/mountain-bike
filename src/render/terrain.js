@@ -68,8 +68,9 @@ function groundMaterial(anisotropy, biome, wet) {
     map: tex('ground_diff', true), normalMap: tex('ground_nor'), roughness: 0.95,
   });
   const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) },
-    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 }, uReady: ready, uDetail: { value: 1 } };
+    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 }, uReady: ready, uDetail: { value: 1 }, uTime: { value: 0 } };
   mat.userData.detail = uniforms.uDetail; // the low preset turns it off
+  mat.userData.time = uniforms.uTime;
   for (const key of ['grassLo', 'grassHi', 'dirt', 'rock']) uniforms[`u_${key}`] = { value: new THREE.Vector3(...biome[key]) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -81,12 +82,18 @@ function groundMaterial(anisotropy, biome, wet) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D dirtNor; uniform sampler2D rockNor;
-        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet, uReady, uDetail;
+        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet, uReady, uDetail, uTime;
         varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
           vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+        }
+        // a raindrop ring in each cell of p, each to its own beat
+        float ripple(vec2 p) {
+          float h = hash(floor(p)), age = fract(uTime * 1.4 + h * 7.0);
+          vec2 d = fract(p) - 0.5 - (vec2(h, fract(h * 17.0)) - 0.5) * 0.4;
+          return smoothstep(0.06, 0.0, abs(length(d) - age * 0.45)) * (1.0 - age) * (1.0 - age) * step(0.45, fract(h * 31.0));
         }
         // three's own bump mapping, for a height in metres worked out here
         vec3 bumped(vec3 at, vec3 n, float height, float facing) {
@@ -130,6 +137,7 @@ function groundMaterial(anisotropy, biome, wet) {
         // rain darkens everything and pools in the trail
         float puddle = uWet * onTrail * smoothstep(0.52, 0.66, noise(vPos.xz / 2.6)) * smoothstep(0.86, 0.95, vUp);
         col *= (1.0 - 0.3 * uWet) * (1.0 - 0.35 * puddle);
+        if (puddle > 0.0) col += 0.2 * puddle * near * (ripple(tile * 3.0) + ripple(tile * 3.0 + 7.5));
         diffuseColor.rgb *= col;`)
       // damp patches catch the light
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.55, damp);\n roughnessFactor = mix(mix(roughnessFactor, 0.5, uWet), 0.04, puddle);')
@@ -216,5 +224,6 @@ export function createTerrain(engine, trail, anisotropy) {
     group.add(mesh);
   }
   group.userData.detail = mat.userData.detail;
+  group.userData.time = mat.userData.time;
   return group;
 }

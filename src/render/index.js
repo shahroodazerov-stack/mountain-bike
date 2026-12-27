@@ -192,6 +192,7 @@ export function createRenderer(canvas, engine, colours) {
       lift?.update(dt);
         scenery.userData.wind.value += dt;
         props.userData.time.value += dt;
+        terrain.userData.time.value += dt;
       }
       if (lamp) {
         ahead.set(0, 0, -1).applyQuaternion(heading.fromArray(s.quat)).setY(0).normalize();
