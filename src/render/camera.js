@@ -102,7 +102,7 @@ export function createChaseCamera(engine) {
         camera.userData.dip = 0;
         camera.quaternion.copy(gaze);
         camera.fov += (72 + rush * 18 - camera.fov) * (1 - Math.exp(-3 * dt));
-        camera.near = 0.55; // clips the rider's own chest and shoulders, keeps hands and bars
+        camera.near = 0.2; // the body is not drawn here (bike.js), so only keep the depth buffer sharp
         camera.updateProjectionMatrix();
         return;
       }

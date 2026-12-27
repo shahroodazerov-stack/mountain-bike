@@ -15,7 +15,7 @@ export const BIOMES = [
   },
   { // ember ridge: red canyon, dry grass, few trees, many crags
     grassLo: [1.25, 0.68, 0.36], grassHi: [1.6, 1.05, 0.55], dirt: [1.0, 0.56, 0.38], rock: [1.5, 0.72, 0.46], snow: 0,
-    forest: 0.2, treeTall: 0.65, needle: [1.0, 0.85, 0.55], gold: 0.05, tufts: 0.3, tuft: [1.7, 1.1, 0.55], flowers: false, plants: 0.15, leaf: [1.5, 1.0, 0.55],
+    forest: 0.2, treeTall: 0.65, needle: [1.9, 0.9, 0.55], gold: 0.05, tufts: 0.3, tuft: [1.7, 1.1, 0.55], flowers: false, plants: 0.15, leaf: [1.5, 1.0, 0.55],
     cragEvery: 16, crag: [1.5, 0.78, 0.52], stone: [1.0, 0.85, 0.72], dust: 0xa8603c, birch: 0,
     air: { count: 500, colour: 0xffc08a, size: 0.03, fall: -0.1 }, // drifting grit
   },
