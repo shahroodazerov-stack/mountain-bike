@@ -4,7 +4,7 @@
 // setQuality('high' | 'low'), setCamera('chase' | 'helmet'), setShake(boolean, default true) }. 'low' is for weak GPUs: no shadows, 1x pixels, no
 // anti-aliasing (if chosen at load), no trail detail, shorter scenery distance.
 // Optional state: ghost {pos, quat} | null
-//   photo {yaw, pitch, dist} | null: freezes the scene and orbits the rider
+//   photo {yaw, pitch, dist, shift?} | null: freezes the scene and orbits the rider
 //   view {yaw, pitch, dist} | null: replay camera, framed like photo but everything keeps moving
 import * as THREE from 'three';
 import { createTerrain, cullTerrain, trailIndex } from './terrain.js';
