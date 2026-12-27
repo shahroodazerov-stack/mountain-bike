@@ -41,6 +41,26 @@ function stars() {
   return points;
 }
 
+// Hung ahead and to the left, where the chase camera sees it over the mountains, which hide its foot.
+function moon() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d'), halo = g.createRadialGradient(64, 64, 14, 64, 64, 63);
+  halo.addColorStop(0, 'rgba(170,195,255,0.35)');
+  halo.addColorStop(1, 'rgba(170,195,255,0)');
+  g.fillStyle = halo;
+  g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#eef2ff';
+  g.beginPath(); g.arc(64, 64, 15, 0, 7); g.fill();
+  g.fillStyle = 'rgba(150,165,200,0.45)'; // seas
+  for (const [x, y, r] of [[58, 58, 5], [69, 68, 4], [62, 72, 2.5]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false, depthWrite: false, toneMapped: false }));
+  sprite.scale.setScalar(260);
+  return sprite;
+}
+
 // Direction of the brightest texel of an equirectangular HDR, so shadows agree with the sky.
 function findSun({ data, width, height }, out) {
   let best = 0, at = 0;
@@ -143,6 +163,9 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
 
   const sky = night && !wet ? stars() : null; // no stars through cloud
   if (sky) scene.add(sky);
+  const disc = sky && moon(); // and no moon either
+  const MOON = new THREE.Vector3(-0.42, 0.34, -1).setLength(1400);
+  if (disc) scene.add(disc);
   if (!night) new HDRLoader().setDataType(THREE.FloatType).load(`${import.meta.env.BASE_URL}assets/sky/${look.sky}.hdr`, (hdr) => {
     findSun(hdr.image, sunDir);
     if (look.turn) { // swing the whole sky, and the shadows with it
@@ -178,6 +201,7 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
       ridges.position.copy(camera.position);
       sky?.position.copy(camera.position);
+      disc?.position.copy(camera.position).add(MOON);
     },
   };
 }
