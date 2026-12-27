@@ -244,6 +244,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       toggle('Show riding hints', settings.hints, change('hints')),
       toggle('Large text', settings.large, (on) => { change('large')(on); hud.textSize(on); }),
       toggle('Camera shake', settings.shake, (on) => { change('shake')(on); renderer.setShake?.(on); }),
+      toggle('Controller rumble', settings.rumble, change('rumble')),
       toggle('Low graphics, for slow computers', settings.quality === 'low', (low) => {
         settings.quality = low ? 'low' : 'high';
         saveSettings();
