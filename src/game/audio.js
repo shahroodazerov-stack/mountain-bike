@@ -3,18 +3,26 @@ import { settings } from './store.js';
 
 // One per career region; off the career the track style picks one of the first three.
 // Bass: one root per bar (semitones from E2), with the chord's third (3 minor,
-// 4 major). Lead: eight eighth notes, null rests.
+// 4 major). Lead and answer: two bars each of eight eighth notes, null rests.
+// kick and snare: the eighths of the bar they hit. arp: the pattern under it all, 't' is the chord's third, an octave up.
 const SONGS = [
   { shift: 0, bpm: 140, bass: [0, 0, 3, 5, 0, 0, 10, 7], third: [3, 3, 4, 3, 3, 3, 4, 3],
-    lead: [[31, null, 27, 24, null, 26, 27, null], [29, null, 26, null, 22, 24, null, null]] },
+    lead: [[31, null, 27, 24, null, 26, 27, null], [29, null, 26, null, 22, 24, null, null]],
+    answer: [[36, null, 34, 31, null, 29, 31, null], [34, 31, null, 29, 27, null, 24, null]],
+    kick: [0, 4], snare: [2, 6], arp: [0, 7, 12, 't', 12, 7, 't', 7] },
   { shift: -2, bpm: 152, bass: [0, 0, 8, 7, 0, 0, 3, 5], third: [3, 3, 4, 3, 3, 3, 4, 3],
-    lead: [[24, 24, null, 27, null, 31, 30, null], [29, null, 27, 24, null, 22, 24, null]] },
+    lead: [[24, 24, null, 27, null, 31, 30, null], [29, null, 27, 24, null, 22, 24, null]],
+    answer: [[31, null, 31, 34, null, 31, 29, 27], [24, null, null, 27, 29, null, 27, null]],
+    kick: [0, 3, 4], snare: [2, 6], arp: [0, 12, 7, 12, 't', 12, 7, 12] },
   { shift: 3, bpm: 132, bass: [0, 5, 0, 7, 0, 5, 10, 7], third: [3, 3, 3, 4, 3, 3, 4, 4],
-    lead: [[36, null, null, 34, 31, null, 27, null], [29, 31, null, 26, null, null, 24, null]] },
+    lead: [[36, null, null, 34, 31, null, 27, null], [29, 31, null, 26, null, null, 24, null]],
+    answer: [[31, null, 34, null, 36, null, null, 39], [38, null, 36, 34, null, 31, null, null]],
+    kick: [0, 5], snare: [4], arp: [0, 't', 7, 12, 7, 't', 0, 7] }, // High Timber, half time
   { shift: -4, bpm: 164, wave: 'sawtooth', bass: [0, 0, 1, 0, 5, 3, 1, 7], third: [3, 3, 4, 3, 3, 4, 4, 4], // The Crown
-    lead: [[24, 31, 36, 31, 25, 32, 37, null], [36, null, 34, 32, 31, null, 25, 24]] },
+    lead: [[24, 31, 36, 31, 25, 32, 37, null], [36, null, 34, 32, 31, null, 25, 24]],
+    answer: [[37, 36, null, 32, 36, null, 31, null], [32, 31, 29, null, 25, null, 24, 24]],
+    kick: [0, 2, 4, 6], snare: [2, 6], arp: [12, 0, 't', 0, 7, 0, 12, 't'] },
 ];
-const ARP = [0, 7, 12, 't', 12, 7, 't', 7]; // 't' is the chord's third, an octave up
 const LEVEL = 0.65; // master; the limiter behind it adds a few dB and catches pile-ups
 const MUSIC = 1.6; // the tune sits under the wind and tyres without this
 
@@ -58,23 +66,28 @@ export function createAudio(seed = 1, night = false, wet = false, region = -1) {
 
   const hz = (semi) => 82.41 * 2 ** ((semi + song.shift) / 12);
 
-  // one eighth note of the song. Sections of 8 bars alternate between arpeggio and lead.
+  // One eighth note of the song. Sections of 8 bars alternate between arpeggio and lead, and every
+  // second lead section is the answer. Speed adds hats then a driving bass; a combo brings the lead
+  // into the quiet sections, then more hats and a high pulse.
   function play(at, riding, speed, chain) {
     const bar = (note >> 3) % 8;
     const step = note % 8;
-    const chorus = (note >> 6) % 2 === 1;
+    const section = (note >> 6) % 4;
+    const chorus = section % 2 === 1;
     const root = song.bass[bar];
     const n = (freq, len, gain, type, to) => tone(freq, at, len, gain, type, to, music);
     const hit = (freq, len, gain, type) => burst(freq, len, gain, type, at, music);
 
     if (step % 2 === 0) n(hz(root), 0.2, riding ? 0.22 : 0.1, 'sawtooth');
-    const arp = ARP[step] === 't' ? 12 + song.third[bar] : ARP[step];
+    const arp = song.arp[step] === 't' ? 12 + song.third[bar] : song.arp[step];
     n(hz(root + 12 + arp), 0.12, riding && !chorus ? 0.06 : 0.035, 'square');
-    const lead = song.lead[bar % 2][step];
-    if (riding && chorus && lead !== null) n(hz(lead), 0.3, song.wave ? 0.07 : 0.12, song.wave ?? 'triangle');
+    const lead = (section === 3 ? song.answer : song.lead)[bar % 2][step];
+    if (riding && (chorus || chain >= 3) && lead !== null) n(hz(lead), 0.3, song.wave ? 0.07 : 0.12, song.wave ?? 'triangle');
     if (!riding) return;
-    if (step % 4 === 0) n(140, 0.14, 0.6, 'sine', 40); // kick
-    if (step % 4 === 2) hit(1800, 0.09, 0.22, 'bandpass'); // snare
+    if (song.kick.includes(step)) n(140, 0.14, 0.6, 'sine', 40);
+    if (song.snare.includes(step)) hit(1800, 0.09, 0.22, 'bandpass');
+    if (bar === 7 && step >= 5) burst(1800, 0.05, 0.12, 'bandpass', at + 30 / song.bpm / 2, music); // a fill into the next section
+    if (speed > 17 && step % 2 === 1) n(hz(root), 0.1, 0.14, 'sawtooth'); // flat out: the bass drives in eighths
     if (speed > 10) hit(7000, 0.03, step % 2 ? 0.12 : 0.06, 'highpass'); // hats pick up with speed
     if (chain >= 2) burst(9000, 0.02, 0.08, 'highpass', at + 30 / song.bpm / 2, music); // and double in a combo
     if (chain >= 4 && step % 2 === 1) n(hz(root + 36), 0.06, 0.05, 'square');
