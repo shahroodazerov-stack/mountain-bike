@@ -99,15 +99,25 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTime = time;
       // hop on the spot, each to their own beat
-      s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      s.vertexShader = 'uniform float uTime; varying float vHigh, vWho;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         float beat = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
+        vHigh = position.y; vWho = fract(sin(beat) * 43758.5453);
         transformed.y += max(sin(uTime * 7.0 + beat), 0.0) * 0.05 * step(0.0, sin(uTime * 0.8 + beat * 0.3));`);
-      // only the blue shirt takes the instance colour
-      s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>',
-        'if (diffuseColor.b > diffuseColor.r * 1.2) diffuseColor.rgb = vColor.rgb * diffuseColor.b * 1.8;');
+      // one model, many people: the blue shirt takes the instance colour; skin, hair (or a beanie) and trousers vary
+      s.fragmentShader = 'varying float vHigh, vWho;\n' + s.fragmentShader.replace('#include <color_fragment>', `
+        vec3 base = diffuseColor.rgb;
+        float dark = step(max(base.r, max(base.g, base.b)), 0.1);
+        if (vHigh < 0.48 && vHigh > 0.07 && max(base.r, base.g) < 0.15) { // trousers: jeans, khaki or black
+          diffuseColor.rgb = fract(vWho * 5.0) > 0.6 ? vec3(0.04, 0.1, 0.24) : fract(vWho * 5.0) > 0.3 ? vec3(0.22, 0.16, 0.08) : vec3(0.015);
+        } else if (base.b > base.r * 1.2) diffuseColor.rgb = vColor.rgb * base.b * 1.8;
+        else if (base.r > 0.15 && base.r > base.b * 1.6 && base.g < base.r * 0.85)
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.3, 0.24), step(0.68, fract(vWho * 7.0)));
+        else if (dark > 0.5 && vHigh > 0.805) { // the top of the head: a beanie on every other one
+          if (fract(vWho * 13.0) > 0.5) diffuseColor.rgb = vColor.gbr * 0.6;
+        }`);
     };
   };
-  const shirts = [0xd8342c, 0xf2b01e, 0x2c6bd8, 0x2f9e58, 0xf4f1ea, 0x8a3fc0, 0xff6a1a].map((c) => new THREE.Color(c));
+  const shirts = [0xd8342c, 0xf2b01e, 0x2c6bd8, 0x2f9e58, 0x1fa7a0, 0x8a3fc0, 0xff6a1a].map((c) => new THREE.Color(c));
   const fan = (s, side, gap) => at(s + rnd() * 0.8, side * (half + gap + rnd() * 0.5), 2 + rnd() * 0.3, -side * Math.PI / 2 + (rnd() - 0.5) * 0.7);
   const fans = ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 22 }, (_, i) => fan(s - 10 + (i % 11) * 2, side, i < 11 ? 4 : 5.2))));
   (engine.features ?? []).filter((f) => f.type === 'gap' || f.type === 'table').filter((_, i) => i % 3 === 1)
