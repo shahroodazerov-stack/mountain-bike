@@ -43,9 +43,12 @@ Touch screens get on-screen buttons.
   are for time. Some stages limit lives, ride at night or in the rain, or end on a boss jump.
 - **Ending and hard mode**: finishing The Ridgefall shows a finale and unlocks the Champion jersey
   and hard mode (a switch on the Career screen): fewer lives, medal times 5% faster.
-- **Tour**: five generated legs on one pool of five lives, ending on a boss jump. Each leg offers a calm and a
-  risky track (night, rain, steep or long pay more, and two of them give a life back), with a perk or a life
-  between legs. Riding a leg again costs a life. Your best tour is kept.
+- **Tour**: five generated legs on one pool of five lives, the last ending on a boss jump. Before each leg
+  you pick a calm or a risky track: night, rain, steep and long multiply the leg's score (×2 on the boss
+  leg). Clearing a leg gives a life back, a risky one two, and at camp you take a perk for the next leg or
+  one more life. Riding a leg again (restart, quit, reload) costs a life, so there is no free retry. Tour
+  legs count toward your lifetime records and achievements, not toward stars, medals or ghosts. Your best
+  tour is kept.
 - **Daily track**: a new track each UTC day, with a day streak and a result you can copy and share.
 - **Free ride**: pick a track number, style and length. The same three always make the same track, so the
   link can be shared.
@@ -53,6 +56,8 @@ Touch screens get on-screen buttons.
 - **After a run**: replay with several cameras, save it as a video clip, race your ghost next time.
   Photo mode is in the pause menu.
 - **Rider**: lifetime records, fifteen achievements, jersey and frame colours.
+- **Music**: made in the browser, a different tune in each region. Going flat out adds a driving bass, and a
+  combo brings in the lead and more drums.
 
 URLs load a mode directly: `?stage=1` to `?stage=12`, `?stage=daily`, `?stage=practice`,
 `?free=SEED.STYLE.LENGTH` (style 0 to 2, length 1200, 2000 or 3000).
