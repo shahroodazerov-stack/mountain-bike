@@ -94,6 +94,13 @@ export function createRenderer(canvas, engine, colours) {
   const balloons = createBalloons();
   if (!colours?.night && !engine.wet && engine.style !== 1) scene.add(balloons.object); // grounded in bad weather
   let width = 0, height = 0, reach = 1, helmetCam = false;
+  const trunks = engine.obstacles.filter((o) => o.type === 'tree');
+  // 0 in the open, 1 once the lens or the line to the rider is under a tree's branches
+  const among = (a, b) => {
+    let near = Infinity;
+    for (const o of trunks) near = Math.min(near, Math.hypot(o.x - a.x, o.z - a.z), Math.hypot(o.x - (a.x + b.x) / 2, o.z - (a.z + b.z) / 2));
+    return THREE.MathUtils.clamp((5.5 - near) / 2, 0, 1);
+  };
   let airVy = null; // vertical speed on the last airborne frame, to size the landing
   function setQuality(quality) {
     const low = quality === 'low';
@@ -164,7 +171,9 @@ export function createRenderer(canvas, engine, colours) {
       }
       env.update(bike.focus, chase.camera);
       // a rider lying under a tree after a crash, or framed by a replay or photo camera: see through the foliage up to them
-      scenery.userData.clear.value = s.crashed || s.view || s.photo ? Math.max(3.5, chase.camera.position.distanceTo(bike.focus) + 1.5) : 3.5;
+      // riding among trees does the same, fading in by how deep under the branches the camera is
+      const past = Math.max(0, chase.camera.position.distanceTo(bike.focus) + 1.5 - 3.5);
+      scenery.userData.clear.value = 3.5 + past * (s.crashed || s.view || s.photo ? 1 : among(chase.camera.position, bike.focus));
       if (!s.photo) {
         air.update(dt, chase.camera, height * gl.getPixelRatio() * 0.8);
         birds.update(dt, bike.focus);
