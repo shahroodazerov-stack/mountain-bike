@@ -98,6 +98,15 @@ export const medalTimes = (stage) => {
 };
 // the medal a finish in `time` earns, or null (also when there is no finish yet)
 export const medal = (stage, time) => (time == null ? null : MEDALS[medalTimes(stage)?.findIndex((limit) => time < limit)] ?? null);
+// the medal to chase, as [name, seconds]: the next one not yet won, or gold; null off the career
+export function chase(stage) {
+  const times = medalTimes(stage);
+  if (!times) return null;
+  const won = medal(stage, fastest(stage));
+  const next = Math.max((won ? MEDALS.indexOf(won) : MEDALS.length) - 1, 0);
+  return [MEDALS[next], times[next]];
+}
+
 // The five quickest finishes, fastest first; they need not be the best-scoring run kept in `best`.
 // Saves from before the list kept only one time.
 export const topTimes = (stage) => {

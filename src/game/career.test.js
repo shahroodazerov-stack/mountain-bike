@@ -4,7 +4,7 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, topTimes, streak, countDay, freeStage, styleOf, STYLES } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, topTimes, streak, countDay, chase, freeStage, styleOf, STYLES } = await import('./career.js');
 
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
@@ -100,4 +100,15 @@ test('a daily streak grows day by day and lapses after a missed one', () => {
   assert.equal(streak(103), 0);
   countDay(103);
   assert.equal(streak(103), 1);
+});
+
+test('the pace chases the next medal, and gold once it is won', () => {
+  const stage = STAGES[8];
+  const [gold, silver, bronze] = medalTimes(stage);
+  assert.deepEqual(chase(stage), ['Bronze', bronze]);
+  record(stage, { score: 1, time: bronze - 0.5, splits: [] });
+  assert.deepEqual(chase(stage), ['Silver', silver]);
+  record(stage, { score: 1, time: gold - 0.5, splits: [] });
+  assert.deepEqual(chase(stage), ['Gold', gold]);
+  assert.equal(chase(freeStage('1.0.1200')), null);
 });

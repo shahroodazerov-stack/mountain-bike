@@ -75,6 +75,7 @@ export function createHud() {
     <div class="ride" hidden>
       <div class="corner left">
         <div class="card"><span data-k="time" class="time"></span><span data-k="split" class="split"></span></div>
+        <div data-k="pace" class="pace"></div>
         <div data-k="lives" class="lives" aria-label="Lives left"></div>
         <div data-k="objectives" class="objectives"></div>
       </div>
@@ -153,7 +154,7 @@ export function createHud() {
     confirm() { if (menu.contains(document.activeElement)) document.activeElement.click(); },
     back() { menu.querySelector('[data-back]')?.click(); },
     showRide(on) { ride.hidden = !on; },
-    update({ time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, objectives, ghost, hint }) {
+    update({ time, score, chain, pot, comboLeft, speed, mph, lives, progress, trick, warn, charge, split, pace, objectives, ghost, hint }) {
       text(el.time, fmt(time));
       text(el.score, String(score));
       combo.hidden = !chain;
@@ -173,6 +174,8 @@ export function createHud() {
       text(el.split, split);
       el.split.classList.toggle('ahead', split[0] === '-');
       el.split.classList.toggle('behind', split[0] === '+');
+      text(el.pace, pace);
+      el.pace.classList.toggle('behind', pace.endsWith('behind'));
       meter.value = charge;
       meter.hidden = !charge;
     },
