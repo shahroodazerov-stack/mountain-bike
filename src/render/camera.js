@@ -18,7 +18,12 @@ export function createChaseCamera(engine) {
       fwd.set(0, 0, -1).applyQuaternion(q.fromArray(quat)).setY(0).normalize().applyAxisAngle(UP, yaw);
       look.copy(target).addScaledVector(UP, 0.8);
       camera.position.copy(look).addScaledVector(fwd, -Math.cos(pitch) * dist).addScaledVector(UP, Math.sin(pitch) * dist);
-      camera.position.y = Math.max(camera.position.y, engine.height(camera.position.x, camera.position.z) + 0.3);
+      // lift the camera until it sees over whatever is in between: a bank, or the deck of a wall ride
+      const { x, z } = camera.position;
+      for (let k = 3; k <= 10; k++) {
+        const t = k / 10, ground = engine.height(look.x + (x - look.x) * t, look.z + (z - look.z) * t);
+        camera.position.y = Math.max(camera.position.y, look.y + (ground + 0.8 - look.y) / t); // 0.8 clears a wall's posts
+      }
       camera.lookAt(look);
       camera.near = 0.1;
       camera.fov = 45;
