@@ -155,7 +155,7 @@ async function loadVariants(name) {
   return out;
 }
 
-export function createScenery(engine, trail, night = false) {
+export function createScenery(engine, trail, night = false, contacts) {
   const group = new THREE.Group();
   const onDeck = deckTest(engine);
   const biome = biomeOf(engine);
@@ -165,6 +165,8 @@ export function createScenery(engine, trail, night = false) {
   // Collidable trees and rocks come from the engine; decorative forest only starts beyond the crash limit (45 m).
   const trees = engine.obstacles.filter((o) => o.type === 'tree');
   const rocks = engine.obstacles.filter((o) => o.type === 'rock');
+  trees.forEach((o) => contacts?.add(o.x, o.z, o.radius * 2.6));
+  rocks.forEach((o) => contacts?.add(o.x, o.z, o.radius * 1.7));
   const decor = [];
   for (let z = 30; z > -engine.length - 90; z -= 3.2) {
     for (const side of [-1, 1]) {

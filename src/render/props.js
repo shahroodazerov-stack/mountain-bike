@@ -23,11 +23,12 @@ async function loadProp(name) {
     geo.translate(-c.x, -box.min.y, -c.z).scale(1 / tall, 1 / tall, 1 / tall);
     mat.side = THREE.DoubleSide;
   }
+  parts.half = [(box.max.x - box.min.x) / 2 / tall, (box.max.z - box.min.z) / 2 / tall]; // footprint of a 1 m tall one
   return parts;
 }
 
 // Returns a group that fills itself as the models arrive; `userData.cull(eye)` hides far batches.
-export function createProps(engine, trail, biomeIndex, night = false) {
+export function createProps(engine, trail, biomeIndex, night = false, contacts) {
   const group = new THREE.Group();
   let seed = 91;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -43,6 +44,8 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     loadProp(name).then((parts) => {
       const o = new THREE.Object3D(), batches = new Map();
       for (const p of spots) {
+        const [w, d] = parts.half;
+        contacts?.add(p.x, p.z, w * p.height * 1.25 + 0.1, d * p.height * 1.25 + 0.1, p.turn);
         const k = Math.floor(p.z / 80);
         if (!batches.has(k)) batches.set(k, []);
         batches.get(k).push(p);

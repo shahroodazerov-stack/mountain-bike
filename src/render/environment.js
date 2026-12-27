@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
+// grade: [exposure, saturation, contrast, red, green, blue], applied inside tone mapping (see index.js).
 // One look per track style (engine.style 0..2): Larch Run by day, Slate Gully in mist, Ember Ridge at sunset.
 const LOOKS = [
-  { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5, woods: 0x17301c },
-  { sky: 'mist', dim: 0.75, haze: 0x9fabb5, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4, woods: 0x1c2b28 },
-  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326 },
+  { sky: 'sky', haze: 0xa9bfd0, near: 70, far: 420, sun: 0xfff0d8, power: 3.2, fill: 0.7, ridges: [0x6f88a0, 0x8fa6bc], snow: 0xe8eef5, woods: 0x17301c, grade: [0.95, 1.12, 0.18, 1.02, 1, 0.97] },
+  { sky: 'mist', dim: 0.75, haze: 0x9fabb5, near: 25, far: 300, sun: 0xe4ecf4, power: 1.7, fill: 0.9, ridges: [0x7d8b94, 0x9aa5ac], snow: 0xc9d0d4, woods: 0x1c2b28, grade: [0.9, 0.96, 0.25, 0.96, 1, 1.05] },
+  { sky: 'sunset', haze: 0xb98d80, near: 60, far: 400, sun: 0xff9d52, power: 3.4, fill: 0.8, ridges: [0x7a3b30, 0xa4604a], snow: 0xe59a70, woods: 0x5a3326, grade: [0.9, 1.02, 0.2, 1.02, 0.99, 0.96] },
 ];
 
-const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a };
+const NIGHT = { haze: 0x0b1224, near: 15, far: 190, sun: 0x8fb0ff, power: 1.6, ridges: [0x1b2540, 0x26304a], snow: 0x55688f, woods: 0x03090a, grade: [1, 0.9, 0.12, 0.92, 0.98, 1.1] };
 
 // Time of day, laid over the style's own look. Stages of one style are three seeds apart, so each
 // block of three seeds moves the clock on: the four Larch (Slate, Ember) stages all differ.
-const MORNING = { sky: 'sky', dim: 0.9, haze: 0xc9bcc2, near: 40, far: 340, sun: 0xffd4b4, power: 2.4, fill: 0.75, turn: 2.3 };
-const OVERCAST = { sky: 'mist', dim: 0.8, haze: 0x99a3ab, near: 45, far: 340, sun: 0xdfe6ee, power: 1.5, fill: 1 };
-const GOLDEN = { sky: 'sunset', haze: 0xc19a82, near: 55, far: 390, sun: 0xffa658, power: 3.3, fill: 0.8 };
-const NOON = { sky: 'sky', haze: 0xb3c6da, near: 60, far: 420, sun: 0xfff4e2, power: 3, fill: 0.7 };
+const MORNING = { sky: 'sky', dim: 0.9, haze: 0xc9bcc2, near: 40, far: 340, sun: 0xffd4b4, power: 2.4, fill: 0.75, turn: 2.3, grade: [1, 1.05, 0.1, 1.04, 0.98, 0.99] };
+const OVERCAST = { sky: 'mist', dim: 0.8, haze: 0x99a3ab, near: 45, far: 340, sun: 0xdfe6ee, power: 1.5, fill: 1, grade: [1, 0.9, 0.22, 0.97, 1, 1.03] };
+const GOLDEN = { sky: 'sunset', haze: 0xc19a82, near: 55, far: 390, sun: 0xffa658, power: 3.3, fill: 0.8, grade: [0.93, 1.15, 0.22, 1.08, 0.98, 0.88] };
+const NOON = { sky: 'sky', haze: 0xb3c6da, near: 60, far: 420, sun: 0xfff4e2, power: 3, fill: 0.7, grade: [0.88, 1.1, 0.2, 1, 1, 1] };
 const TIMES = [
   [{}, MORNING, OVERCAST, GOLDEN], // larch: by day already
   [{}, NOON, MORNING, GOLDEN], // slate: in mist already
@@ -24,7 +25,7 @@ const TIMES = [
 export const timeOfDay = (style, seed) => (TIMES[style] ?? TIMES[0])[Math.floor((seed - 1) / 3) % 4];
 
 // engine.wet: a low grey ceiling in place of whatever the biome's sky was, and the fog closes in.
-const RAIN = { sky: 'mist', dim: 0.42, haze: 0x6f7a84, near: 14, far: 230, sun: 0xc8d4e0, power: 0.8, fill: 0.65, ridges: [0x55626c, 0x6d7983], snow: 0xa4adb4, veil: 0.7 };
+const RAIN = { sky: 'mist', dim: 0.42, haze: 0x6f7a84, near: 14, far: 230, sun: 0xc8d4e0, power: 0.8, fill: 0.65, ridges: [0x55626c, 0x6d7983], snow: 0xa4adb4, veil: 0.7, grade: [1.02, 0.85, 0.25, 0.95, 1, 1.04] };
 
 function stars() {
   const pos = new Float32Array(1800 * 3);
@@ -133,7 +134,7 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
   const sunDir = new THREE.Vector3(0.5, 0.7, 0.3).normalize();
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 250 });
+  Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 250 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
   const fill = new THREE.HemisphereLight(night ? 0x3a5080 : 0xcfe4ff, night ? 0x1a1a20 : 0x4a4030, night ? 1.6 : 0.5);
@@ -159,9 +160,11 @@ export function createEnvironment(scene, style = 0, night = false, wet = false, 
 
   return {
     sun,
+    grade: look.grade,
     update(focus, camera) {
-      sun.target.position.copy(focus);
-      sun.position.copy(focus).addScaledVector(sunDir, 120);
+      // centre the shadow map ahead of the camera: that is where it is looked at
+      camera.getWorldDirection(sun.target.position).setY(0).normalize().multiplyScalar(12).add(focus);
+      sun.position.copy(sun.target.position).addScaledVector(sunDir, 120);
       ridges.position.copy(camera.position);
       sky?.position.copy(camera.position);
     },

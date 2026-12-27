@@ -15,14 +15,28 @@ import { biomeOf } from './biome.js';
 import { createLift } from './lift.js';
 import { createBoss } from './boss.js';
 import { createProps } from './props.js';
-import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createSkids, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
+import { createDust, createGates, createStreaks, createResolutionGuard, createLipMarkers, createLandingShadow, createContacts, createSkids, createAir, createBirds, createBalloons, createRain, createConfetti } from './effects.js';
+
+// The grade rides on three's custom tone mapping, so it costs no extra pass and shows in saved photos.
+const TONE_CHUNK = THREE.ShaderChunk.tonemapping_pars_fragment;
+function gradeTones([exposure, saturation, contrast, ...tint]) {
+  const n = (v) => v.toFixed(3);
+  THREE.ShaderChunk.tonemapping_pars_fragment = TONE_CHUNK.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+    `vec3 CustomToneMapping( vec3 color ) {
+      color = ACESFilmicToneMapping( color );
+      color = mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, ${n(saturation)} );
+      color = mix( color, color * color * ( 3.0 - 2.0 * color ), ${n(contrast)} );
+      return saturate( color * vec3( ${tint.map(n).join(', ')} ) );
+    }`);
+  return exposure;
+}
 
 export function createRenderer(canvas, engine, colours) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const guard = createResolutionGuard(gl);
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
-  gl.toneMapping = THREE.ACESFilmicToneMapping;
+  gl.toneMapping = THREE.CustomToneMapping;
 
   const scene = new THREE.Scene();
   const env = createEnvironment(scene, engine.style, colours?.night, engine.wet, engine.seed);
@@ -35,16 +49,18 @@ export function createRenderer(canvas, engine, colours) {
   const terrain = createTerrain(engine, trail, gl.capabilities.getMaxAnisotropy());
   scene.add(terrain);
   scene.add(createFeatures(engine, gl.capabilities.getMaxAnisotropy()));
-  const scenery = createScenery(engine, trail, colours?.night);
+  const contacts = createContacts(engine, colours?.night);
+  scene.add(contacts.object);
+  const scenery = createScenery(engine, trail, colours?.night, contacts);
   scene.add(scenery);
-  const props = createProps(engine, trail, engine.style, colours?.night);
+  const props = createProps(engine, trail, engine.style, colours?.night, contacts);
   scene.add(props);
 
   const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
   const spray = engine.wet ? createDust(colours?.night ? 0x8a9ab0 : 0xe4eef8, true) : null;
   if (spray) scene.add(spray.object);
   scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine, colours?.night), createLipMarkers(engine), landing.object, createBoss(engine));
-  gl.toneMappingExposure = 0.95;
+  gl.toneMappingExposure = gradeTones(env.grade);
   bike.setLook(colours);
 
   const ghost = createBike(engine, new THREE.MeshBasicMaterial({ color: 0x8fd6ff, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }));
