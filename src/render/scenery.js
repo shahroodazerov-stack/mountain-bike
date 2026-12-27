@@ -113,7 +113,25 @@ function birchGeometry() {
 }
 
 // Instance `items` (objects with x, z) in per-segment batches.
+// Small things grow out of the ground over the last fifth of their range, so they never pop into view.
+const reachNow = { value: 1 }; // the quality preset's share of every range
+function growIn(material, range) {
+  if (material.userData.grows) return;
+  material.userData.grows = true;
+  const inner = material.onBeforeCompile;
+  material.onBeforeCompile = (s, renderer) => {
+    inner.call(material, s, renderer);
+    s.uniforms.uReach = reachNow;
+    s.vertexShader = 'uniform float uReach;\n' + s.vertexShader.replace('#include <project_vertex>', `
+      float far = ${range.toFixed(1)} * uReach;
+      transformed *= 1.0 - smoothstep(far * 0.8, far, distance(cameraPosition, (modelMatrix * instanceMatrix[3]).xyz));
+      #include <project_vertex>`);
+  };
+  material.customProgramCacheKey = () => `grow${range}${inner}`;
+}
+
 function batches(group, items, geometry, material, place, shadow, range = 430, tint) {
+  if (range < 100) growIn(material, range);
   const bySegment = new Map();
   for (const it of items) {
     const k = Math.floor(it.z / (range < 100 ? SEGMENT / 2 : SEGMENT)); // short-range things cull in smaller pieces
@@ -374,6 +392,7 @@ export function createScenery(engine, trail, night = false, contacts) {
 
   // Frustum culling handles the sides; this drops what fog or size hides anyway.
   group.userData.cull = (eye, reach = 1) => {
+    reachNow.value = reach;
     for (const m of group.children) {
       const b = m.boundingSphere;
       m.visible = b.center.distanceTo(eye) - b.radius < m.userData.range * reach;
