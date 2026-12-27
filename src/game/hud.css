@@ -28,7 +28,7 @@
 @media (min-height: 1300px) { #hud { zoom: 1.3; } }
 @media (min-height: 1900px) { #hud { zoom: 2; } }
 /* very short windows: the controls stay on How to ride, the pause menu drops its copy */
-@media (max-height: 500px) { #hud .menu table.extra { display: none; } }
+@media (max-height: 539px) { #hud .menu table.extra { display: none; } }
 /* short windows: tighten so the whole menu fits down to about 500 px */
 @media (max-height: 760px) {
   #hud .menu { gap: 6px; padding: 10px; font-size: 14px; line-height: 1.25; }
