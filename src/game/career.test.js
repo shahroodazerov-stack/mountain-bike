@@ -4,7 +4,7 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, topTimes, streak, countDay, chase, freeStage, styleOf, STYLES, BIKES, medalWon } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, weeklyStage, unlocks, medal, medalTimes, fastest, topTimes, streak, countDay, chase, freeStage, styleOf, STYLES, BIKES, medalWon } = await import('./career.js');
 const { settings } = await import('./store.js');
 
 test('goals are awarded once and unlock the next region', () => {
@@ -170,4 +170,14 @@ test('a save from before the bikes counts as enduro', () => {
   data.clear();
   data.set('ridgefall.best.0', JSON.stringify({ score: 10, time: 70 }));
   assert.equal(fastest(STAGES[0]), 70);
+});
+
+test('the weekly challenge changes on Monday and asks three different things', () => {
+  const at = (date) => { const now = Date.now; Date.now = () => Date.parse(date); try { return weeklyStage(); } finally { Date.now = now; } };
+  assert.equal(at('2026-12-28T00:00:00Z').key, at('2027-01-03T23:59:59Z').key);
+  assert.notEqual(at('2026-12-27T23:59:59Z').key, at('2026-12-28T00:00:00Z').key);
+  for (let week = 2900; week < 2960; week++) {
+    const w = weeklyStage(week);
+    assert.equal(new Set(w.goals.map(([label]) => label)).size, 3);
+  }
 });

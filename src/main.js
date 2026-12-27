@@ -15,7 +15,7 @@ import { createHud, fmt, tally, speedText, copies, note } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, bike, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, bike, freeStage, streak, countDay, starLine, PRACTICE, DATED, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 import * as tour from './game/tour.js';
 import { crew, credit } from './game/crews.js';
@@ -26,7 +26,7 @@ const params = new URLSearchParams(location.search);
 const wanted = params.get('stage');
 const free = freeStage(params.get('free') ?? '');
 const leg = wanted === 'tour' && tour.active()?.phase === 'ride' ? tour.legStage(tour.active()) : null;
-const stage = free ?? leg ?? (wanted === 'daily' ? dailyStage() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === (wanted ?? load('last'))) ?? STAGES[0]); // the menu offers the stage last ridden
+const stage = free ?? leg ?? (DATED[wanted] ? DATED[wanted]() : wanted === 'practice' ? PRACTICE : STAGES.find((s) => s.id === (wanted ?? load('last'))) ?? STAGES[0]); // the menu offers the stage last ridden
 // on the public page a new player should see what is happening, not a black screen
 const boot = Object.assign(document.createElement('p'), { textContent: 'Loading Ridgefall…', role: 'status' });
 boot.style.cssText = 'position:fixed;inset:45% 10% auto;margin:0;color:#fff;font:18px system-ui,sans-serif;text-align:center';
@@ -295,13 +295,13 @@ function finish() {
   const wasChampion = champion();
   const isBest = record(stage, { score, time, splits }, run.assisted);
   if (isBest) {
-    // ghosts fill storage, so keep one daily and one free ride
-    if (stage.region < 0) drop(stage.id === 'daily' ? 'ghost.day' : 'ghost.free');
+    // ghosts fill storage, so keep one daily, one weekly and one free ride
+    if (stage.region < 0) drop(`ghost.${{ daily: 'day', weekly: 'week' }[stage.id] ?? 'free'}`);
     save(`ghost.${stage.key}`, trace);
   }
   audio.land(score);
   const days = stage.id === 'daily' ? streak(stage.seed) : 0;
-  if (days) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
+  if (DATED[stage.id]) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) {
     const on = [`Next: ${next.name}`, () => screens.go(next.id)];
@@ -381,10 +381,11 @@ function timesResult() {
 
 // today's run as a few lines of text to share
 const resultCard = (score, days) => [
-  `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`,
+  stage.id === 'daily' ? `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`
+    : `Ridgefall weekly challenge, week of ${new Date((stage.key.slice(4) * 7 - 3) * 864e5).toISOString().slice(0, 10)}`,
   `${fmt(time)} · ${score} pts · ${starLine(stage)} · ${bike()[1]} bike${crew() ? ` · ${crew().name}` : ''}${run.assisted ? ' · landing help' : ''}`,
-  `${days} day streak`,
-  `${location.origin}${location.pathname}?stage=daily`,
+  ...(days ? [`${days} day streak`] : []),
+  `${location.origin}${location.pathname}?stage=${stage.id}`,
 ].join('\n');
 
 // the engine respawns the bike by itself a few seconds after a crash
