@@ -59,7 +59,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ...(onTour ? [] : [tourButton]),
       ['More tracks', tracks],
       [['Rider', rider], ['How to ride', howTo], ['Settings', () => options()]],
-    ]);
+    ], true); // the rider stays in view beside the menu
   }
 
   const hearts = (lives) => '♥'.repeat(lives);
@@ -263,7 +263,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
       ['Longest air', `${s.longestAir.toFixed(1)} s`],
       ['Best combo', `x${s.combo}`],
       ['Best jump', `${s.bestJump} points`],
-    ])], [[`Bike: ${bike()[1]}`, () => bikes()], [`Crew: ${crew()?.name ?? 'none'}`, () => crews()], ['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)]);
+    ])], [[`Bike: ${bike()[1]}`, () => bikes()], [`Crew: ${crew()?.name ?? 'none'}`, () => crews()], ['Jersey and frame', () => style()], [`Achievements ${earned().length}/${ACHIEVEMENTS.length}`, achievements], back('Back', main)], true);
   }
 
   function bikes() {
