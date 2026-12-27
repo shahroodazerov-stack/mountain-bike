@@ -37,6 +37,21 @@ export function dailyStage(day = Math.floor(Date.now() / 864e5)) {
   return { id: 'daily', key: `day${day}`, seed: day, length: 1800, name: 'Daily track', goals: [g.points(15000), g.clean, g.combo(3)], lives: 0, night: day % 4 === 0, wet: day % 5 === 0, region: -1 };
 }
 
+// Days in a row with a finished daily track. `day` is the number the track is seeded with.
+const keptStreak = () => {
+  const s = load('streak');
+  return Number.isFinite(s?.day) && Number.isFinite(s?.count) ? s : null;
+};
+export const streak = (today = Math.floor(Date.now() / 864e5)) => {
+  const s = keptStreak();
+  return s && s.day >= today - 1 ? s.count : 0;
+};
+export function countDay(day) {
+  const s = keptStreak();
+  if (s && s.day >= day) return;
+  save('streak', { day, count: s?.day === day - 1 ? s.count + 1 : 1 });
+}
+
 export const styleOf = (stage) => STYLES[stage.style ?? (stage.seed - 1) % 3];
 
 // Free ride: the same "seed.style.length" code is always the same track, so links can be shared.

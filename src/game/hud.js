@@ -9,6 +9,13 @@ const unitOf = (mph) => (mph ? 'mph' : 'km/h');
 const speedOf = (ms, mph) => Math.round(ms * (mph ? 2.237 : 3.6));
 export const speedText = (ms, mph) => `${speedOf(ms, mph)} ${unitOf(mph)}`;
 
+// a button handler that copies `text` and says how it went on the button itself
+export const copies = (text, done, failed) => ({ target }) => {
+  const fail = () => { target.textContent = failed; };
+  if (!navigator.clipboard) return fail();
+  navigator.clipboard.writeText(text).then(() => { target.textContent = done; }, fail);
+};
+
 // rows: [name, keys, ...more]; the second column is drawn as keycaps
 export function controlsTable(rows, caption = 'Controls', headings = ['Action', 'Keys', 'Gamepad']) {
   const table = document.createElement('table');

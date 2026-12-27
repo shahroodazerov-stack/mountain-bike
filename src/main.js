@@ -10,10 +10,11 @@ import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { bound, keyName } from './game/binds.js';
 import { createAudio } from './game/audio.js';
-import { createHud, fmt, tally, speedText } from './game/hud.js';
+import { createHud, fmt, tally, speedText, copies } from './game/hud.js';
+import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, PRACTICE } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, freeStage, streak, countDay, starLine, PRACTICE } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -44,6 +45,7 @@ boot.remove();
 renderer.setCamera?.(settings.camera ?? 'chase');
 renderer.setShake?.(settings.shake);
 const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
+const calm = matchMedia('(prefers-reduced-motion: reduce)'); // holds the menu camera still
 // replay angles, cut every 4 s; null is the chase camera
 const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch: 0.55, dist: 8 }, { yaw: 2.7, pitch: 0.1, dist: 3.5 }];
 const input = createInput();
@@ -65,6 +67,7 @@ const screens = createScreens({ hud, audio, input, stage, start, renderer });
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
+let clip = null; // the video being recorded from a replay
 let mode, time, countdown, crashed, bail = 0, lives, finishing, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
@@ -102,6 +105,7 @@ function toMenu() {
 }
 
 function start() {
+  endClip();
   audio.unlock();
   engine.reset();
   engine.setPerk(perk()?.[0] ?? null);
@@ -171,9 +175,7 @@ function photoMode(from) {
 function savePhoto() {
   canvas.toBlob((blob) => {
     if (!blob) return hud.toast('Could not save the photo');
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `ridgefall-${stage.key}-${Math.round(time)}s.png` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(blob, `ridgefall-${stage.key}-${Math.round(time)}s.png`);
   });
 }
 
@@ -185,9 +187,28 @@ function watch() {
   hud.toast(input.padded ? 'Replay. A changes camera, B leaves' : coarse ? 'Replay. II leaves' : 'Replay. Enter changes camera, Esc leaves');
 }
 
+// the replay once more, recorded to a video file
+function saveClip() {
+  watch();
+  hud.clear();
+  try {
+    clip = recordClip(canvas, audio.tracks(), `ridgefall-${stage.key}-${Math.round(time)}s`);
+    hud.toast(`Recording. ${input.padded ? 'B' : coarse ? 'II' : 'Esc'} stops and saves the clip`);
+  } catch {
+    hud.toast('Could not record a clip');
+  }
+}
+
+function endClip() {
+  clip?.stop();
+  clip = null;
+}
+
 function endReplay() {
   mode = 'finished';
   hud.clear();
+  if (clip) hud.toast('Clip saved to your downloads');
+  endClip();
   showResults();
   hud.move(1); // on "Watch replay", so a late camera press cannot restart the run
 }
@@ -209,12 +230,14 @@ function finish() {
   mode = 'finished';
   hud.showRide(false);
   const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
+  if (clipType()) buttons.splice(2, 0, ['Save clip', saveClip]);
   const rows = () => [buttons[0], buttons.slice(1)]; // one row under "Ride again", so the results fit short windows
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
   if (run.finished) checkGoals(); // finish-line goals
+  if (run.finished && stage.id === 'daily') countDay(stage.seed);
   hud.clear(); // the results list the new stars, so their toasts would only cover it
   if (lessons) { // nothing is scored or saved here
-    buttons.splice(2, 1); // no Career from the practice track
+    buttons.splice(buttons.findIndex(([label]) => label === 'Career'), 1); // no Career from the practice track
     showResults = () => hud.menu('Practice', [lessons.done ? 'All lessons done' : 'Ride again to carry on with the lessons'], rows());
     showResults();
     return;
@@ -237,9 +260,11 @@ function finish() {
     save(`ghost.${stage.key}`, trace);
   }
   audio.land(score);
+  const days = stage.id === 'daily' ? streak(stage.seed) : 0;
+  if (days) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
-  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...timesResult(), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
+  showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...timesResult(), ...(days ? [`${days} day streak`] : []), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
     `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], rows());
   showResults();
@@ -260,6 +285,14 @@ function timesResult() {
   const place = times.indexOf(time);
   return times.length < 2 ? [] : [`Top times: ${times.map((t, i) => `${fmt(t)}${i === place ? ' (this run)' : ''}`).join(' · ')}`];
 }
+
+// today's run as a few lines of text to share
+const resultCard = (score, days) => [
+  `Ridgefall daily track, ${new Date(stage.seed * 864e5).toISOString().slice(0, 10)}`,
+  `${fmt(time)} · ${score} pts · ${starLine(stage)}`,
+  `${days} day streak`,
+  `${location.origin}${location.pathname}?stage=daily`,
+].join('\n');
 
 // the engine respawns the bike by itself a few seconds after a crash
 function ride(c, dt) {
@@ -355,7 +388,8 @@ function frame(now) {
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
     else if (a === 'music') audio.toggleMusic();
-    else if (a === 'restart' && mode !== 'menu') start();
+    // not in the beat after the line, or the run just finished would never be saved
+    else if (a === 'restart' && mode !== 'menu' && mode !== 'finishing') start();
     else if (mode === 'replay') {
       if (a === 'pause' || a === 'back') endReplay();
       else if (a === 'confirm') reel.skip++;
@@ -427,7 +461,9 @@ function frame(now) {
     renderer.draw(dt, { ...film.frame, view: film.view });
   } else {
     audio.update(s, c, mode === 'riding', tricks.chain);
-    renderer.draw(dt, { ...drawn, ghost: rival, photo: mode === 'photo' ? shot : hud.peeking() ? PREVIEW : null });
+    // behind the menus the camera swings slowly round the rider
+    const view = mode === 'menu' && !hud.peeking() ? { yaw: calm.matches ? 0.6 : Math.sin(now / 9000) * 0.9, pitch: 0.22, dist: 6 } : null;
+    renderer.draw(dt, { ...drawn, ghost: rival, view, photo: mode === 'photo' ? shot : hud.peeking() ? PREVIEW : null });
   }
   if (snap) { snap = false; savePhoto(); } // same task as the render, so the buffer is still there
   requestAnimationFrame(frame);
