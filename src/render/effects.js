@@ -146,21 +146,28 @@ export function createStreaks() {
 }
 
 // Frame-rate guard: drop render resolution when frames keep running long, so slow GPUs stay smooth.
+// Frame times are judged a second at a time, so a very slow GPU is helped as quickly as a nearly-fine one.
 export function createResolutionGuard(gl) {
   let top = Math.min(devicePixelRatio, 1.5), ratio = top, time = 0, frames = 0, warmup = 2, slow = 0, fast = 0;
+  let before = 0, futile = false; // frame time before the first drop; true once dropping proved useless
   gl.setPixelRatio(ratio);
   const guard = (dt) => {
-    if (dt >= 0.09) return false; // one-off stall (tab switch, shader compile), not a slow GPU
-    time += dt;
-    if (++frames < 60) return false;
+    time += Math.min(dt, 0.1); // a one-off stall (tab switch) counts as no more than one bad frame
+    frames++;
+    if (time < 1) return false;
     const avg = time / frames;
     time = frames = 0;
     if (warmup > 0) { warmup--; return false; } // still loading
     slow = avg > 0.021 ? slow + 1 : 0;
     fast = avg < 0.0175 ? fast + 1 : 0;
     let next = ratio;
-    if (slow >= 2) next = Math.max(0.7, ratio - 0.15);
-    else if (fast >= 5) next = Math.min(top, ratio + 0.1); // slow to climb, so it doesn't see-saw
+    const floor = Math.min(0.7, top);
+    if (slow >= 2 && !futile) {
+      before ||= avg;
+      next = Math.max(floor, ratio - 0.15);
+      // at the floor and no faster: not the pixels (a 30 Hz power saver, or a busy CPU), so stay sharp
+      if (ratio === floor && avg > before * 0.9) { futile = true; next = top; }
+    } else if (fast >= 5) next = Math.min(top, ratio + 0.1); // slow to climb, so it doesn't see-saw
     if (next === ratio) return false;
     slow = fast = 0;
     gl.setPixelRatio(ratio = next);
@@ -168,6 +175,7 @@ export function createResolutionGuard(gl) {
   };
   guard.cap = (max) => { // quality presets; the caller resizes the drawing buffer
     top = Math.min(devicePixelRatio, max);
+    before = 0; futile = false;
     gl.setPixelRatio(ratio = top);
   };
   return guard;
