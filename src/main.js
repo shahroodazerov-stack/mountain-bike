@@ -10,11 +10,12 @@ import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { bound, keyName } from './game/binds.js';
 import { createAudio } from './game/audio.js';
+import { achieve } from './game/achievements.js';
 import { createHud, fmt, tally, speedText, copies, note } from './game/hud.js';
 import { download, clipType, recordClip } from './game/clip.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
-import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE } from './game/career.js';
+import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, topTimes, chase, freeStage, streak, countDay, starLine, PRACTICE, champion, livesFor } from './game/career.js';
 import { settings, saveSettings, load, save, drop } from './game/store.js';
 
 const STEP = 1 / 120;
@@ -67,6 +68,7 @@ const screens = createScreens({ hud, audio, input, stage, start, renderer });
 
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
+let won = [], sinceAward = 0; // achievements earned this run
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
 let clip = null; // the video being recorded from a replay
 let target; // [medal, seconds] this run is paced against
@@ -115,6 +117,7 @@ function start() {
   stunts.reset();
   run = newRun();
   starsAtStart = totalStars();
+  won = [];
   tape = [];
   splits = [];
   split = '';
@@ -124,7 +127,7 @@ function start() {
   if (stage.region >= 0) save('last', stage.id);
   bonus = sponsor();
   bonusWon = !!lessons; // no sponsor on the practice track
-  lives = stage.lives;
+  lives = livesFor(stage);
   time = 0; lost = 0; crashed = false; bail = 0;
   countdown = mode === 'menu' ? 3 : 1.5; // a retry gets back to riding sooner
   listObjectives();
@@ -151,7 +154,7 @@ function fall(message) {
   input.rumble(1, 1, 500); // both motors, long
   // said once a run, where a rider who wants to start over will be looking
   hud.toast(run.crashes === 1 ? `${message} · ${input.padded ? 'Hold Back' : 'Backspace'} restarts` : message);
-  if (!stage.lives || --lives > 0) return;
+  if (!lives || --lives > 0) return;
   mode = 'finishing';
   finishing = 2;
   hud.big('RUN OVER');
@@ -232,7 +235,7 @@ function playback(dt) {
 function finish() {
   mode = 'finished';
   hud.showRide(false);
-  const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', screens.career], ['Main menu', toMenu]];
+  const buttons = [['Ride again', start], ['Watch replay', watch], ['Career', () => { toMenu(); screens.career(); }], ['Main menu', toMenu]];
   if (clipType()) buttons.splice(2, 0, ['Save clip', saveClip]);
   const rows = () => [buttons[0], buttons.slice(1)]; // one row under "Ride again", so the results fit short windows
   addStats(run, engine.length * (run.finished ? 1 : engine.state().progress));
@@ -245,10 +248,12 @@ function finish() {
     showResults();
     return;
   }
-  const opened = [unlocks(starsAtStart, totalStars()).join(' · ')].filter(Boolean); // one line, to fit
+  const opened = () => [unlocks(starsAtStart, totalStars()).join(' · '), won.length ? `Achievement: ${won.join(' · ')}` : ''].filter(Boolean); // a line each, to fit
   if (!run.finished) {
+    won.push(...achieve({ run, stage }));
+    const lines = opened();
     const reached = `You made it ${Math.round(engine.state().progress * 100)}% of the way down`;
-    showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...opened], rows());
+    showResults = () => hud.menu('Run over', [reached, screens.goals(stage, run.won), ...lines], rows());
     showResults();
     return;
   }
@@ -256,6 +261,7 @@ function finish() {
   const extra = bonusWon ? BONUS_POINTS : 0;
   const score = tricks.score + speedy + extra;
   const old = best(stage);
+  const wasChampion = champion();
   const isBest = record(stage, { score, time, splits });
   if (isBest) {
     // ghosts fill storage, so keep one daily and one free ride
@@ -267,6 +273,8 @@ function finish() {
   if (days) buttons.splice(2, 0, ['Copy result', copies(resultCard(score, days), 'Copied, paste it anywhere', 'Copying is blocked here')]);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
+  won.push(...achieve({ run, stage })); // after the time and score are saved, for medals
+  const lines = opened();
   // the score first, then what it was made of, then what it earned
   showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [
     tally(score),
@@ -281,9 +289,10 @@ function finish() {
       ...timesResult(),
     ].map(note),
     screens.goals(stage, run.won),
-    ...opened,
+    ...lines,
   ], rows());
-  showResults();
+  if (!wasChampion && champion()) screens.finale(showResults); // the end of the career, once
+  else showResults();
 }
 
 // how far ahead of an even pace to the target medal; riders hold a near even pace down these tracks
@@ -407,7 +416,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
   last = now;
-  const c = input.poll();
+  const c = input.poll(mode !== 'riding' && mode !== 'countdown');
 
   for (const a of c.actions) {
     if (a === 'mute') audio.toggleMute();
@@ -452,6 +461,15 @@ function frame(now) {
   if (mode === 'riding') {
     const n = Math.ceil(dt / STEP);
     for (let i = 0; i < n && mode === 'riding'; i++) ride(c, dt / n);
+    // twice a second is plenty; nothing is earned on the practice track
+    if (!lessons && (sinceAward += dt) > 0.5) {
+      sinceAward = 0;
+      for (const name of achieve({ run, stage, distance: engine.length * engine.state().progress })) {
+        won.push(name);
+        hud.toast(`Achievement: ${name}`);
+        audio.beep(true);
+      }
+    }
   }
 
   if (mode === 'finishing') hud.quiet(time);
@@ -504,7 +522,10 @@ addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 // in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) pause(); });
+// nobody should lose a run to a hidden tab or another window
+const away = () => { if (mode === 'riding' || mode === 'countdown') pause(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+addEventListener('blur', away);
 toMenu();
 if (wanted || free) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
 requestAnimationFrame(frame);
