@@ -107,6 +107,7 @@ export function createRenderer(canvas, engine, colours) {
     return THREE.MathUtils.clamp((5.5 - Math.sqrt(near)) / 2, 0, 1);
   };
   let airVy = null; // vertical speed on the last airborne frame, to size the landing
+  let slowing = 0, was = 0; // m/s² of speed being lost: the engine doesn't report the brake lever
   function setQuality(quality) {
     const low = quality === 'low';
     env.sun.castShadow = !low;
@@ -162,10 +163,14 @@ export function createRenderer(canvas, engine, colours) {
         airVy = s.airborne && !s.crashed ? [s.vel[1], s.pos[0], s.pos[2]] : null;
         drawGhost(dt, s.ghost, bike.focus);
         landing.update(s);
-        tracks.update(s);
+        if (dt > 0) slowing += ((was - s.speed) / dt - slowing) * Math.min(dt * 12, 1);
+        was = s.speed;
+        // hard on the brakes: the tyres bite like in a drift, with a dark mark and more dirt thrown up
+        const tyre = slowing > 4.5 && !s.airborne && !s.crashed ? { ...s, slip: 0.2 } : s;
+        tracks.update(tyre);
         confetti.update(dt, s);
-        dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
-        spray?.update(dt, s, height * gl.getPixelRatio() * 0.8);
+        dust.update(dt, tyre, height * gl.getPixelRatio() * 0.8);
+        spray?.update(dt, tyre, height * gl.getPixelRatio() * 0.8);
         if (s.view) chase.orbit(bike.focus, s.quat, s.view);
         else chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s, first); // follow the thrown rider
         streaks.update(dt, s.speed, chase.camera);
