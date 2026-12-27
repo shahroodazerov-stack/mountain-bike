@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // when the chain timer runs out and is lost on a crash.
 export function createTricks() {
   let air, grabTime, pitch, yaw, sinceGrab, lastLabel, chain, pot, left, banked, pumps, sketches, wheelie;
-  const clearJump = () => { air = 0; grabTime = [0, 0, 0]; pitch = 0; yaw = 0; sinceGrab = 1; };
+  const clearJump = () => { air = 0; grabTime = GRABS.map(() => 0); pitch = 0; yaw = 0; sinceGrab = 1; };
   const clearCombo = () => { chain = 0; pot = 0; left = 0; };
   const reset = () => { clearJump(); clearCombo(); lastLabel = ''; banked = 0; pumps = 0; sketches = 0; wheelie = 0; };
   reset();
