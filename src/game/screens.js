@@ -260,7 +260,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer, setAs
         ['Pump', how('A', 'hop'), '150, tap at touchdown', book.Pump ?? 0],
       ], 'Tricks', ['Trick', input.padded ? 'Pad' : 'Keys', 'Points', 'Landed']),
       'Do flips, spins and grabs in the air. Let go of a grab before you land.',
-      'Tricks in one jump and jumps in a row multiply. The same trick twice pays half. A straight landing pays extra.',
+      'Tricks in one jump and jumps in a row multiply. The same trick twice pays half. A straight landing pays extra. Short hops pay little and build no combo.',
     ], [back('Back', howTo)]);
   }
 
