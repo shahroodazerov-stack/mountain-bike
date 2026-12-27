@@ -4,7 +4,8 @@ import { newRun } from './goals.js';
 
 const data = new Map();
 globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) };
-const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, topTimes, streak, countDay, chase, freeStage, styleOf, STYLES } = await import('./career.js');
+const { STAGES, REGIONS, stats, addStats, award, record, unlocked, totalStars, reputation, dailyStage, unlocks, medal, medalTimes, fastest, topTimes, streak, countDay, chase, freeStage, styleOf, STYLES, BIKES, medalWon } = await import('./career.js');
+const { settings } = await import('./store.js');
 
 test('goals are awarded once and unlock the next region', () => {
   const later = STAGES[3];
@@ -144,4 +145,29 @@ test('an assisted run scores and opens the ending, but sets no time', async () =
   assert.deepEqual(topTimes(STAGES[0]), [80]);
   record(STAGES.at(-1), { score: 1, time: 200 }, true);
   assert.equal(champion(), true);
+});
+
+test('each bike keeps its own top times, and a faster bike has tighter medal times', () => {
+  data.clear();
+  const stage = STAGES[2];
+  const [gold] = medalTimes(stage, 'enduro');
+  assert.ok(medalTimes(stage, 'downhill')[0] < gold && medalTimes(stage, 'hardtail')[0] > gold);
+  settings.bike = 'downhill';
+  record(stage, { score: 10, time: gold - 0.5 }); // gold on an enduro, not on a downhill bike
+  assert.equal(medalWon(stage), 'Silver');
+  settings.bike = 'enduro';
+  assert.equal(fastest(stage), null); // the downhill time is not read back as an enduro one
+  settings.bike = 'hardtail';
+  record(stage, { score: 5, time: gold - 0.5 });
+  assert.equal(medalWon(stage), 'Gold');
+  settings.bike = 'nonsense';
+  assert.equal(medalTimes(stage)[0], gold);
+  assert.equal(BIKES[0][0], 'enduro');
+  delete settings.bike;
+});
+
+test('a save from before the bikes counts as enduro', () => {
+  data.clear();
+  data.set('ridgefall.best.0', JSON.stringify({ score: 10, time: 70 }));
+  assert.equal(fastest(STAGES[0]), 70);
 });

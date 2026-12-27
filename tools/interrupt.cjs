@@ -118,7 +118,7 @@ const assert = require('assert');
       await at('Ridgefall');
       await visit(/^Career/, 'Career');
       await visit('More tracks', 'More tracks', () => visit('Free ride', 'Free ride', () => choose('Random number')));
-      await visit('Rider', 'Rider', async () => { await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
+      await visit('Rider', 'Rider', async () => { await visit(/^Bike/, 'Bikes'); await visit(/^Jersey/, 'Rider style'); await visit(/^Achievements/, 'Achievements'); });
       await visit('How to ride', 'How to ride', () => visit('Trick book', 'Trick book'));
     });
     await step('pad: every setting', () => visit('Settings', 'Settings', async () => {
@@ -229,6 +229,15 @@ const assert = require('assert');
       await press('Backspace'); await at('Tour');
       assert.match(await p.locator('#hud .menu').textContent(), /Out of lives/);
       await click('Back'); await at('Ridgefall');
+    });
+    await step('bike: picked, kept and ridden', async () => {
+      await click('Rider'); await click('Bike: Enduro'); await click('Downhill');
+      await load(() => p.evaluate(() => location.reload())); // the tour's page, so it opens the tour screen
+      await click('Back'); await click('Rider'); await click('Bike: Downhill'); await click('Back'); await click('Back');
+      await p.evaluate(() => { const set = __engine.setBike; __engine.setBike = (id) => { window.__bike = id; set(id); }; });
+      await click(/^Drop in/); await tick(2);
+      assert.equal(await p.evaluate(() => window.__bike), 'downhill');
+      await press('Escape'); await click('Quit to menu');
     });
     const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('ridgefall.tour')));
     await step('tour: back button and a second tab change nothing', async () => {

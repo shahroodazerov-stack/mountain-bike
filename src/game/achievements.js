@@ -1,7 +1,7 @@
 // Fifteen things to brag about, kept in this browser. Each is read off the lifetime
 // stats (with the run in progress added), the career, or the run itself.
 import { load, save } from './store.js';
-import { stats, addRun, totalStars, champion, streak, medal, fastest, STAGES } from './career.js';
+import { stats, addRun, totalStars, champion, streak, medalWon, STAGES } from './career.js';
 import { GRABS } from './tricks.js';
 
 // [id, name, what to do, test({ s: stats, run, stage })]
@@ -17,7 +17,7 @@ export const ACHIEVEMENTS = [
   ['gaps', 'Mind the gap', 'Clear 50 gaps', ({ s }) => s.gaps >= 50],
   ['distance', 'Long way down', 'Ride 50 km', ({ s }) => s.distance >= 50000],
   ['crashes', 'Gravity wins', 'Crash 25 times', ({ s }) => s.crashes >= 25],
-  ['gold', 'Golden', 'Win a gold medal', () => STAGES.some((t) => medal(t, fastest(t)) === 'Gold')],
+  ['gold', 'Golden', 'Win a gold medal', () => STAGES.some((t) => medalWon(t) === 'Gold')],
   ['stars', 'Halfway there', 'Earn 18 stars', () => totalStars() >= 18],
   ['champion', 'Ridgefall', 'Finish The Ridgefall', () => champion()],
   ['streak', 'Regular', 'Finish the daily track 3 days running', () => streak() >= 3],
