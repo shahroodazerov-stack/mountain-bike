@@ -192,6 +192,7 @@ export function createRenderer(canvas, engine, colours) {
       lift?.update(dt);
         scenery.userData.wind.value += dt;
         props.userData.time.value += dt;
+        props.userData.rider.copy(bike.focus);
         terrain.userData.time.value += dt;
       }
       if (lamp) {
