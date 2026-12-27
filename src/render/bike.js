@@ -229,7 +229,8 @@ export function createBike(engine, ghost) {
 
   function ragdoll(dt, s, fresh) {
     if (fresh) {
-      rag.vel.fromArray(s.crashVel ?? s.vel).multiplyScalar(0.8);
+      rag.vel.fromArray(s.crashVel ?? s.vel).multiplyScalar(0.6);
+      rag.down = false;
       rag.vel.y = Math.max(rag.vel.y, 0) + 3.5;
       rag.start.copy(root.quaternion);
       rag.pos.copy(RAG_HIP).applyQuaternion(rag.start).add(root.position);
@@ -240,7 +241,9 @@ export function createBike(engine, ghost) {
     rag.vel.y -= 9.8 * dt;
     rag.pos.addScaledVector(rag.vel, dt);
     const floor = engine.height(rag.pos.x, rag.pos.z) + 0.22;
-    if (rag.pos.y <= floor) {
+    // once down, stay down: on a steep course the body would otherwise skip off the slope again and again
+    if (rag.pos.y <= floor || (rag.down && rag.vel.y < 1 && rag.pos.y - floor < 0.7)) {
+      rag.down = true;
       rag.pos.y = floor;
       if (rag.vel.y < -2) { hit.at.copy(rag.pos).y -= 0.2; hit.speed = -rag.vel.y; }
       rag.vel.y = Math.abs(rag.vel.y) > 2 ? -rag.vel.y * 0.25 : 0;
