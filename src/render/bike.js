@@ -376,9 +376,9 @@ export function createBike(engine, ghost) {
         hands[i].lerp(tmp.set(side * 0.8, 1.55, -0.05), ease.nohand);
         if (side > 0) hands[i].lerp(tmp.set(0.4, 2.05, 0), ease.cheer); // fist up over the line
         const a = -CRANK_LEVEL;
-        b.cranks.localToWorld(feet[i].set(side * 0.11, Math.sin(a) * -side * 0.165, Math.cos(a) * -side * 0.165));
-        r.rider.worldToLocal(feet[i]).y += 0.11;
-        feet[i].z += 0.04;
+        b.cranks.localToWorld(feet[i].set(side * 0.12, Math.sin(a) * side * 0.165, Math.cos(a) * -side * 0.165));
+        r.rider.worldToLocal(feet[i]).y += 0.095;
+        feet[i].z += 0.07; // the ball of the foot, not the ankle, over the axle
         feet[i].lerp(tmp.set(side * 0.55, 0.75, 0.15), ease.nofoot);
         feet[i].lerp(tmp.set(side * 0.14, 1.34, 1.3), ease.superman); // legs thrown out behind
         feet[i].lerp(tmp.set(side * 0.46, 0.14, -0.2), Math.max(ease.foot * side, 0));
