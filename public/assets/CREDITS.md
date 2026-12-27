@@ -37,6 +37,14 @@ Licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded th
 | models/deer.glb | ["Deer" by sinork123](https://sketchfab.com/3d-models/ff5d94e3b3634ec5b7e8689106968bec) | recoloured |
 | models/bench.glb | ["French Picnic Bench" by dradnon](https://sketchfab.com/3d-models/6856c37e6f88401f8d5c689428e536e3) | textures resized |
 | models/campfire.glb | ["Campfire" by perlings](https://sketchfab.com/3d-models/1ef99d8d5bda4995871bcf39ef4bcb1d) | textures resized |
+| models/cow.glb | ["cow" by rocket95](https://sketchfab.com/3d-models/dfa314a5b6bb4ec6b3fdbdc2ab59cbad) | simplified, textures resized |
+| models/sheep.glb | ["Sheep" by hendrikReyneke](https://sketchfab.com/3d-models/67abff7459f34afca11e3effab62c761) | simplified, textures resized |
+| models/logpile.glb | ["Log Pile" by meerschaumdigital](https://sketchfab.com/3d-models/3f4205a30a7d4adda50c775fb8cce06c) | simplified, textures resized |
+| models/log.glb | ["Simple Hollow Log" by thunderpwn](https://sketchfab.com/3d-models/38a001559eb745a68bf5a8e72e338224) | textures resized |
+| models/tower.glb | ["Wooden Watch Tower2" by cgpianstudio](https://sketchfab.com/3d-models/4c58cd5ad93842bcbc2e575b09af950c) | textures resized |
+| models/van.glb | ["RAF Taxi Van low-poly" by robinmikart](https://sketchfab.com/3d-models/fa7d006173df4c3fbe0bfd1fc514bfaa) | textures resized |
+| models/truck.glb | ["Pickup" by cracker542](https://sketchfab.com/3d-models/32db2fd03c724d29bed08c02dec82993) | simplified, textures resized |
+| models/windpump.glb | ["Windmill" by yanix](https://sketchfab.com/3d-models/747c168a3adc47528e8cd6483f0dabba) | simplified, textures resized |
 | textures/pine_branch.png | ["Pine Tree" by onkelg](https://sketchfab.com/3d-models/85770f3c938b400090b4eee95f592279) | branches rendered to a flat texture |
 
 Terrain, tree shapes and effects are generated in code (src/render/).

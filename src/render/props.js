@@ -146,6 +146,29 @@ export function createProps(engine, trail, biomeIndex, night = false) {
     place('deer', herd.filter((p) => clear(p, 1.5) && trail.distance(p.x, p.z) > 9), { sink: 0, tint: 0x8a5a34, range: 150 });
   }
 
+  // Race paddock: team vans behind the tents and a marshal's tower at each end.
+  // parked in the first gap in the trees, working outwards from the trail
+  const park = (s, side, turn) => Array.from({ length: 24 }, (_, k) => at(s + (k % 6) * 3, side * (half + 8 + Math.floor(k / 6) * 3), 2.2, turn))
+    .find((q) => engine.obstacles.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > 3.5) && trail.distance(q.x, q.z) > half + 5);
+  place('van', ends.flatMap((s) => [park(s, -1, 0.2), park(s + 9, 1, 3.3)]).filter(Boolean), { sink: 0.05 });
+  place('tower', ends.map((s) => at(s + 14, -(half + 8), 7, Math.PI / 2)), { range: 200 });
+
+  // Livestock in the high pastures; forestry leftovers beside the trail.
+  const flock = (name, gap, first, off, size, height, range) => place(name, every(gap, first, off).flatMap((p) => Array.from({ length: size }, () =>
+    ({ x: p.x + rnd() * 10 - 5, z: p.z + rnd() * 12 - 6, height: height * (0.85 + rnd() * 0.3), turn: rnd() * 7 })))
+    .filter((p) => clear(p, 1.5) && trail.distance(p.x, p.z) > 8), { sink: 0, range });
+  const oneOff = (name, gap, first, off, height, opts) => place(name, every(gap, first, off)
+    .map((p, i) => ({ ...p, height, turn: i * 2.3 })).filter((p) => clear(p, 2.5) && trail.distance(p.x, p.z) > 7), opts);
+  if (biomeIndex === 2) {
+    oneOff('windpump', 260, 130, 22, 10, { range: 260 });
+    oneOff('truck', 520, 210, 10, 2.4, { range: 150 }); // left where it broke down
+  } else {
+    flock('sheep', 370, 200, 13, 5, 1.1, 120);
+    if (biomeIndex === 0) flock('cow', 510, 320, 16, 3, 1.6, 150);
+    oneOff('logpile', 290, 180, 9, 1.3, { sink: 0.08, range: 120 });
+    place('log', scatter(55, 7.5, 16, 0.55, 0.85), { sink: 0.2, range: 80 });
+  }
+
   // Flickering camp fires; after dark they and the cabin doorways spill warm light on the ground.
   const flame = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.8, 7, 4, true).translate(0, 0.4, 0),
     new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), camps.length * 3);

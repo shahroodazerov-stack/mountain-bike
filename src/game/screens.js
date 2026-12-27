@@ -127,6 +127,14 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       model('Deer', 'sinork123', 'ff5d94e3b3634ec5b7e8689106968bec', 'recoloured'),
       model('French Picnic Bench', 'dradnon', '6856c37e6f88401f8d5c689428e536e3', 'textures resized'),
       model('Campfire', 'perlings', '1ef99d8d5bda4995871bcf39ef4bcb1d', 'textures resized'),
+      model('cow', 'rocket95', 'dfa314a5b6bb4ec6b3fdbdc2ab59cbad', 'simplified, textures resized'),
+      model('Sheep', 'hendrikReyneke', '67abff7459f34afca11e3effab62c761', 'simplified, textures resized'),
+      model('Log Pile', 'meerschaumdigital', '3f4205a30a7d4adda50c775fb8cce06c', 'simplified, textures resized'),
+      model('Simple Hollow Log', 'thunderpwn', '38a001559eb745a68bf5a8e72e338224', 'textures resized'),
+      model('Wooden Watch Tower2', 'cgpianstudio', '4c58cd5ad93842bcbc2e575b09af950c', 'textures resized'),
+      model('RAF Taxi Van low-poly', 'robinmikart', 'fa7d006173df4c3fbe0bfd1fc514bfaa', 'textures resized'),
+      model('Pickup', 'cracker542', '32db2fd03c724d29bed08c02dec82993', 'simplified, textures resized'),
+      model('Windmill', 'yanix', '747c168a3adc47528e8cd6483f0dabba', 'simplified, textures resized'),
       line('Models above: ', link('CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'), '. Sky, textures and plants: ', link('Poly Haven', 'https://polyhaven.com'), ', CC0.'),
     ], [back('Back', main)]);
   }
