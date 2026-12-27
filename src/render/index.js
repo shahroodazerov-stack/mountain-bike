@@ -41,6 +41,8 @@ export function createRenderer(canvas, engine, colours) {
   scene.add(props);
 
   const bike = createBike(engine), dust = createDust(colours?.night ? 0x2a2622 : engine.wet ? 0x4a3828 : biomeOf(engine).dust), streaks = createStreaks(), landing = createLandingShadow(engine), skids = createSkids(engine);
+  const spray = engine.wet ? createDust(colours?.night ? 0x8a9ab0 : 0xe4eef8, true) : null;
+  if (spray) scene.add(spray.object);
   scene.add(skids.object, bike.object, dust.object, streaks.object, createGates(engine, colours?.night), createLipMarkers(engine), landing.object, createBoss(engine));
   gl.toneMappingExposure = 0.95;
   bike.setLook(colours);
@@ -110,6 +112,7 @@ export function createRenderer(canvas, engine, colours) {
         skids.update(s);
         confetti.update(dt, s);
         dust.update(dt, s, height * gl.getPixelRatio() * 0.8);
+        spray?.update(dt, s, height * gl.getPixelRatio() * 0.8);
         if (s.view) chase.orbit(bike.focus, s.quat, s.view);
         else chase.update(dt, s.crashed ? { ...s, pos: bike.focus.toArray() } : s, first); // follow the thrown rider
         streaks.update(dt, s.speed, chase.camera);

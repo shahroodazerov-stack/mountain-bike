@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const MAX = 700;
 
 // Dirt kicked up by the rear wheel, with bursts on landing and crashing.
-export function createDust(dirt = 0x9a7b5c) {
+// `water`: the same particles as spray off a wet tyre: finer, thrown higher, and wood throws it too.
+export function createDust(dirt = 0x9a7b5c, water = false) {
   const pos = new Float32Array(MAX * 3), vel = new Float32Array(MAX * 3);
   const size = new Float32Array(MAX), alpha = new Float32Array(MAX), age = new Float32Array(MAX).fill(9);
   const geo = new THREE.BufferGeometry();
@@ -28,9 +29,11 @@ export function createDust(dirt = 0x9a7b5c) {
   points.frustumCulled = false;
   let next = 0, carry = 0, wasAir = false;
   const at = new THREE.Vector3(), q = new THREE.Quaternion();
-  const emit = (n, spread, up, v) => {
+  // `back`: seconds of travel to string the particles along, so a fast bike leaves a trail and not beads
+  const emit = (n, spread, up, v, back = 0) => {
     for (let i = 0; i < n; i++, next = (next + 1) % MAX) {
-      pos.set([at.x + (Math.random() - 0.5) * 0.2, at.y, at.z + (Math.random() - 0.5) * 0.2], next * 3);
+      const t = Math.random() * back;
+      pos.set([at.x + (Math.random() - 0.5) * 0.2 - v[0] * t, at.y, at.z + (Math.random() - 0.5) * 0.2 - v[2] * t], next * 3);
       vel.set([v[0] * 0.25 + (Math.random() - 0.5) * spread, Math.random() * up, v[2] * 0.25 + (Math.random() - 0.5) * spread], next * 3);
       age[next] = 0;
     }
@@ -45,22 +48,22 @@ export function createDust(dirt = 0x9a7b5c) {
       material.uniforms.scale.value = viewportHeight;
       at.set(0, 0.08, 0.6).applyQuaternion(q.fromArray(s.quat)).add({ x: s.pos[0], y: s.pos[1], z: s.pos[2] });
       // wood throws nothing up, grass little and greener; a drift sprays more
-      const wood = s.surface === 'wood';
+      const wood = s.surface === 'wood' && !water;
       material.uniforms.colour.value.setHex(s.surface === 'grass' && dirt === 0x9a7b5c ? 0x7d7f4e : dirt);
       if (!s.airborne && !wood && s.speed > 3) {
-        carry += dt * Math.min(s.speed, 20) * (s.surface === 'grass' ? 2 : 5) * (1 + Math.min(Math.abs(s.slip ?? 0) * 6, 3));
-        emit(carry | 0, 1.4, 1.6, s.vel);
+        carry += dt * Math.min(s.speed, 20) * (water ? 11 : s.surface === 'grass' ? 2 : 5) * (1 + Math.min(Math.abs(s.slip ?? 0) * 6, 3));
+        emit(carry | 0, water ? 0.9 : 1.4, water ? 2.6 : 1.6, s.vel, dt);
         carry %= 1;
       }
       if (wasAir && !s.airborne && !wood) emit(60, 5, 2.2, s.vel);
       wasAir = s.airborne;
       for (let i = 0; i < MAX; i++) {
         age[i] += dt;
-        const life = age[i] / 0.9;
-        alpha[i] = life < 1 ? 0.45 * (1 - life) : 0;
-        size[i] = 0.12 + life * 0.7;
+        const life = age[i] / (water ? 0.55 : 0.9);
+        alpha[i] = life < 1 ? (water ? 0.95 : 0.45) * (1 - life) : 0;
+        size[i] = water ? 0.06 + life * 0.16 : 0.12 + life * 0.7;
         for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
-        vel[i * 3 + 1] -= 2.5 * dt;
+        vel[i * 3 + 1] -= (water ? 8 : 2.5) * dt;
       }
       for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
     },
