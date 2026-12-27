@@ -9,6 +9,7 @@ const MODES = [
   ['career', '?stage=1'],
   ['boss', '?stage=3'],
   ['daily', '?stage=daily'],
+  ['weekly', '?stage=weekly'],
   ['free', '?free=4711.0.1200'],
   ['practice', '?stage=practice'],
   ['hard mode with landing help', '?stage=1', champion],
