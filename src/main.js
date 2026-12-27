@@ -41,6 +41,7 @@ try {
 }
 boot.remove();
 renderer.setCamera?.(settings.camera ?? 'chase');
+renderer.setShake?.(settings.shake);
 const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
 // replay angles, cut every 4 s; null is the chase camera
 const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch: 0.55, dist: 8 }, { yaw: 2.7, pitch: 0.1, dist: 3.5 }];

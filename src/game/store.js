@@ -17,5 +17,7 @@ export const drop = (prefix) => {
 };
 // phones start on low graphics
 const weak = globalThis.matchMedia?.('(pointer: coarse)').matches;
-export const settings = { music: 0.8, sfx: 0.8, mph: false, hints: true, quality: weak ? 'low' : 'high', ...load('settings', {}) };
+// camera shake starts off for players who ask their system for less motion
+const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const settings = { music: 0.8, sfx: 0.8, mph: false, hints: true, shake: !calm, quality: weak ? 'low' : 'high', ...load('settings', {}) };
 export const saveSettings = () => save('settings', settings);
