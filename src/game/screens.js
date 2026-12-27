@@ -199,15 +199,16 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
 
   function trickBook() {
     const { book } = stats();
+    const how = (button, ...ids) => (input.padded ? button : key(...ids));
     const spins = Object.entries(book).reduce((n, [name, count]) => n + (name.endsWith(' Spin') ? count : 0), 0);
     hud.menu('Trick book', [
       controlsTable([
-        ['Backflip', key('manual'), '1000 a turn', book.Backflip ?? 0],
-        ['Frontflip', key('tuck'), '1000 a turn', book.Frontflip ?? 0],
-        ['Spin', key('left', 'right'), '500 a full turn', spins],
-        ...GRABS.map((name, i) => [name, key(`grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
-        ['Pump', key('hop'), '150, tap at touchdown', book.Pump ?? 0],
-      ], 'Tricks', ['Trick', 'Keys', 'Points', 'Landed']),
+        ['Backflip', how('Stick↓', 'manual'), '1000 a turn', book.Backflip ?? 0],
+        ['Frontflip', how('Stick↑', 'tuck'), '1000 a turn', book.Frontflip ?? 0],
+        ['Spin', how('Stick←→', 'left', 'right'), '500 a full turn', spins],
+        ...GRABS.map((name, i) => [name, how(['X', 'Y', 'B', 'RB'][i], `grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
+        ['Pump', how('A', 'hop'), '150, tap at touchdown', book.Pump ?? 0],
+      ], 'Tricks', ['Trick', input.padded ? 'Pad' : 'Keys', 'Points', 'Landed']),
       'Do flips, spins and grabs in the air. Let go of a grab before you land.',
       'Tricks in one jump and jumps in a row multiply. The same trick twice pays half. A straight landing pays extra.',
     ], [back('Back', howTo)]);

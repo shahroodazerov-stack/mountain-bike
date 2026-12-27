@@ -18,7 +18,9 @@ export function createInput(target = window) {
   let padWas = [];
   let backAt = 0; // when the pad's Back button went down
   let capture = null; // waiting for a key to bind
+  let padded = false; // the gamepad was used more recently than the keyboard
   target.addEventListener('keydown', (e) => {
+    padded = false;
     if (capture) {
       e.preventDefault();
       const take = capture;
@@ -47,11 +49,13 @@ export function createInput(target = window) {
 
   return {
     capture(take) { capture = take; },
-    padded: false, // a gamepad was in use at the last poll
+    get padded() { return padded; }, // prompts name pad buttons when true, keys when not
     poll() {
       const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p?.mapping === 'standard');
-      this.padded = !!pad;
       const b = pad ? pad.buttons.map((x) => x.value) : [];
+      // a pad left plugged in does not count until it is touched
+      if (!pad) padded = false;
+      else if (b.some((v) => v > 0.5) || pad.axes.some((v) => Math.abs(v) > 0.5)) padded = true;
       if (pad) { // left stick moves menu focus like the d-pad
         b[12] ||= pad.axes[1] < -0.6 ? 1 : 0;
         b[13] ||= pad.axes[1] > 0.6 ? 1 : 0;
@@ -72,7 +76,7 @@ export function createInput(target = window) {
         jump: down('hop') || b[0] > 0.5,
         grab: [['grab1', 2], ['grab2', 3], ['grab3', 1], ['grab4', 5]].findIndex(([id, i]) => down(id) || b[i] > 0.5),
         actions: queued,
-        pad: !!pad,
+        pad: padded,
       };
       queued = [];
       return out;
