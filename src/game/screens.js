@@ -199,7 +199,7 @@ export function createScreens({ hud, audio, input, stage, start, renderer }) {
       controlsTable([
         ['Backflip', key('manual'), '1000 a turn', book.Backflip ?? 0],
         ['Frontflip', key('tuck'), '1000 a turn', book.Frontflip ?? 0],
-        ['Spin', key('left', 'right'), '250 a half turn', spins],
+        ['Spin', key('left', 'right'), '500 a full turn', spins],
         ...GRABS.map((name, i) => [name, key(`grab${i + 1}`), '300, more the longer', book[name] ?? 0]),
         ['Pump', key('hop'), '150, tap at touchdown', book.Pump ?? 0],
       ], 'Tricks', ['Trick', 'Keys', 'Points', 'Landed']),
