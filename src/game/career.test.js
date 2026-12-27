@@ -133,3 +133,15 @@ test('finishing The Ridgefall opens hard mode, which has its own medal times', a
   for (const off of [dailyStage(1), freeStage('5.1.2000')]) assert.deepEqual([hardOn(off), livesFor(off), medalTimes(off)], [false, 0, null], 'career only');
   settings.hard = false;
 });
+
+test('an assisted run scores and opens the ending, but sets no time', async () => {
+  const { champion } = await import('./career.js');
+  data.clear();
+  assert.equal(record(STAGES[0], { score: 500, time: 60 }, true), true);
+  assert.equal(fastest(STAGES[0]), null, 'not read back from the best score either');
+  record(STAGES[0], { score: 100, time: 80 });
+  record(STAGES[0], { score: 900, time: 50 }, true);
+  assert.deepEqual(topTimes(STAGES[0]), [80]);
+  record(STAGES.at(-1), { score: 1, time: 200 }, true);
+  assert.equal(champion(), true);
+});
