@@ -28,12 +28,28 @@ const CRANK_LEVEL = -0.442; // the model's cranks are tilted by this much
 
 // How much each vertex follows a hand (x: the jersey shader darkens it into a glove) or a whole arm
 // (y: all that is left of the body in the helmet view).
-function glove({ geometry, skeleton }) {
+function glove({ geometry, skeleton, bindMatrix }) {
   const parts = [/Hand/, /(Left|Right)(Fore)?Arm|Hand/].map((re) => skeleton.bones.map((b) => re.test(b.name)));
   const { skinIndex: i, skinWeight: w, position } = geometry.attributes;
   const flag = Float32Array.from({ length: position.count * 2 }, (_, at) =>
     [0, 1, 2, 3].reduce((sum, k) => sum + (parts[at % 2][i.getComponent(at >> 1, k)] ? w.getComponent(at >> 1, k) : 0), 0));
   geometry.setAttribute('glove', new THREE.BufferAttribute(flag, 2));
+  // And where each vertex sits down a leg, for the shorts, knee pads and socks: x counts thigh lengths
+  // from the knee (negative above it), y is how much it is hips or leg (shoes left out).
+  const joint = (re) => V(0, 0, 0).setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.findIndex((b) => re.test(b.name))].clone().invert());
+  const legs = ['Left', 'Right'].map((side) => {
+    const hip = joint(new RegExp(`${side}UpLeg`)), knee = joint(new RegExp(`${side}Leg_`)), ankle = joint(new RegExp(`${side}Foot`));
+    return { knee, down: ankle.sub(hip).normalize(), thigh: hip.distanceTo(knee) };
+  });
+  const cloth = skeleton.bones.map((b) => /Hips|Leg/.test(b.name)), v = V(0, 0, 0);
+  const leg = new Float32Array(position.count * 2);
+  for (let n = 0; n < position.count; n++) {
+    v.fromBufferAttribute(position, n).applyMatrix4(bindMatrix);
+    const l = v.distanceToSquared(legs[0].knee) < v.distanceToSquared(legs[1].knee) ? legs[0] : legs[1];
+    leg[n * 2] = v.sub(l.knee).dot(l.down) / l.thigh;
+    for (let k = 0; k < 4; k++) if (cloth[i.getComponent(n, k)]) leg[n * 2 + 1] += w.getComponent(n, k);
+  }
+  geometry.setAttribute('leg', new THREE.BufferAttribute(leg, 2));
 }
 
 // Career colours, patched into the models' shaders so they can change live. w = 0 keeps the authored look.
@@ -43,9 +59,10 @@ function paintJersey(material, colour, armsOnly, mud) {
     s.uniforms.uTint = colour;
     s.uniforms.uArmsOnly = armsOnly;
     s.uniforms.uMud = mud;
-    s.vertexShader = 'attribute vec2 glove;\nvarying vec2 vGlove;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vGlove = glove;`);
-    s.fragmentShader = `uniform vec4 uTint; uniform float uArmsOnly, uMud; varying vec2 vGlove;
+    s.vertexShader = 'attribute vec2 glove, leg;\nvarying vec2 vGlove, vLeg;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vGlove = glove;
+      vLeg = leg;`);
+    s.fragmentShader = `uniform vec4 uTint; uniform float uArmsOnly, uMud; varying vec2 vGlove, vLeg;
       float grain(vec2 p) { vec2 i = floor(p), f = fract(p); vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + i.x + i.y * 57.0) * 43758.5453); f = f * f * (3.0 - 2.0 * f); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       if (vGlove.y < uArmsOnly * 0.5) discard;
       float skin = step(0.15, diffuseColor.r) * step(diffuseColor.b * 1.6, diffuseColor.r) * step(diffuseColor.g, diffuseColor.r * 0.85);
@@ -53,6 +70,12 @@ function paintJersey(material, colour, armsOnly, mud) {
       if (vMapUv.y < 0.5 && vMapUv.y > (vMapUv.x < 0.52 ? 0.362 : 0.325) && lo > 0.1 && hi - lo < 0.3 * hi)
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint.rgb * hi * 1.2, uTint.a);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.022, 0.026), smoothstep(0.4, 0.6, vGlove.x));
+      // the model wears plain black leggings: make them baggy-short olive, knee pads, and socks to match the jersey
+      if (vLeg.y > 0.5 && hi < 0.15) {
+        if (vLeg.x < -0.12) diffuseColor.rgb = vec3(0.075, 0.09, 0.055) + hi * 0.3;
+        else if (vLeg.x < 0.3) diffuseColor.rgb = vec3(abs(vLeg.x - 0.09) > 0.17 ? 0.22 : 0.012);
+        else if (vLeg.x > 0.62) diffuseColor.rgb = mix(vec3(0.55), uTint.rgb * 0.8, uTint.a);
+      }
       // splashed with mud: more of it the further down a wet track
       float splat = grain(vMapUv * 110.0) * 0.6 + grain(vMapUv * 320.0) * 0.4, edge = 0.86 - uMud * 0.24;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.085, 0.05), (smoothstep(edge - 0.05, edge + 0.09, splat) * 0.85 + uMud * 0.12) * step(0.01, uMud) * (1.0 - 0.8 * skin));`);
