@@ -91,7 +91,7 @@ export function createProps(engine, trail, biomeIndex, night = false, contacts) 
     at(s - 6 + i * 2.6, side * (half + 1.6), 0.6, Math.PI / 2 + (rnd() - 0.5) * 0.4)))), { sink: 0 });
   // fence panels are 2.3 heights wide
   place('fence', ends.flatMap((s) => [-1, 1].flatMap((side) => Array.from({ length: 9 }, (_, i) =>
-    at(s - 12 + i * 2.7, side * (half + 3.2), 1.15, Math.PI / 2)))), { dress: (mat) => mat.color.setRGB(12, 9, 6) }); // weathered texture, warmed to fresh timber
+    at(s - 12 + i * 2.7, side * (half + 3.2), 1.15, Math.PI / 2)))), { dress: (mat) => mat.color.setRGB(8, 5.5, 3.5) }); // weathered texture, warmed to fresh timber
 
   // Spectators behind the fences at both ends and beside every third big jump.
   const time = { value: 0 };
