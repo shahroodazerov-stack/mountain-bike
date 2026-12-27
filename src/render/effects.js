@@ -15,13 +15,13 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
   attr('aAlpha', alpha, 1);
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { scale: { value: 500 }, colour: { value: new THREE.Color(dirt) } },
+    uniforms: { scale: { value: 500 }, colour: { value: new THREE.Color(dirt) }, pale: { value: water ? 0 : 0.3 } },
     vertexShader: `attribute float aSize; attribute float aAlpha; uniform float scale; varying float vA;
       void main() { vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = aSize * scale / -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 colour; varying float vA;
+    fragmentShader: `uniform vec3 colour; uniform float pale; varying float vA;
       void main() { float d = length(gl_PointCoord - 0.5) * 2.0;
-        gl_FragColor = vec4(colour, vA * smoothstep(1.0, 0.2, d));
+        gl_FragColor = vec4(mix(colour, vec3(1.0, 0.9, 0.75), pale * step(0.05, colour.r)), vA * smoothstep(1.0, 0.2, d)); // airborne dust catches the light; not at night
         #include <colorspace_fragment>
       }`,
   });
@@ -56,15 +56,15 @@ export function createDust(dirt = 0x9a7b5c, water = false) {
       const wood = s.surface === 'wood' && !water;
       material.uniforms.colour.value.setHex(s.surface === 'grass' && dirt === 0x9a7b5c ? 0x7d7f4e : dirt);
       if (!s.airborne && !wood && s.speed > 3) {
-        carry += dt * Math.min(s.speed, 20) * (water ? 11 : s.surface === 'grass' ? 2 : 5) * (1 + Math.min(Math.abs(s.slip ?? 0) * 6, 3));
+        carry += dt * Math.min(s.speed, 20) * (water ? 11 : s.surface === 'grass' ? 2 : 9) * (1 + Math.min(Math.abs(s.slip ?? 0) * 6, 3));
         emit(carry | 0, water ? 0.9 : 1.4, water ? 2.6 : 1.6, s.vel, dt);
         carry %= 1;
       }
       for (let i = 0; i < MAX; i++) {
         age[i] += dt;
         const life = age[i] / (water ? 0.55 : 0.9);
-        alpha[i] = life < 1 ? (water ? 0.7 : 0.45) * (1 - life) : 0;
-        size[i] = water ? 0.06 + life * 0.16 : 0.12 + life * 0.7;
+        alpha[i] = life < 1 ? (water ? 0.7 : 0.55) * (1 - life) : 0;
+        size[i] = water ? 0.06 + life * 0.16 : 0.18 + life * 1.1;
         for (let k = 0; k < 3; k++) pos[i * 3 + k] += vel[i * 3 + k] * dt;
         vel[i * 3 + 1] -= (water ? 8 : 2.5) * dt;
       }
@@ -312,7 +312,7 @@ export function createTracks(engine) {
         pos.set([x, engine.height(x, z) + 0.02, z], o);
         o += 3;
       }
-      for (let k = 0; k < 4; k++) shade.set([1, 1, 1, drift ? 0.45 : 0.24], next * 16 + k * 4);
+      for (let k = 0; k < 4; k++) shade.set([1, 1, 1, drift ? 0.42 : 0.16], next * 16 + k * 4);
       next = (next + 1) % SEGMENTS;
       for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
       last.copy(rear);
