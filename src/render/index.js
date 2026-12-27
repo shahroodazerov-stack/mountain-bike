@@ -97,9 +97,11 @@ export function createRenderer(canvas, engine, colours) {
   const trunks = engine.obstacles.filter((o) => o.type === 'tree');
   // 0 in the open, 1 once the lens or the line to the rider is under a tree's branches
   const among = (a, b) => {
-    let near = Infinity;
-    for (const o of trunks) near = Math.min(near, Math.hypot(o.x - a.x, o.z - a.z), Math.hypot(o.x - (a.x + b.x) / 2, o.z - (a.z + b.z) / 2));
-    return THREE.MathUtils.clamp((5.5 - near) / 2, 0, 1);
+    // squared distances: Math.hypot over every trunk allocates each frame
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    let near = 1e9;
+    for (const o of trunks) near = Math.min(near, (o.x - a.x) ** 2 + (o.z - a.z) ** 2, (o.x - mx) ** 2 + (o.z - mz) ** 2);
+    return THREE.MathUtils.clamp((5.5 - Math.sqrt(near)) / 2, 0, 1);
   };
   let airVy = null; // vertical speed on the last airborne frame, to size the landing
   function setQuality(quality) {
