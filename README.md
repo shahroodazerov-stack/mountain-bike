@@ -44,7 +44,7 @@ Touch screens get on-screen buttons.
 - **Ending and hard mode**: finishing The Ridgefall shows a finale and unlocks the Champion jersey
   and hard mode (a switch on the Career screen): fewer lives, medal times 5% faster.
 - **Daily track**: a new track each UTC day, with a day streak and a result you can copy and share.
-- **Free ride**: pick a seed, style and length. The same three always make the same track, so the
+- **Free ride**: pick a track number, style and length. The same three always make the same track, so the
   link can be shared.
 - **Practice track**: six short lessons (grabs, whip, pumps, spins, flips, wall rides).
 - **After a run**: replay with several cameras, save it as a video clip, race your ghost next time.
