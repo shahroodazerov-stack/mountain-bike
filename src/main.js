@@ -9,7 +9,7 @@ import { createTricks, GRABS } from './game/tricks.js';
 import { createCoach, createLessons } from './game/coach.js';
 import { createStunts } from './game/stunts.js';
 import { createAudio } from './game/audio.js';
-import { createHud, fmt, tally } from './game/hud.js';
+import { createHud, fmt, tally, speedText } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk, MEDALS, medalTimes, medal, freeStage, PRACTICE } from './game/career.js';
@@ -64,7 +64,7 @@ const screens = createScreens({ hud, audio, input, stage, start, renderer });
 let shot, leavePhoto, snap = false; // photo mode camera, the way back, save this frame
 let starsAtStart = 0, lost = 0; // lost: goals that can no longer be met this run
 let tape = [], reel, showResults; // [time, drawn state, controls] of the last run, and its playback
-let mode, time, countdown, crashed, bail = 0, lives, finishing, resume, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
+let mode, time, countdown, crashed, bail = 0, lives, finishing, run, splits, split, trace, ghost, bonus, bonusWon, objectives;
 
 // what is still up for grabs, shown under the timer
 function listObjectives() {
@@ -76,17 +76,18 @@ function listObjectives() {
 function checkGoals() {
   const gone = stage.goals.filter((g) => g[2]?.(run, time)).length;
   if (gone !== lost) { lost = gone; listObjectives(); }
-  if (!bonusWon && bonus[1](run)) {
-    bonusWon = true;
-    hud.toast(`Sponsor paid: +${BONUS_POINTS}`);
+  const earned = (message) => {
+    hud.toast(message);
     audio.beep(true);
     listObjectives();
+  };
+  if (!bonusWon && bonus[1](run)) {
+    bonusWon = true;
+    earned(`Sponsor paid: +${BONUS_POINTS}`);
   }
   for (const label of award(stage, run)) {
     run.won.push(label);
-    hud.toast(`★ ${label}`);
-    audio.beep(true);
-    listObjectives();
+    earned(`★ ${label}`);
   }
 }
 
@@ -153,7 +154,6 @@ function pause(from = mode) {
   mode = 'paused';
   const resume = () => { mode = from; hud.hideMenu(); };
   hud.menu('Paused', [screens.goals(stage), controls], [['Resume', resume, { back: true }], [['Photo mode', () => photoMode(from)], ['Settings', () => screens.options(() => pause(from))]], ...(lessons && !lessons.done ? [['Skip lesson', () => { lessons.skip(); resume(); }]] : []), ['Restart run', start], ['Quit to menu', toMenu]]);
-  return resume;
 }
 
 // the run is frozen; steer turns the camera, lean tilts it, pedal and brake zoom
@@ -236,9 +236,8 @@ function finish() {
   audio.land(score);
   const next = STAGES[Number(stage.key) + 1];
   if (next && unlocked(next)) buttons.splice(2, 0, [`Next: ${next.name}`, () => screens.go(next.id)]);
-  const top = settings.mph ? `${Math.round(run.topSpeed * 2.237)} mph` : `${Math.round(run.topSpeed * 3.6)} km/h`;
   showResults = () => hud.menu(isBest ? 'New best!' : 'Finished', [`${stage.name} in ${fmt(time)}${isBest ? '' : ` · your best is ${old.score} pts`}`, ...medalResult(), ...(stage.boss ? [run.boss ? '⚑ Boss jump cleared' : '⚑ Boss jump missed'] : []), tally(score), `Tricks ${tricks.score} + time bonus ${speedy}${extra ? ` + sponsor ${extra}` : ''}`,
-    `Top speed ${top} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
+    `Top speed ${speedText(run.topSpeed, settings.mph)} · Longest air ${run.longestAir.toFixed(1)} s · Crashes ${run.crashes}`,
     ...(run.biggest ? [`Best jump: ${run.biggest.label} +${run.biggest.points}`] : []), screens.goals(stage, run.won), ...opened], buttons);
   showResults();
 }
@@ -355,7 +354,7 @@ function frame(now) {
       else if (a === 'confirm') snap = true;
     }
     else if (mode === 'riding' || mode === 'countdown') {
-      if (a === 'pause') resume = pause();
+      if (a === 'pause') pause();
       else if (a === 'camera') {
         settings.camera = settings.camera === 'helmet' ? 'chase' : 'helmet';
         saveSettings();
@@ -424,12 +423,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-addEventListener('gamepaddisconnected', () => { if (mode === 'riding' || mode === 'countdown') resume = pause(); });
+addEventListener('gamepaddisconnected', () => { if (mode === 'riding' || mode === 'countdown') pause(); });
 addEventListener('keydown', () => audio.unlock(), { once: true });
 addEventListener('pointerdown', () => audio.unlock(), { once: true });
 // in fullscreen the browser keeps Esc for itself, so leaving it is what pauses
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) resume = pause(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && (mode === 'riding' || mode === 'countdown')) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && (mode === 'riding' || mode === 'countdown')) pause(); });
 toMenu();
 if (wanted || free) { if (unlocked(stage)) screens.briefing(); else screens.career(); }
 requestAnimationFrame(frame);

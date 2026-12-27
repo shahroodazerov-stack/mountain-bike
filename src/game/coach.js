@@ -19,7 +19,7 @@ const fill = (keys) => keys.replace(/\{(\w+)\}/g, (_, id) => (coarse ? TOUCH_NAM
 
 // Practice track lessons, one at a time: [name, keyboard, gamepad, passed by this landing or stunt]
 const landed = (word) => (e) => e.type === 'land' && word.test(e.label);
-export const LESSONS = [
+const LESSONS = [
   ['Grabs', 'Hop off a lip, hold {grab1}, {grab2} or {grab3}, let go before you land', 'Hop off a lip, hold X, Y or B, let go before you land', landed(/Tabletop|No-Footer|No-Hander/)],
   ['Whip', 'In the air, hold {grab4} while steering to one side, let go before you land', 'In the air, hold RB while steering to one side, let go before you land', landed(/Whip/)],
   ['Pumps', 'Tap {hop} just before your wheels touch down', 'Tap A just before your wheels touch down', landed(/Pump/)],

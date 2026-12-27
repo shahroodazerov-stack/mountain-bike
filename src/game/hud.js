@@ -4,6 +4,10 @@ import { createTouch } from './touch.js';
 
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 export { fmt };
+// m/s in the rider's units
+const unitOf = (mph) => (mph ? 'mph' : 'km/h');
+const speedOf = (ms, mph) => Math.round(ms * (mph ? 2.237 : 3.6));
+export const speedText = (ms, mph) => `${speedOf(ms, mph)} ${unitOf(mph)}`;
 
 // rows: [name, keys, ...more]; the second column is drawn as keycaps
 export function controlsTable(rows, caption = 'Controls', headings = ['Action', 'Keys', 'Gamepad']) {
@@ -149,8 +153,8 @@ export function createHud() {
       text(el.combo, `Combo x${chain}  ${pot}`);
       comboBar.style.transform = `scaleX(${comboLeft})`;
       text(el.hint, hint);
-      text(el.speed, String(Math.round(speed * (mph ? 2.237 : 3.6))));
-      text(el.unit, mph ? 'mph' : 'km/h');
+      text(el.speed, String(speedOf(speed, mph)));
+      text(el.unit, unitOf(mph));
       gauge.style.setProperty('--v', Math.min(speed / 27, 1).toFixed(3));
       text(el.lives, lives ? '♥'.repeat(lives) : '');
       text(el.objectives, objectives);
