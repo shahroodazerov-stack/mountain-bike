@@ -22,6 +22,7 @@
 //   boss: the last jump, 90 m from the finish, is a huge gap on a straightened stretch; its feature
 //   is type 'gap' with boss true (ditch s+1.5..s+20, others end at s+12). wet: less grip and braking.
 //   setPerk(null|'tyres'|'armour'|'air'): more grip, harder to crash, faster air rotation. Set per run.
+//   setAssist(bool): landing help (bike levels itself faster, takes 50% more error before a crash).
 // engine extras: seed, style, length (m), trackHalfWidth (m), obstacles [{x,z,radius,type:'tree'|'rock'}]
 //   (collidable, so render exactly these), respawn().
 // engine.features, for dressing the trail: [{type:'kicker'|'table'|'gap'|'ledge'|'wall', s, height, wood, side}]
@@ -73,6 +74,7 @@ export async function createEngine(seed = 1, { style, length: stageLength = 1500
     boss: !!boss,
     wet: !!wet,
     setPerk: (perk) => w.setPerk(['tyres', 'armour', 'air'].indexOf(perk) + 1),
+    setAssist: (on) => w.setAssist(on ? 1 : 0),
     style: styleIndex, // 0 flowing, 1 tight and rocky, 2 steep
     trackHalfWidth: w.halfWidth(),
     obstacles,
