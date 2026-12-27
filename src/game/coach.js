@@ -8,10 +8,11 @@ const STEPS = [
   ['Brake with {brake} before a tight corner', 'Brake with LT before a tight corner', ({ c, speed }) => c.brake > 0 && speed > 3],
   ['Hold {tuck} to tuck and go faster', 'Push the stick forward to tuck', ({ c, airborne }) => !airborne && c.lean > 0.5],
   ['Hold {hop}, then release at a lip to jump', 'Hold A, then release at a lip to jump', ({ airTime }) => airTime > 0.6],
-  ['Tap {hop} just before touchdown to pump for speed', 'Tap A just before touchdown to pump for speed', ({ pumps }) => pumps > 0],
-  ['Hold {manual} while rolling to manual', 'Pull the stick back to manual', ({ manual }) => manual > 0.8],
   ['In the air, hold {grab1}, {grab2}, {grab3} or {grab4}. Let go before you land', 'In the air, hold X, Y, B or RB. Let go before you land', ({ chain }) => chain >= 1],
   ['Land another trick soon after to build a combo', 'Land another trick soon after to build a combo', ({ chain }) => chain >= 2],
+  ['Tap {hop} just before touchdown to pump for speed', 'Tap A just before touchdown to pump for speed', ({ pumps }) => pumps > 0],
+  ['Hold {manual} while rolling to manual', 'Pull the stick back to manual', ({ manual }) => manual > 0.8],
+  ['On a big jump, press {manual} after take-off to backflip, and let go to land', 'On a big jump, pull the stick back after take-off to backflip, and let go to land', ({ flip }) => Math.abs(flip) > 5],
 ];
 const KEY = 'ridgefall.coach';
 
