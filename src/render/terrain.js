@@ -53,8 +53,11 @@ export function trailIndex(engine) {
 
 function groundMaterial(anisotropy, biome, wet) {
   const loader = new THREE.TextureLoader();
+  // Until all six arrive the ground is painted in flat colours: an unloaded texture samples as black.
+  const ready = { value: 0 };
+  let waiting = 6;
   const tex = (name, colour) => {
-    const t = loader.load(`${ASSETS}textures/${name}.webp`);
+    const t = loader.load(`${ASSETS}textures/${name}.webp`, () => { if (--waiting === 0) ready.value = 1; });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropy;
     if (colour) t.colorSpace = THREE.SRGBColorSpace;
@@ -64,7 +67,7 @@ function groundMaterial(anisotropy, biome, wet) {
     map: tex('ground_diff', true), normalMap: tex('ground_nor'), roughness: 0.95,
   });
   const uniforms = { dirtMap: { value: tex('dirt_diff', true) }, rockMap: { value: tex('rock_diff', true) },
-    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 } };
+    dirtNor: { value: tex('dirt_nor') }, rockNor: { value: tex('rock_nor') }, uSnow: { value: biome.snow }, uWet: { value: wet ? 1 : 0 }, uReady: ready };
   for (const key of ['grassLo', 'grassHi', 'dirt', 'rock']) uniforms[`u_${key}`] = { value: new THREE.Vector3(...biome[key]) };
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -76,7 +79,7 @@ function groundMaterial(anisotropy, biome, wet) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D dirtMap; uniform sampler2D rockMap; uniform sampler2D dirtNor; uniform sampler2D rockNor;
-        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet;
+        uniform vec3 u_grassLo, u_grassHi, u_dirt, u_rock; uniform float uSnow, uWet, uReady;
         varying float vTrail; varying float vCrest; varying float vUp; varying vec3 vPos;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p) {
@@ -84,9 +87,9 @@ function groundMaterial(anisotropy, biome, wet) {
           return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
         }`)
       .replace('#include <map_fragment>', `
-        vec3 grass = texture2D(map, vPos.xz / 4.0).rgb * mix(u_grassLo, u_grassHi, noise(vPos.xz / 17.0));
-        vec3 dirt = texture2D(dirtMap, vPos.xz / 3.0).rgb;
-        vec3 rock = texture2D(rockMap, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).rgb * u_rock;
+        vec3 grass = mix(vec3(0.17, 0.2, 0.09), texture2D(map, vPos.xz / 4.0).rgb, uReady) * mix(u_grassLo, u_grassHi, noise(vPos.xz / 17.0));
+        vec3 dirt = mix(vec3(0.2, 0.13, 0.08), texture2D(dirtMap, vPos.xz / 3.0).rgb, uReady);
+        vec3 rock = mix(vec3(0.2, 0.18, 0.16), texture2D(rockMap, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).rgb, uReady) * u_rock;
         float n = noise(vPos.xz * 0.9) - 0.5;
         float onTrail = 1.0 - smoothstep(4.0, 5.4, vTrail + n * 1.8);
         float steep = 1.0 - smoothstep(0.62, 0.8, vUp + (noise(vPos.xz / 5.0) - 0.5) * 0.25);
@@ -117,7 +120,7 @@ function groundMaterial(anisotropy, biome, wet) {
         vec3 relief = mix(mix(texture2D(normalMap, vNormalMapUv).xyz, texture2D(rockNor, vec2(vPos.x + vPos.z, vPos.y * 1.5) / 7.0).xyz, steep),
           texture2D(dirtNor, vec2(vPos.x, -vPos.z) / 3.0).xyz, onTrail) * 2.0 - 1.0;
         relief.xy *= normalScale * (1.0 - 0.7 * snow) * (1.0 - puddle);
-        normal = normalize(tbn * relief);`);
+        normal = normalize(tbn * mix(vec3(0.0, 0.0, 1.0), relief, uReady));`);
   };
   return mat;
 }
