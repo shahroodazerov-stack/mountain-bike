@@ -13,6 +13,7 @@ export const ACTIONS = [
   ['grab1', 'Tabletop', 'KeyJ'],
   ['grab2', 'No-Footer', 'KeyK'],
   ['grab3', 'No-Hander', 'KeyL'],
+  ['camera', 'Chase / helmet camera', 'KeyC'],
 ];
 const RESERVED = ['Escape', 'Enter', 'Tab', 'Backspace', 'KeyM', 'KeyN', 'KeyP', 'KeyR'];
 

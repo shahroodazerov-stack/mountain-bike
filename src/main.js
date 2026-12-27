@@ -13,7 +13,7 @@ import { createHud, fmt, tally } from './game/hud.js';
 import { coarse } from './game/touch.js';
 import { createScreens } from './game/screens.js';
 import { STAGES, dailyStage, done, best, award, record, unlocked, addStats, totalStars, unlocks, perk } from './game/career.js';
-import { settings, load, save } from './game/store.js';
+import { settings, saveSettings, load, save } from './game/store.js';
 
 const STEP = 1 / 120;
 
@@ -23,6 +23,7 @@ const engine = await createEngine(stage.seed, { length: stage.length, boss: stag
 const PAR = engine.length * (140 / 1500); // s, finishing faster earns a time bonus
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas, engine, { jersey: settings.jersey, frame: settings.frame, quality: settings.quality, night: stage.night });
+renderer.setCamera?.(settings.camera ?? 'chase');
 const PREVIEW = { yaw: 2.6, pitch: 0.12, dist: 3.4 }; // rider style screen
 // replay angles, cut every 4 s; null is the chase camera
 const CAMERAS = [null, { yaw: 1.5, pitch: 0.15, dist: 4.5 }, { yaw: 0.35, pitch: 0.55, dist: 8 }, { yaw: 2.7, pitch: 0.1, dist: 3.5 }];
@@ -307,6 +308,12 @@ function frame(now) {
     }
     else if (mode === 'riding' || mode === 'countdown') {
       if (a === 'pause') resume = pause();
+      else if (a === 'camera') {
+        settings.camera = settings.camera === 'helmet' ? 'chase' : 'helmet';
+        saveSettings();
+        renderer.setCamera?.(settings.camera);
+        hud.toast(settings.camera === 'helmet' ? 'Helmet camera' : 'Chase camera');
+      }
       else if (a === 'respawn' && mode === 'riding' && !crashed && !bail) {
         fall('Respawned'); // costs a life, so it cannot be used to dodge one
         if (mode === 'riding') respawn();
